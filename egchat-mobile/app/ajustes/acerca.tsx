@@ -25,7 +25,11 @@ export default function AcercaScreen() {
 
   // ── Datos de versión ──────────────────────────────────────────
   const appVersion   = Constants.expoConfig?.version ?? '1.0.0';
-  const buildNumber  =
+  // `nativeBuildVersion` es el CFBundleVersion del binario instalado; el buildNumber
+  // del expoConfig llega del manifiesto OTA, así que con runtimeVersion fija un iPhone
+  // antiguo que carga el OTA vigente mostraría el número de una build que no tiene.
+  const nativeBuild  = Constants.nativeBuildVersion ?? '—';
+  const otaBuild     =
     (Constants.expoConfig?.ios as any)?.buildNumber ??
     (Constants.expoConfig?.android as any)?.versionCode ??
     '—';
@@ -35,7 +39,8 @@ export default function AcercaScreen() {
 
   const info = [
     { label: t('version'),          value: appVersion },
-    { label: 'Build',            value: String(buildNumber) },
+    { label: 'Build',            value: String(nativeBuild) },
+    { label: 'Build (OTA)',      value: String(otaBuild) },
     { label: 'Runtime',          value: String(runtimeVer) },
     { label: `${t('channel')} OTA`, value: updateChan },
     { label: 'Update ID',        value: updateId },
@@ -101,7 +106,7 @@ export default function AcercaScreen() {
       <View style={[styles.hero, { backgroundColor: C.bgPrimary }]}>
         <SpinningLogo size={90} glow />
         <Text style={[styles.appName, { color: C.textPrimary }]}>EGCHAT</Text>
-        <Text style={styles.version}>v{appVersion} (build {buildNumber})</Text>
+        <Text style={styles.version}>v{appVersion} (build {nativeBuild})</Text>
         <Text style={styles.channel}>{t('channel')}: {updateChan}</Text>
       </View>
 
