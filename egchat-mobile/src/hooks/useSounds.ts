@@ -131,18 +131,30 @@ export const installIosPushSound = async (): Promise<void> => {
 };
 
 // ── Audio mode ────────────────────────────────────────────────────
+let _audioModeReady = false;
 const setupAudioMode = async () => {
   if (Platform.OS === 'web') return;
-  try {
+  // Después de un reinicio por OTA el bridge nativo puede no estar listo.
+  // Esperar 500 ms antes del primer intento y reintentar una vez si falla.
+  const trySetup = async () => {
     await Audio.setAudioModeAsync({
       allowsRecordingIOS: false,
-      playsInSilentModeIOS: true,    // Sonar también con el modo silencio activado
+      playsInSilentModeIOS: true,
       interruptionModeIOS: InterruptionModeIOS.DoNotMix,
       shouldDuckAndroid: true,
       playThroughEarpieceAndroid: false,
       staysActiveInBackground: true,
     });
-  } catch {}
+  };
+  if (_audioModeReady) return;
+  try {
+    await trySetup();
+    _audioModeReady = true;
+  } catch {
+    // Reintento diferido: el bridge puede no estar listo tras un reinicio de OTA
+    await new Promise(r => setTimeout(r, 800));
+    try { await trySetup(); _audioModeReady = true; } catch {}
+  }
 };
 
 // ── Cache de sonidos cargados ─────────────────────────────────────
@@ -249,11 +261,11 @@ let ringtoneInterval: ReturnType<typeof setInterval> | null = null;
 let ringtoneSessionToken = 0;
 
 export const startRingtone = async () => {
-  const stopping = stopRingtone();
-  // stopRingtone incrementa el token síncronamente: capturarlo ANTES del primer await.
+  if (Platform.OS === 'web') return;
+  await stopRingtone();
+  // Capturar el token DESPUÉS de stopRingtone (que lo incrementa) para esta sesión.
   const myToken = ringtoneSessionToken;
-  await stopping;
-  if (ringtoneSessionToken !== myToken || Platform.OS === 'web') return;
+  if (ringtoneSessionToken !== myToken) return;
   try {
     const s = await getSoundSettings();
     if (ringtoneSessionToken !== myToken || s.ringtone === 'none') return;
