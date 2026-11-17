@@ -1,12 +1,14 @@
 /**
- * FloatingLiaButton — Avatar flotante de LIA (esquina inferior izquierda).
+ * FloatingLiaButton — Avatar de LIA flotante global.
  * - Toque → abre la pestaña de LIA
  * - Pulsación larga → menú para desactivarla en esta ventana
+ * - Arrastrable; la posición se guarda y se restaura
  * - Se oculta en auth, welcome, llamadas y en la propia pantalla de LIA
  */
-import React, { useEffect, useState } from 'react';
-import { View, Pressable, Modal, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Dimensions, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useThemeContext } from '../theme/ThemeContext';
 import { DarkColors, Colors as ThemeColors } from '../theme';
 import { LiaAvatar } from './LiaAvatar';
@@ -18,6 +20,9 @@ import {
 import { t as tr } from '../translations';
 
 const BTN = 34;
+const MARGIN = 14;
+const BOTTOM = 84;
+const POS_KEY = 'egchat_floating_pos_lia';
 
 export const FloatingLiaButton = () => {
   const pathname = usePathname();
@@ -32,7 +37,7 @@ export const FloatingLiaButton = () => {
     return () => { active = false; unsub(); };
   }, [pathname]);
 
-  const isLia = pathname.includes('/(tabs)/lia') || pathname === '/(tabs)/index';
+  const isLia = pathname.includes('/(tabs)/lia');
   const isAuthOrSystem =
     pathname.includes('/(auth)') ||
     pathname.includes('/login') ||
@@ -43,46 +48,90 @@ export const FloatingLiaButton = () => {
   return <LiaButton route={pathname} />;
 };
 
+const animVal = (v: any): number => {
+  if (!v) return 0;
+  if (typeof v.__getValue === 'function') return v.__getValue();
+  if (typeof v._value === 'number') return v._value;
+  if (typeof v._offset === 'number') return v._offset;
+  return 0;
+};
+
 const LiaButton = ({ route }: { route: string }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const { isDark } = useThemeContext();
   const C = isDark ? (DarkColors as unknown as typeof ThemeColors) : ThemeColors;
-  // Fallback seguro: bgSecondary existe en el tema
-  const bgFallback = isDark ? '#1c2128' : '#ffffff';
 
-  const openLia = () => {
-    router.push('/(tabs)/lia' as any);
-  };
+  const { width: SW, height: SH } = Dimensions.get('window');
+  const pan = useRef(new Animated.ValueXY({ x: MARGIN, y: SH - BOTTOM - BTN })).current;
+  const moved = useRef(false);
+  const pressStart = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(POS_KEY).then(raw => {
+      if (!active || !raw) return;
+      try {
+        const p = JSON.parse(raw);
+        if (typeof p.x === 'number' && typeof p.y === 'number') {
+          pan.setValue({
+            x: Math.max(8, Math.min(p.x, SW - BTN - 8)),
+            y: Math.max(60, Math.min(p.y, SH - BTN - 100)),
+          });
+        }
+      } catch {}
+    });
+    return () => { active = false; };
+  }, []);
+
+  const openLia = () => router.push('/(tabs)/lia' as any);
 
   const disableHere = async () => {
     await setFloatingEnabledForRoute('lia', route, false);
     setMenuOpen(false);
   };
 
+  const responder = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
+    onPanResponderGrant: () => {
+      pressStart.current = Date.now();
+      moved.current = false;
+      pan.setOffset({ x: animVal(pan.x), y: animVal(pan.y) });
+      pan.setValue({ x: 0, y: 0 });
+    },
+    onPanResponderMove: (_, g) => {
+      if (Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4) moved.current = true;
+      Animated.event([null, { dx: pan.x, dy: pan.y }], { useNativeDriver: false })(_, g);
+    },
+    onPanResponderRelease: () => {
+      pan.flattenOffset();
+      if (!moved.current) {
+        if (Date.now() - pressStart.current > 450) setMenuOpen(true);
+        else openLia();
+        return;
+      }
+      const x = Math.max(8, Math.min(animVal(pan.x), SW - BTN - 8));
+      const y = Math.max(60, Math.min(animVal(pan.y), SH - BTN - 100));
+      Animated.spring(pan, { toValue: { x, y }, useNativeDriver: false, damping: 18, stiffness: 200 }).start();
+      AsyncStorage.setItem(POS_KEY, JSON.stringify({ x, y })).catch(() => {});
+    },
+  })).current;
+
   return (
     <>
-      <Pressable
-        onPress={openLia}
-        onLongPress={() => setMenuOpen(true)}
-        delayLongPress={450}
-        style={st.container}
-      >
+      <Animated.View style={[st.container, { left: pan.x, top: pan.y }]} {...responder.panHandlers}>
         <LiaAvatar size={BTN} />
-      </Pressable>
+      </Animated.View>
 
       <Modal transparent visible={menuOpen} animationType="fade"
         onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={st.backdrop} onPress={() => setMenuOpen(false)}>
-          <View style={[st.menu, { backgroundColor: (isDark ? '#1c2128' : '#ffffff'), borderColor: isDark ? '#30363d' : 'rgba(0,0,0,0.08)' }]}>
+          <View style={[st.menu, { backgroundColor: isDark ? '#1c2128' : '#ffffff', borderColor: isDark ? '#30363d' : 'rgba(0,0,0,0.08)' }]}>
             <Pressable style={st.menuItem} onPress={disableHere}>
-              <Text style={[st.menuText, { color: C.textPrimary }]}>
-                {tr('flLiaDisableHere')}
-              </Text>
+              <Text style={[st.menuText, { color: C.textPrimary }]}>{tr('flLiaDisableHere')}</Text>
             </Pressable>
             <Pressable style={st.menuItem} onPress={() => setMenuOpen(false)}>
-              <Text style={[st.menuText, { color: C.textTertiary }]}>
-                {tr('flCancel')}
-              </Text>
+              <Text style={[st.menuText, { color: C.textTertiary }]}>{tr('flCancel')}</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -94,8 +143,6 @@ const LiaButton = ({ route }: { route: string }) => {
 const st = StyleSheet.create({
   container: {
     position: 'absolute',
-    left: 14,
-    bottom: 84,
     width: BTN,
     height: BTN,
     borderRadius: BTN / 2,
