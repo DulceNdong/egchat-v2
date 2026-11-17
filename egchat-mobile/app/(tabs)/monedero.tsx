@@ -19,7 +19,6 @@ import { EGChatHeader } from '../../src/components/EGChatHeader';
 import { markAllRead } from '../../src/store/appStore';
 import { supabase } from '../../src/supabase';
 import { CardsScreen } from '../../src/components/services/CardsScreen';
-import { DraggableHomeButton } from '../../src/components/DraggableHomeButton';
 import { buildReceiveQr, buildPayQr } from '../../src/utils/walletQr';
 import { loadBankAccounts, saveBankAccounts, DEFAULT_BANK_ACCOUNTS } from '../../src/utils/bankAccounts';
 import { checkLimitForTransaction, updateLimitForTransaction } from '../../src/services/limits';
@@ -1686,7 +1685,6 @@ function MonederoScreenInner() {
           )}
 
         </ScrollView>
-        <DraggableHomeButton />
       </SafeAreaView>
     );
   }
@@ -2008,7 +2006,6 @@ function MonederoScreenInner() {
           </ScrollView>
         </SafeAreaView>
       </Modal>
-      <DraggableHomeButton />
     </SafeAreaView>
   );
 }

@@ -28,6 +28,8 @@ import { ActiveCallProvider } from '../src/context/ActiveCallContext';
 import { PaymentPinProvider } from '../src/context/PaymentPinContext';
 import { walletPIN } from '../src/services/walletPin';
 import { FloatingCallBar } from '../src/components/call/FloatingCallBar';
+import { FloatingHomeButton } from '../src/components/FloatingHomeButton';
+import { FloatingLiaButton } from '../src/components/FloatingLiaButton';
 import { useChatStream } from '../src/hooks/useChatStream';
 import { ToastContainer } from '../src/components/Toast';
 import { LegalConsentGate } from '../src/components/legal/LegalConsentGate';
@@ -1325,6 +1327,8 @@ export default function RootLayout() {
             <OfflineBanner />
             <UpdateBanner />
             <FloatingCallBar />
+            <FloatingLiaButton />
+            <FloatingHomeButton />
             {/* ── Overlay llamada entrante (app abierta) ── */}
             {incomingCall && (
               <IncomingCallOverlay

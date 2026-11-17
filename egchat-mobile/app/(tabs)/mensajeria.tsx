@@ -44,7 +44,6 @@ import { EGAvatar } from '../../src/components/ui';
 import { NotificationsPanel, HamburgerMenu, WeatherModal, AppNotification, handleNotifNavigation } from '../../src/components/HeaderPanels';
 import { EGChatHeader } from '../../src/components/EGChatHeader';
 import { SpinningLogo } from '../../src/components/SpinningLogo';
-import { DraggableHomeButton } from '../../src/components/DraggableHomeButton';
 import { useNewContentIndicators, type ContentType } from '../../src/hooks/useNewContentIndicators';
 import { AvatarWithRing } from '../../src/components/AvatarWithRing';
 import {
@@ -1305,7 +1304,6 @@ function MensajeriaScreenInner() {
       </Modal>
 
       {/* Botón HOME flotante arrastrable */}
-      <DraggableHomeButton />
 
     </SafeAreaView>
   );

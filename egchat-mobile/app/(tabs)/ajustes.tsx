@@ -17,8 +17,8 @@ import { NotificationsPanel, HamburgerMenu, WeatherModal, handleNotifNavigation 
 import { EGChatHeader } from '../../src/components/EGChatHeader';
 import { useAppStore } from '../../src/store/useAppStore';
 import { markAllRead, clearAllNotifications, removeNotification, markNotificationRead } from '../../src/store/appStore';
-import { SettingsSearch, SettingsSection, SettingsCard, SettingsDivider, SettingsRow } from '../../src/components/settings/SettingsUI';
-import { DraggableHomeButton } from '../../src/components/DraggableHomeButton';
+import { SettingsSearch, SettingsSection, SettingsCard, SettingsDivider, SettingsRow, SettingsToggleRow } from '../../src/components/settings/SettingsUI';
+import { isFloatingEnabled, setFloatingEnabled } from '../../src/services/floatingUI';
 import { Colors, Spacing } from '../../src/theme';
 import { useThemeContext } from '../../src/theme/ThemeContext';
 import { DarkColors } from '../../src/theme/darkMode';
@@ -103,6 +103,21 @@ function AjustesScreenInner() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [storageUsed, setStorageUsed] = useState(0);
+
+  // ── Botones flotantes (home + LIA) ─────────────────────────────
+  const [homeEnabled, setHomeEnabled] = useState(true);
+  const [liaEnabled, setLiaEnabled] = useState(true);
+  useEffect(() => {
+    let active = true;
+    Promise.all([isFloatingEnabled('home'), isFloatingEnabled('lia')]).then(([h, l]) => {
+      if (!active) return;
+      setHomeEnabled(h);
+      setLiaEnabled(l);
+    });
+    return () => { active = false; };
+  }, []);
+  const toggleHome = (v: boolean) => { setHomeEnabled(v); setFloatingEnabled('home', v); };
+  const toggleLia = (v: boolean) => { setLiaEnabled(v); setFloatingEnabled('lia', v); };
 
   useEffect(() => {
     let active = true;
@@ -328,6 +343,23 @@ function AjustesScreenInner() {
             {SECTIONS.map(section => (
               <View key={section.title}>
                 <SettingsSection label={section.title} />
+                {section.title === t('generalSection') && (
+                  <SettingsCard>
+                    <SettingsToggleRow
+                      label={t('flHomeLabel')}
+                      description={t('flHomeHint')}
+                      value={homeEnabled}
+                      onValueChange={toggleHome}
+                    />
+                    <SettingsDivider />
+                    <SettingsToggleRow
+                      label={t('flLiaLabel')}
+                      description={t('flLiaHint')}
+                      value={liaEnabled}
+                      onValueChange={toggleLia}
+                    />
+                  </SettingsCard>
+                )}
                 {renderMenuCard(
                   section.items.map(item =>
                     item.label === 'Almacenamiento'
@@ -384,7 +416,6 @@ function AjustesScreenInner() {
           setTimeout(() => router.push('/(auth)/login' as any), 300);
         }}
       />
-      <DraggableHomeButton />
     </SafeAreaView>
   );
 }

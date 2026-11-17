@@ -15,7 +15,6 @@ import { markAllRead, clearAllNotifications, removeNotification, markNotificatio
 import { mergePersistentAvatar, onProfileUpdated } from '../../src/utils/profileEvents';
 import { ServiceIcon } from '../../src/components/ServiceIcon';
 import { LiaAvatar } from '../../src/components/LiaAvatar';
-import { DraggableHomeButton } from '../../src/components/DraggableHomeButton';
 import {
   RecargaModal, InternetModal, CanalesModal,
   BancosModal, SegurosModal, FacturasModal, InversionModal, TarjetasModal,
@@ -530,7 +529,6 @@ function ServiciosScreenInner() {
       <NoticiasModal      visible={activeModal === 'noticias'}      onClose={() => setActiveModal(null)} />
       <IdDigitalModal     visible={activeModal === 'id_digital'}    onClose={() => setActiveModal(null)} />
       <EmergenciasModal   visible={activeModal === 'emergencias'}   onClose={() => setActiveModal(null)} />
-      <DraggableHomeButton />
     </SafeAreaView>
   );
 }
