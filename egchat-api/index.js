@@ -1541,6 +1541,10 @@ app.get('/api/chats/:chatId/messages', auth, async (req, res) => {
   }
 });
 // Enviar mensaje
+// La seguridad de UGC se aplica en servidor, además de los controles de la app.
+const OBJECTIONABLE_TEXT = /\b(matarte|te voy a matar|amenaza de muerte|violaci[oó]n|pornograf[ií]a infantil|child porn|nudes? de menor|hate speech)\b/i;
+const hasObjectionableText = (value) => typeof value === 'string' && OBJECTIONABLE_TEXT.test(value);
+
 app.post('/api/chats/:chatId/messages', auth, async (req, res) => {
   try {
     const { chatId } = req.params;
@@ -1573,6 +1577,18 @@ app.post('/api/chats/:chatId/messages', auth, async (req, res) => {
     const { data: part } = await supabase
       .from('chat_participants').select('chat_id').eq('chat_id', chatId).eq('user_id', req.user.id).single();
     if (!part) return res.status(403).json({ message: 'Sin acceso' });
+
+    if (hasObjectionableText(text)) {
+      return res.status(422).json({ message: 'Este mensaje infringe las normas de comunidad y no se ha enviado.' });
+    }
+    const { data: chatParticipants } = await supabase.from('chat_participants').select('user_id').eq('chat_id', chatId);
+    const otherIds = (chatParticipants || []).map(p => String(p.user_id)).filter(id => id !== String(req.user.id));
+    if (otherIds.length === 1) {
+      const otherId = otherIds[0];
+      const { data: blocks } = await supabase.from('user_blocks').select('id')
+        .or(`and(blocker_id.eq.${req.user.id},blocked_user_id.eq.${otherId}),and(blocker_id.eq.${otherId},blocked_user_id.eq.${req.user.id})`).limit(1);
+      if (blocks?.length) return res.status(403).json({ message: 'No puedes enviar mensajes a un usuario bloqueado.' });
+    }
 
     const seleccion = 'id, text, type, created_at, sender_id, status, file_url';
     // client_ref es la clave que manda el emisor: el indice unico
@@ -1686,6 +1702,42 @@ app.post('/api/chats/:chatId/messages', auth, async (req, res) => {
     console.error('Send message error:', e.message);
     res.status(500).json({ message: e.message });
   }
+});
+
+// Casos abiertos se revisan operativamente dentro de 24 horas.
+app.post('/api/chats/:chatId/reports', auth, async (req, res) => {
+  try {
+    const { chatId } = req.params;
+    const { reason, details = '', message_id = null, reported_user_id = null } = req.body || {};
+    const allowed = new Set(['spam', 'inappropriate', 'scam', 'harassment', 'other']);
+    if (!allowed.has(reason)) return res.status(400).json({ message: 'Motivo de denuncia no válido.' });
+    const { data: participant } = await supabase.from('chat_participants').select('chat_id').eq('chat_id', chatId).eq('user_id', req.user.id).maybeSingle();
+    if (!participant) return res.status(403).json({ message: 'Sin acceso al chat.' });
+    const report = { chat_id: chatId, reporter_id: req.user.id, reported_user_id, message_id, details: String(details).slice(0, 1000), reason, status: 'open' };
+    let { data, error } = await supabase.from('chat_reports').insert(report).select().single();
+    if (error && /column.*(reported_user_id|message_id|details)/i.test(String(error.message))) ({ data, error } = await supabase.from('chat_reports').insert({ chat_id: chatId, reporter_id: req.user.id, reason, status: 'open' }).select().single());
+    if (error) throw error;
+    res.status(201).json({ ok: true, report: data });
+  } catch (e) { console.error('Create chat report error:', e.message); res.status(500).json({ message: 'No se pudo enviar la denuncia.' }); }
+});
+
+app.post('/api/users/block', auth, async (req, res) => {
+  try {
+    const blockedUserId = String(req.body?.blocked_user_id || '');
+    if (!blockedUserId || blockedUserId === String(req.user.id)) return res.status(400).json({ message: 'Usuario no válido.' });
+    const { error } = await supabase.from('user_blocks').upsert({ blocker_id: req.user.id, blocked_user_id: blockedUserId }, { onConflict: 'blocker_id,blocked_user_id' });
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch { res.status(500).json({ message: 'No se pudo bloquear al usuario.' }); }
+});
+app.delete('/api/users/block/:userId', auth, async (req, res) => {
+  try { const { error } = await supabase.from('user_blocks').delete().eq('blocker_id', req.user.id).eq('blocked_user_id', req.params.userId); if (error) throw error; res.json({ ok: true }); }
+  catch { res.status(500).json({ message: 'No se pudo desbloquear al usuario.' }); }
+});
+app.get('/api/users/blocked', auth, async (req, res) => {
+  const { data, error } = await supabase.from('user_blocks').select('blocked_user_id').eq('blocker_id', req.user.id);
+  if (error) return res.status(500).json({ message: 'No se pudieron cargar los bloqueos.' });
+  res.json(data || []);
 });
 
 // Crear chat privado
