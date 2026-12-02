@@ -8934,11 +8934,11 @@ const sendVoipPushToUser = async (userId, call) => {
  */
 const sendVoipSignalToUsers = async (userIds, callId, type, reason) => {
   try {
-    // Un VoIP push obliga al binario a reportar una interacción de CallKit. Los
-    // iPhone con 126/127 no leen `notificationType` y abrirían una llamada
-    // fantasma, así que la señal no se emite solo porque existan las claves
-    // APNs: hace falta además VOIP_SIGNAL_ENABLED=1, cuando el grupo esté en 129.
-    if (process.env.VOIP_SIGNAL_ENABLED !== '1') {
+    // Los binarios actuales interpretan notificationType/status y usan este
+    // push para cerrar CallKit aunque la app esté suspendida. Se permite
+    // desactivarlo de forma explícita para una reversión de emergencia, pero
+    // no debe depender de una variable olvidada en Render.
+    if (process.env.VOIP_SIGNAL_ENABLED === '0') {
       return { configured: false, delivered: false, reason: 'signal_disabled' };
     }
     const apnsJwt = getApnsVoipJwt();
@@ -8992,6 +8992,37 @@ const deliverIncomingCall = async (targetUserId, call) => {
   const voip = await sendVoipPushToUser(targetUserId, call);
   if (voip.delivered) return { channel: 'voip', delivered: true };
 
+  // Android necesita el FCM data-only directo: es el que despierta
+  // EGChatFirebaseMessagingService y muestra la actividad de llamada con la
+  // aplicación cerrada. La Edge Function puede confirmar un envío Expo sin
+  // que ese receptor nativo llegue a ejecutarse; por eso no se usa como canal
+  // terminal cuando hay un token FCM Android registrado.
+  const { data: targetTokens, error: targetTokensError } = await supabase
+    .from('expo_push_tokens')
+    .select('token_type, platform')
+    .eq('user_id', targetUserId)
+    .neq('is_active', false);
+  if (targetTokensError) {
+    console.warn('[deliver] No se pudieron consultar los tokens destino:', targetTokensError.message);
+  }
+  const hasAndroidFcm = (targetTokens || []).some((token) =>
+    token.platform === 'android' && token.token_type === 'fcm'
+  );
+  const sendDirectCallPush = async () => {
+    const isVideo = call.callType === 'video';
+    await sendPushToUser(targetUserId, {
+      title: isVideo ? `📹 Videollamada de ${call.callerName}` : `📞 Llamada de ${call.callerName}`,
+      body:  isVideo ? 'Toca para responder la videollamada' : 'Toca para responder la llamada',
+      tag: `call-${call.callId}`, requireInteraction: true,
+      ...call,
+      notificationType: 'incoming_call',
+    });
+  };
+  if (hasAndroidFcm) {
+    await sendDirectCallPush();
+    return { channel: 'fcm-direct', delivered: true };
+  }
+
   const edgeFnUrl = process.env.SUPABASE_URL
     ? `${process.env.SUPABASE_URL}/functions/v1/deliver-call-push`
     : null;
@@ -9022,14 +9053,7 @@ const deliverIncomingCall = async (targetUserId, call) => {
     }
   }
 
-  const isVideo = call.callType === 'video';
-  await sendPushToUser(targetUserId, {
-    title: isVideo ? `📹 Videollamada de ${call.callerName}` : `📞 Llamada de ${call.callerName}`,
-    body:  isVideo ? 'Toca para responder la videollamada' : 'Toca para responder la llamada',
-    tag: `call-${call.callId}`, requireInteraction: true,
-    ...call,
-    notificationType: 'incoming_call',
-  });
+  await sendDirectCallPush();
   return { channel: 'banner', delivered: true };
 };
 
