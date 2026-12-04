@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>EGCHAT — Panel de Soporte</title>
+<style>
+  :root{ --g:#00c9a7; --b:#0066ff; --txt:#0d1b2a; --bg:#f4f7fa; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+  .grad{background:linear-gradient(135deg,var(--g),var(--b))}
+  /* LOGIN */
+  #login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+  .card{background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(0,50,120,.15);padding:32px;width:100%;max-width:380px}
+  .logo{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:20px;margin:0 auto 12px}
+  h1{font-size:20px;text-align:center;margin-bottom:4px}
+  .sub{font-size:13px;color:#6b7a8d;text-align:center;margin-bottom:22px}
+  label{display:block;font-size:12px;font-weight:600;color:#42546b;margin:14px 0 6px}
+  input{width:100%;padding:11px 12px;border:1.5px solid #d7e0ea;border-radius:10px;font-size:15px;outline:none}
+  input:focus{border-color:var(--b)}
+  button{cursor:pointer;border:none;border-radius:10px;font-size:15px;font-weight:600}
+  .btn-main{width:100%;padding:12px;color:#fff;background:linear-gradient(135deg,var(--g),var(--b));margin-top:22px}
+  .btn-main:disabled{opacity:.6;cursor:default}
+  .err{color:#d64545;font-size:13px;margin-top:12px;text-align:center;display:none}
+  /* PANEL */
+  #panel{display:none;padding:20px;max-width:1100px;margin:0 auto}
+  header.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap}
+  header.bar .brand{display:flex;align-items:center;gap:10px;color:#fff;padding:10px 16px;border-radius:12px}
+  header.bar .brand .logo{width:34px;height:34px;font-size:13px;margin:0}
+  header.bar .brand b{color:#fff}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .btn-ghost{padding:9px 14px;background:#fff;border:1.5px solid #d7e0ea;color:#42546b;font-size:13px}
+  h2{font-size:17px;margin:8px 0 14px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .stat{background:#fff;border-radius:12px;padding:12px 18px;box-shadow:0 2px 10px rgba(0,50,120,.06);min-width:120px}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:#6b7a8d}
+  .table-wrap{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,50,120,.08);overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+  th{background:#eef4fb;color:#3a4f66;text-align:left;padding:11px 12px;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+  td{padding:11px 12px;border-top:1px solid #eef2f6;vertical-align:top;word-break:break-all}
+  .estado{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700}
+  .e-pendiente{background:#fff3d6;color:#9a6b00}
+  .e-revision{background:#e0edff;color:#0b4fc4}
+  .e-resuelto{background:#d9f6e9;color:#0a7a4a}
+  .e-descartado{background:#fde3e3;color:#b33}
+  .row-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .row-btns button{padding:5px 9px;font-size:11px;border-radius:8px;border:1px solid #d7e0ea;background:#fff;color:#3a4f66}
+  .row-btns button.activo{border-color:transparent;color:#fff}
+  .b-revision{background:#0b4fc4!important;color:#fff!important;border-color:#0b4fc4!important}
+  .b-resuelto{background:#0a7a4a!important;color:#fff!important;border-color:#0a7a4a!important}
+  .b-descartado{background:#b33!important;color:#fff!important;border-color:#b33!important}
+  .empty{padding:40px;text-align:center;color:#6b7a8d;font-size:14px}
+  .msg{padding:12px;border-radius:10px;font-size:13px;margin:12px 0;display:none}
+  .msg.err{background:#fdecec;color:#a33;display:block}
+  .msg.ok{background:#e2f8ec;color:#0a7a4a;display:block}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  footer{margin-top:26px;text-align:center;font-size:12px;color:#8a98a8}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login">
+  <div class="card">
+    <div class="logo grad">EG</div>
+    <h1>EGCHAT · Soporte</h1>
+    <p class="sub">Panel interno de gestión — acceso restringido</p>
+    <form id="loginForm">
+      <label for="usuario">Usuario</label>
+      <input id="usuario" autocomplete="username" required>
+      <label for="clave">Contraseña</label>
+      <input id="clave" type="password" autocomplete="current-password" required>
+      <label for="adminKey">Clave de administrador (x-admin-key)</label>
+      <input id="adminKey" type="password" placeholder="Se usa para las llamadas al API" autocomplete="off">
+      <button class="btn-main" type="submit" id="btnLogin">Entrar</button>
+      <p class="err" id="loginErr"></p>
+    </form>
+  </div>
+</section>
+
+<!-- ============ PANEL ============ -->
+<section id="panel">
+  <header class="bar">
+    <div class="brand grad">
+      <div class="logo">EG</div>
+      <div><b>Panel de Soporte</b><div style="font-size:11px;opacity:.85">Reportes de usuarios</div></div>
+    </div>
+    <div class="actions">
+      <button class="btn-ghost" id="btnReload">↻ Actualizar</button>
+      <button class="btn-ghost" id="btnLogout">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+  <h2>Reportes recibidos</h2>
+  <div class="msg" id="msg"></div>
+  <div class="table-wrap">
+    <table id="tabla">
+      <thead><tr>
+        <th>Fecha</th><th>Motivo</th><th>Usuario reportado</th><th>Reportado por</th><th>Chat</th><th>Estado</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="vacio" style="display:none">Sin reportes por ahora.</div>
+  </div>
+  <footer>EGCHAT · Panel de soporte técnico — uso interno</footer>
+</section>
+
+<script>
+(function(){
+  'use strict';
+  // Credenciales verificadas en cliente: solo se guardan los hashes.
+  var PASS_HASH  = 'd4fd13927a4eba608a10255adfcbfc13dcb08c60ebe0bf9ebbe9dcba8a888a2b';
+  var USER_HASH  = 'e04da2eb807e08c278366cfe8e727540857e412c4db18235082bc9feaa70b83f';
+  var API = 'https://egchat-api-xlxj.onrender.com';
+  var LS = 'egchat_admin_sesion';
+
+  function sha256hex(str){
+    // Buffer -> hex via palabras (evita dependencias)
+    var bytes = new TextEncoder().encode(str);
+    var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    var l = bytes.length, withOne = l + 9, total = withOne + (64 - withOne % 64) % 64;
+    var words = new Array(total / 4).fill(0);
+    for (var i = 0; i < l; i++) words[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);
+    words[l >> 2] |= 0x80 << (24 - (l % 4) * 8);
+    words[total / 4 - 1] = l << 3; // bits (cabe: < 2^32)
+    var w = new Array(64);
+    function rotr(x,n){ return (x >>> n) | (x << (32 - n)); }
+    for (i = 0; i < total; i += 64){
+      var t = i / 4;
+      for (var j = 0; j < 16; j++) w[j] = words[t + j];
+      for (j = 16; j < 64; j++){
+        var s0 = rotr(w[j-15],7) ^ rotr(w[j-15],18) ^ (w[j-15] >>> 3);
+        var s1 = rotr(w[j-2],17) ^ rotr(w[j-2],19) ^ (w[j-2] >>> 10);
+        w[j] = (w[j-16] + s0 + w[j-7] + s1) >>> 0;
+      }
+      var a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
+      for (j = 0; j < 64; j++){
+        var S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+        var S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+        var maj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + maj) >>> 0;
+        h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+      }
+      H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+      H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) out += ('00000000' + H[i].toString(16)).slice(-8);
+    return out;
+  }
+
+  function sesionGuardar(key){
+    try { localStorage.setItem(LS, JSON.stringify({ k: btoa(unescape(encodeURIComponent(key))) })); } catch(e){}
+  }
+  function sesionKey(){
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS) || 'null');
+      return raw && raw.k ? decodeURIComponent(escape(atob(raw.k))) : null;
+    } catch(e){ return null; }
+  }
+  function logout(){
+    localStorage.removeItem(LS);
+    location.reload();
+  }
+
+  var el = function(id){ return document.getElementById(id); };
+  var adminKey = null;
+
+  function mostrarPanel(key){
+    adminKey = key;
+    el('login').style.display = 'none';
+    el('panel').style.display = 'block';
+    cargarReportes();
+  }
+
+  el('loginForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var u = el('usuario').value.trim();
+    var p = el('clave').value;
+    var k = el('adminKey').value.trim();
+    var err = el('loginErr');
+    err.style.display = 'none';
+    if (sha256hex(u) !== USER_HASH || sha256hex(p) !== PASS_HASH){
+      err.textContent = 'Usuario o contraseña incorrectos.';
+      err.style.display = 'block';
+      el('clave').value = '';
+      return;
+    }
+    if (!k){
+      err.textContent = 'Introduce la clave de administrador (x-admin-key) para consultar el API.';
+      err.style.display = 'block';
+      return;
+    }
+    sesionGuardar(k);
+    mostrarPanel(k);
+  });
+
+  el('btnLogout').addEventListener('click', logout);
+  el('btnReload').addEventListener('click', function(){ cargarReportes(); });
+
+  function aviso(texto, ok){
+    var m = el('msg');
+    m.className = 'msg ' + (ok ? 'ok' : 'err');
+    m.textContent = texto;
+  }
+
+  function fmtFecha(v){
+    if (!v) return '—';
+    var d = new Date(v);
+    if (isNaN(d)) return String(v);
+    return d.toLocaleString('es-ES', {day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  }
+
+  function esc(s){
+    return String(s == null ? '—' : s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  var RAZONES = {
+    spam:'Spam', inappropriate:'Contenido inapropiado', scam:'Fraude / estafa',
+    harassment:'Acoso', other:'Otro', comportamiento_inapropiado:'Comportamiento inapropiado'
+  };
+
+  function claseEstado(e){
+    e = (e || '').toLowerCase();
+    if (e === 'reviewing') return ['En revisión', 'e-revision'];
+    if (e === 'resolved') return ['Resuelto', 'e-resuelto'];
+    if (e === 'dismissed') return ['Descartado', 'e-descartado'];
+    return [e || 'Pendiente', 'e-pendiente'];
+  }
+
+  function normEstado(valor){
+    var map = { 'En revisión':'reviewing', 'Resuelto':'resolved', 'Descartado':'dismissed' };
+    return map[valor];
+  }
+
+  function renderReportes(lista){
+    var tbody = el('tbody');
+    tbody.innerHTML = '';
+    el('vacio').style.display = lista.length ? 'none' : 'block';
+    el('tabla').style.display = lista.length ? 'table' : 'none';
+    var cont = { pendiente:0, revision:0, resuelto:0, descartado:0 };
+    lista.forEach(function(r){
+      var est = claseEstado(r.status || r.estado);
+      if (est[1] === 'e-revision') cont.revision++;
+      else if (est[1] === 'e-resuelto') cont.resuelto++;
+      else if (est[1] === 'e-descartado') cont.descartado++;
+      else cont.pendiente++;
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + esc(fmtFecha(r.created_at)) + '</td>' +
+        '<td>' + esc(RAZONES[r.reason] || r.reason || '—') + (r.details ? '<div class="mono" style="color:#6b7a8d;margin-top:4px">' + esc(String(r.details).slice(0,180)) + '</div>' : '') + '</td>' +
+        '<td class="mono">' + esc(r.reported_user_id) + '</td>' +
+        '<td class="mono">' + esc(r.reporter_id) + '</td>' +
+        '<td class="mono">' + esc(r.chat_id) + '</td>' +
+        '<td><span class="estado ' + est[1] + '">' + esc(est[0]) + '</span>' +
+        '<div class="row-btns">' +
+          '<button data-id="' + esc(r.id) + '" data-estado="En revisión" class="' + (est[0]==='En revisión'?'activo b-revision':'') + '">En revisión</button>' +
+          '<button data-id="' + esc(r.id) + '" data-estado="Resuelto" class="' + (est[0]==='Resuelto'?'activo b-resuelto':'') + '">Resuelto</button>' +
+          '<button data-id="' + esc(r.id) + '" data-estado="Descartado" class="' + (est[0]==='Descartado'?'activo b-descartado':'') + '">Descartado</button>' +
+        '</div></td>';
+      tbody.appendChild(tr);
+    });
+    el('stats').innerHTML =
+      stat('Total', lista.length) + stat('Pendientes', cont.pendiente) +
+      stat('En revisión', cont.revision) + stat('Resueltos', cont.resuelto) + stat('Descartados', cont.descartado);
+    tbody.querySelectorAll('button[data-id]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        cambiarEstado(btn.getAttribute('data-id'), btn.getAttribute('data-estado'));
+      });
+    });
+  }
+
+  function stat(label, n){
+    return '<div class="stat"><b>' + n + '</b><span>' + label + '</span></div>';
+  }
+
+  function cargarReportes(){
+    aviso('', true); el('msg').style.display = 'none';
+    fetch(API + '/api/admin/reports', { headers: { 'x-admin-key': adminKey } })      .then(function(r){
+        if (r.status === 401 || r.status === 403) throw new Error('La clave de administrador (x-admin-key) no es válida (' + r.status + ').');
+        if (!r.ok) throw new Error('El API respondió ' + r.status + '.');
+        return r.json();
+      })
+      .then(function(data){
+        var lista = Array.isArray(data) ? data : (data.reports || []);
+        renderReportes(lista);
+      })
+      .catch(function(e){
+        aviso('No se pudo cargar los reportes: ' + e.message, false);
+        renderReportes([]);
+      });
+  }
+
+  function cambiarEstado(id, estado){
+    aviso('Actualizando estado…', true);
+    fetch(API + '/api/admin/reports/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'x-admin-key': adminKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: normEstado(estado) })
+    })
+    .then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json().catch(function(){ return {}; });
+    })
+    .then(function(){
+      aviso('Estado actualizado a «' + estado + '».', true);
+      cargarReportes();
+    })
+    .catch(function(e){
+      aviso('No se pudo actualizar: ' + e.message, false);
+    });
+  }
+
+  // Sesión previa: si ya hay clave guardada, se precarga en el campo
+  // (usuario y contraseña se re-piden siempre). El panel no se reabre solo
+  // porque la clave exista — exige credenciales en cada visita.
+  var prev = sesionKey();
+  if (prev) el('adminKey').value = prev;
+})();
+</script>
+</body>
+</html>
