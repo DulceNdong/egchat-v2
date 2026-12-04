@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, StyleSheet,
   TextInput, ActivityIndicator, Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { chatAPI, contactsAPI } from '../src/api';
 import { EGAvatar } from '../src/components/ui';
 import { Colors, Typography, Spacing, BorderRadius, FontSize, FontWeight, Shadow } from '../src/theme';
@@ -12,65 +12,63 @@ import { useThemeContext } from '../src/theme/ThemeContext';
 import { useTranslation } from '../src/context/LanguageContext';
 import { DarkColors } from '../src/theme/darkMode';
 import Svg, { Path, Circle } from 'react-native-svg';
-import { pickContact } from '../src/utils/chatMedia';
-
-const normalizePhoneForLookup = (raw: string) => {
-  const trimmed = String(raw || '').trim();
-  const digits = trimmed.replace(/\D/g, '');
-  if (!digits) return trimmed;
-  if (trimmed.startsWith('+')) return `+${digits}`;
-  if (digits.startsWith('240')) return `+${digits}`;
-  if (digits.length === 9) return `+240${digits}`;
-  return digits;
-};
+import { normalizeContactPhone } from '../src/utils/phonePlan';
 
 export default function NewChatScreen() {
   const [query, setQuery] = useState('');
   const [contacts, setContacts] = useState<any[]>([]);
-  const [suggestedUsers, setSuggestedUsers] = useState<any[]>([]);
   const [results, setResults] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [creating, setCreating] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
+  const searchVersion = useRef(0);
+  const addingRef = useRef(false);
+  const creatingRef = useRef(false);
   const { isDark } = useThemeContext();
   const { t } = useTranslation();
   const C = isDark ? DarkColors as unknown as typeof Colors : Colors;
   const insets = useSafeAreaInsets();
 
-  useEffect(() => {
-    const loadInitial = async () => {
-      try {
-        const [contactList, users] = await Promise.all([
-          contactsAPI.getAll().catch(() => []),
-          chatAPI.searchUsers('').catch(() => []),
-        ]);
-        setContacts(contactList || []);
-        setSuggestedUsers(users || []);
-      } finally {
-        setLoadingInitial(false);
-      }
-    };
-    loadInitial();
-  }, []);
+  const loadInitial = useCallback(async () => {
+    setLoadingInitial(true);
+    setError('');
+    try {
+      const contactList = await contactsAPI.getAll();
+      if (!Array.isArray(contactList)) throw new Error(t('chtBcNoCargarContactos'));
+      setContacts(contactList);
+    } catch {
+      setError(t('chtBcNoCargarContactos'));
+    } finally {
+      setLoadingInitial(false);
+    }
+  }, [t]);
+  useFocusEffect(useCallback(() => { void loadInitial(); }, [loadInitial]));
 
   const search = useCallback(async (q: string) => {
+    const version = ++searchVersion.current;
     setQuery(q);
-    if (q.trim().length < 2) { setResults([]); return; }
+    setError('');
+    setResults([]);
+    if (q.trim().length < 2) { setLoading(false); return; }
     setLoading(true);
     try {
       const data = await chatAPI.searchUsers(q.trim());
-      setResults(data || []);
-    } catch { setResults([]); }
-    finally { setLoading(false); }
-  }, []);
+      if (version === searchVersion.current) setResults(data || []);
+    } catch {
+      if (version === searchVersion.current) setError(t('chtBcNoCargarContactos'));
+    } finally {
+      if (version === searchVersion.current) setLoading(false);
+    }
+  }, [t]);
 
   const getRealUser = (item: any) => item?.user || item;
   const getRealUserId = (item: any) => item?.contact_user_id || item?.user?.id || item?.id;
   const getDisplayName = (item: any) => {
     const realUser = getRealUser(item);
-    return realUser?.full_name || item?.full_name || item?.name || item?.nickname || t('setUser');
+    return item?.nickname || item?.name || realUser?.full_name || item?.full_name || t('setUser');
   };
   const getDisplayPhone = (item: any) => {
     const realUser = getRealUser(item);
@@ -82,62 +80,61 @@ export default function NewChatScreen() {
   };
 
   const startChat = useCallback(async (user: any) => {
+    if (creatingRef.current) return;
     const realUserId = getRealUserId(user);
     if (!realUserId) {
-      Alert.alert(t('chtNcContactoIncompleto'), t('chtNcSinUsuarioAsociado'));
+      setError(t('chtNcSinUsuarioAsociado'));
       return;
     }
+    creatingRef.current = true;
     setCreating(realUserId);
     try {
       const chat = await chatAPI.createPrivate(realUserId);
       router.replace(`/chat/${chat.id}` as any);
     } catch (e: any) {
-      Alert.alert(t('error'), e.message || t('chtNcNoSePudoCrearChat'));
-    } finally { setCreating(null); }
-  }, []);
+      setError(e.message || t('chtNcNoSePudoCrearChat'));
+    } finally { creatingRef.current = false; setCreating(null); }
+  }, [t]);
 
-  const addByPhone = useCallback(async (phoneNumber?: string, name?: string) => {
-    const cleanPhone = normalizePhoneForLookup(phoneNumber || phone);
-    if (!cleanPhone) return;
+  const confirmAndStartChat = useCallback((item: any, isSearchResult: boolean) => {
+    if (isSearchResult) {
+      const name = getDisplayName(item);
+      Alert.alert(
+        t('chtNcUsuarioDesconocidoTitulo'),
+        `${t('chtNcUsuarioDesconocidoMensaje')} ${name}?`,
+        [
+          { text: t('cancel') ?? 'Cancelar', style: 'cancel' },
+          { text: t('chtNcIniciarChat'), onPress: () => startChat(item) },
+        ]
+      );
+    } else {
+      startChat(item);
+    }
+  }, [t, startChat]);
+
+  const addByPhone = useCallback(async () => {
+    if (addingRef.current) return;
+    const cleanPhone = normalizeContactPhone(phone);
+    if (!cleanPhone) { setError(t('ctsFlowInvalidPhone')); return; }
+    addingRef.current = true;
     setAdding(true);
+    setError('');
     try {
-      const contact = await contactsAPI.add(undefined, cleanPhone, name);
+      const contact = await contactsAPI.add(undefined, cleanPhone);
+      if (!contact?.id || !contact?.contact_user_id) throw new Error(t('ctsFlowAddError'));
       setPhone('');
       setContacts(prev => [contact, ...prev.filter(c => getRealUserId(c) !== getRealUserId(contact))]);
       await startChat(contact);
-    } catch {
-      try {
-        const chat = await chatAPI.createPrivate(undefined, cleanPhone);
-        setPhone('');
-        router.replace(`/chat/${chat.id}` as any);
-      } catch {
-        Alert.alert(
-          t('chtNcUsuarioNoEncontrado'),
-          `${t('chtNcNumeroNoRegistradoAntes')}${cleanPhone}${t('chtNcNumeroNoRegistradoDespues')}`,
-          [{ text: t('chtEntendido') }],
-        );
-      }
+    } catch (e: any) {
+      setError(e?.status === 404 ? t('ctsFlowNotRegistered') : e?.message || t('ctsFlowAddError'));
     } finally {
+      addingRef.current = false;
       setAdding(false);
     }
-  }, [phone, startChat]);
+  }, [phone, startChat, t]);
 
-  const importDeviceContact = useCallback(async () => {
-    const contact = await pickContact();
-    if (!contact?.phone) return;
-    await addByPhone(contact.phone, contact.name);
-  }, [addByPhone]);
-
-  const displayList = query.trim().length >= 2
-    ? results
-    : contacts.length > 0
-      ? contacts
-      : suggestedUsers;
-  const sectionTitle = query.trim().length >= 2
-    ? t('chtNcResultados')
-    : contacts.length > 0
-      ? t('chtNcMisContactos')
-      : t('chtNcUsuariosDisponibles');
+  const displayList = query.trim().length >= 2 ? results : contacts;
+  const sectionTitle = query.trim().length >= 2 ? t('chtNcResultados') : t('chtNcMisContactos');
 
   const renderItem = ({ item }: { item: any }) => (
     <TouchableOpacity
@@ -175,11 +172,12 @@ export default function NewChatScreen() {
           onChangeText={search}
           placeholder={t('chtNcBuscarNombreTelefono')}
           placeholderTextColor={C.textTertiary}
-          autoFocus
+          accessibilityLabel={t('chtNcBuscarNombreTelefono')}
         />
         {loading && <ActivityIndicator size="small" color={Colors.accent} />}
       </View>
 
+      <Text style={[styles.fieldLabel, { color: C.textPrimary }]}>{t('ctsFlowPhone')}</Text>
       <View style={styles.addRow}>
         <TextInput
           style={[styles.phoneInput, { backgroundColor: C.bgSecondary, borderColor: C.border, color: C.textPrimary }]}
@@ -188,30 +186,41 @@ export default function NewChatScreen() {
           placeholder={t('chtNcAnadirTelefono')}
           placeholderTextColor={C.textTertiary}
           keyboardType="phone-pad"
+          accessibilityLabel={t('ctsFlowPhone')}
+          editable={!adding}
         />
         <TouchableOpacity
           style={[styles.addBtn, (!phone.trim() || adding) && styles.addBtnDisabled]}
           onPress={() => addByPhone()}
+          accessibilityRole="button"
+          accessibilityLabel={t('ctsAddContact')}
           disabled={!phone.trim() || adding}
         >
           {adding ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.addBtnText}>+</Text>}
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.importBtn, { backgroundColor: C.bgSecondary, borderColor: C.border }]} onPress={importDeviceContact}>
-          <Text style={styles.importBtnText}>{t('chtNcAgenda')}</Text>
+      </View>
+      <Text style={[styles.phoneHint, { color: C.textSecondary }]}>{t('ctsFlowPhoneHint')}</Text>
+      <View style={[styles.addRow, { flexWrap: 'wrap' }]}>
+        <TouchableOpacity style={[styles.importBtn, { backgroundColor: C.bgSecondary, borderColor: C.border }]} accessibilityRole="button" onPress={() => router.push('/contacts?action=sync' as any)}>
+          <Text style={styles.importBtnText}>{t('syncContacts')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.importBtn, { backgroundColor: C.bgSecondary, borderColor: C.border }]} accessibilityRole="button" onPress={() => router.push('/_qr-scanner?mode=contact' as any)}>
+          <Text style={styles.importBtnText}>{t('ctsFlowScanQr')}</Text>
         </TouchableOpacity>
       </View>
+      {!!error && <View style={{ padding: 16 }}><Text accessibilityRole="alert" style={{ color: C.error }}>{error}</Text><TouchableOpacity accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }} onPress={() => query.trim().length >= 2 ? search(query) : loadInitial()}><Text style={{ color: C.accent }}>{t('qrFlowRetry')}</Text></TouchableOpacity></View>}
 
       {displayList.length > 0 && (
         <Text style={[styles.sectionLabel, { color: C.textTertiary }]}>{sectionTitle}</Text>
       )}
-      {query.trim().length >= 2 && results.length === 0 && !loading && (
+      {query.trim().length >= 2 && results.length === 0 && !loading && !error && (
         <View style={styles.empty}>
           <Text style={[styles.emptyText, { color: C.textSecondary }]}>{`${t('chtNcSinResultadosPara')} "${query}"`}</Text>
         </View>
       )}
       {loadingInitial ? (
         <View style={styles.empty}><ActivityIndicator color={Colors.accent} /></View>
-      ) : displayList.length === 0 && query.trim().length < 2 ? (
+      ) : displayList.length === 0 && query.trim().length < 2 && !error ? (
         <View style={styles.empty}>
           <Text style={[styles.emptyText, { color: C.textPrimary }]}>{t('chtNcNoHayContactos')}</Text>
           <Text style={[styles.emptySub, { color: C.textSecondary }]}>{t('chtNcAnadeNumero')}</Text>
@@ -221,7 +230,7 @@ export default function NewChatScreen() {
           data={displayList}
           keyExtractor={item => getRealUserId(item) || item.id}
           renderItem={({ item }) => (
-            <TouchableOpacity style={[styles.item, { backgroundColor: C.bgSecondary }]} onPress={() => startChat(item)} disabled={creating === getRealUserId(item)} activeOpacity={0.7}>
+            <TouchableOpacity style={[styles.item, { backgroundColor: C.bgSecondary }]} onPress={() => confirmAndStartChat(item, query.trim().length >= 2)} disabled={creating === getRealUserId(item)} activeOpacity={0.7}>
               <EGAvatar src={getDisplayAvatar(item)} name={getDisplayName(item)} size={46} />
               <View style={styles.info}>
                 <Text style={[styles.name, { color: C.textPrimary }]}>{getDisplayName(item)}</Text>
@@ -268,6 +277,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
   },
+  fieldLabel: { fontSize: FontSize.base, fontWeight: FontWeight.semibold, paddingHorizontal: Spacing.md, marginBottom: 8 },
+  phoneHint: { fontSize: FontSize.sm, lineHeight: 20, paddingHorizontal: Spacing.md, marginBottom: 16 },
   phoneInput: {
     flex: 1,
     borderRadius: BorderRadius.lg,

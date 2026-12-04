@@ -8,16 +8,25 @@ import { Platform } from 'react-native';
 import SessionManager from './sessionManager';
 import { saveLocalProfile, getLocalProfile } from './utils/profileEvents';
 import { t as tr } from './translations';
+import { assertMoneyOperationAllowed } from './config/walletConfig';
+
+const PRODUCTION_API_URL = 'https://egchat-api-xlxj.onrender.com';
 
 const BASE = (() => {
-  const url = (process.env.EXPO_PUBLIC_API_URL || '').trim();
-  if (!url) return 'https://egchat-api-xlxj.onrender.com';
-  return url.replace(/\/$/, '');
+  const url = (process.env.EXPO_PUBLIC_API_URL || '').trim().replace(/\/$/, '');
+  // `.env.local` se usa para desarrollo en el Mac, pero una OTA publicada
+  // desde ese equipo puede llevar localhost incrustado. En un teléfono,
+  // localhost es el propio dispositivo y el inicio de sesión nunca alcanza
+  // el backend. Una build de producción siempre debe usar la API pública.
+  const pointsToLocalMachine = /^https?:\/\/(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0)(?::\d+)?(?:\/|$)/i.test(url);
+  if (!url || (!__DEV__ && pointsToLocalMachine)) return PRODUCTION_API_URL;
+  return url;
 })();
 
 // ── Token seguro (SecureStore en nativo, localStorage en web) ──────
 const TOKEN_KEY = 'egchat_token';
 const sessionManager = SessionManager.getInstance();
+let djangueChatIdsCache: { token: string | null; expiresAt: number; ids: Set<string> } | null = null;
 
 export const getToken = async (): Promise<string | null> => {
   if (Platform.OS === 'web') {
@@ -27,6 +36,7 @@ export const getToken = async (): Promise<string | null> => {
 };
 
 export const setToken = async (t: string): Promise<void> => {
+  djangueChatIdsCache = null;
   if (Platform.OS === 'web') {
     try { localStorage.setItem(TOKEN_KEY, t); return; } catch {}
   }
@@ -35,7 +45,24 @@ export const setToken = async (t: string): Promise<void> => {
   if (Platform.OS === 'ios') {
     try {
       const { PushKit } = require('./native/PushKit');
+      // Register again immediately after login. A VoIP token belongs to the
+      // device, but it must be associated with the *current* EGCHAT account
+      // on the server. If this is delayed until the root layout settles, an
+      // incoming call falls back to a normal notification instead of CallKit.
       PushKit.setAuthToken(t);
+      PushKit.register();
+      const registerVoipToken = async () => {
+        const voipToken = await PushKit.getCurrentVoIPToken();
+        if (!voipToken) return false;
+        const { syncVoIPTokenWithServer } = await import('./notifications');
+        await syncVoIPTokenWithServer(voipToken);
+        return true;
+      };
+      // iOS can deliver the PushKit token a little after the login response.
+      // Retry in the background; every successful registration is idempotent.
+      void registerVoipToken().then(registered => {
+        if (!registered) setTimeout(() => { void registerVoipToken(); }, 2500);
+      }).catch(() => {});
     } catch {}
     // Guardar en App Group para que la Share Extension pueda cargar los chats
     // (EGChatShareModule se habilitará en un build futuro)
@@ -47,6 +74,7 @@ export const setToken = async (t: string): Promise<void> => {
 };
 
 export const clearToken = async (): Promise<void> => {
+  djangueChatIdsCache = null;
   // Limpiar en todos los storages posibles
   if (Platform.OS === 'web') {
     try { localStorage.removeItem(TOKEN_KEY); } catch {}
@@ -81,6 +109,30 @@ const AUTH_PUBLIC_PATHS = [
 
 const isAuthPublicPath = (path: string) =>
   AUTH_PUBLIC_PATHS.some(p => path.startsWith(p));
+
+const isBlockedMoneyRequest = (path: string, method: string, body?: BodyInit | null) => {
+  if (method === 'GET') return false;
+  const pathname = path.split('?')[0].replace(/\/+$/, '');
+  if (/^\/api\/wallet\/(?:deposit|withdraw|recharge-code|transfer(?:\/(?:pending|accept\/[^/]+|cancel\/[^/]+))?)$/.test(pathname)) return true;
+  if (/^\/api\/cemac\/transfers$/.test(pathname)) return true;
+  if (/^\/api\/payments\/(?:deposit|withdraw)\//.test(pathname)) return true;
+  if (/^\/api\/djangue\/[^/]+\/(?:pay|manual-payout|exit|remove-member)$/.test(pathname)) return true;
+  if (/^\/api\/djangue\/[^/]+\/cycle-decision$/.test(pathname)) {
+    try {
+      return JSON.parse(typeof body === 'string' ? body : '{}').decision === 'leave';
+    } catch {
+      return false;
+    }
+  }
+  if (/^\/api\/servicios\/(?:segesa|snge|dgi)\/pagar$/.test(pathname)) return true;
+  if (/^\/api\/servicios\/correos\/enviar$/.test(pathname)) return true;
+  if (/^\/api\/supermarkets\/orders$/.test(pathname)) return true;
+  if (/^\/api\/salud\/medicamentos\/pedido$/.test(pathname)) return true;
+  if (/^\/api\/seguros\/solicitar$/.test(pathname)) return true;
+  if (/^\/api\/taxi\/request$/.test(pathname)) return true;
+  if (/^\/api\/taxi\/[^/]+\/cancel$/.test(pathname)) return true;
+  return false;
+};
 
 const CONNECTION_ERROR =
   tr('xtNoSePudoConectarAlServidorVerificaTuConexionEInten');
@@ -161,13 +213,16 @@ const getRequestBases = () => {
 };
 
 // ── Cliente HTTP base con timeout y reintentos ────────────────────
+type ApiRequestInit = RequestInit & { moneyOperation?: boolean };
+
 async function request<T>(
   path: string,
-  options: RequestInit = {},
+  options: ApiRequestInit = {},
   retries = 3
 ): Promise<T> {
   const token = await getToken();
   const method = (options.method || 'GET').toUpperCase();
+  if (options.moneyOperation || isBlockedMoneyRequest(path, method, options.body)) assertMoneyOperationAllowed();
 
   const isNgrok = BASE.includes('ngrok');
   const headers: Record<string, string> = {
@@ -224,8 +279,10 @@ async function request<T>(
         message.toLowerCase().includes('unauthorized');
 
       if (isReallyInvalid) {
-        await clearToken();
-        onUnauthorized?.();
+        if (headers.Authorization === `Bearer ${await getToken()}`) {
+          await clearToken();
+          onUnauthorized?.();
+        }
         throw new Error(tr('xtSesionExpiradaIniciaSesionDeNuevo'));
       }
 
@@ -272,8 +329,34 @@ const put  = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
 const del  = <T>(path: string) => request<T>(path, { method: 'DELETE' });
 
+async function loadDjangueChatIds(): Promise<Set<string>> {
+  const token = await getToken();
+  if (djangueChatIdsCache?.token === token && djangueChatIdsCache.expiresAt > Date.now()) {
+    return djangueChatIdsCache.ids;
+  }
+  const groups = await get<any[]>('/api/djangue');
+  if (!Array.isArray(groups)) throw new Error('Respuesta Djangue inválida');
+  if (await getToken() !== token) throw new Error('La sesión cambió durante la verificación Djangue');
+  const chatIds = await Promise.all(groups.map(async group => {
+    if (group?.chat_group_id != null && String(group.chat_group_id).trim()) {
+      return String(group.chat_group_id);
+    }
+    if (group?.id == null) throw new Error('No se pudo verificar el chat Djangue');
+    const detail = await get<any>(`/api/djangue/${encodeURIComponent(group.id)}`);
+    if (await getToken() !== token) throw new Error('La sesión cambió durante la verificación Djangue');
+    if (detail?.chat_group_id == null || !String(detail.chat_group_id).trim()) {
+      throw new Error('No se pudo verificar el chat Djangue');
+    }
+    return String(detail.chat_group_id);
+  }));
+  if (await getToken() !== token) throw new Error('La sesión cambió durante la verificación Djangue');
+  const ids = new Set(chatIds);
+  djangueChatIdsCache = { token, expiresAt: Date.now() + 60000, ids };
+  return ids;
+}
+
 // ── apiFetch: acceso público a request() para pantallas nativas ───
-export const apiFetch = <T = any>(path: string, options: RequestInit = {}): Promise<T> =>
+export const apiFetch = <T = any>(path: string, options: ApiRequestInit = {}): Promise<T> =>
   request<T>(path, options);
 
 // ══════════════════════════════════════════════════════════════════
@@ -449,6 +532,7 @@ export const authAPI = {
 // ══════════════════════════════════════════════════════════════════
 export const chatAPI = {
   getChats: () => get<any[]>('/api/chats'),
+  isDjangue: async (chatId: string) => (await loadDjangueChatIds()).has(String(chatId)),
   getMessages: (chatId: string, page = 1, limit = 50) =>
     get<any[]>(`/api/chats/${chatId}/messages?page=${page}&limit=${limit}`),
   sendMessage: (chatId: string, data: {
@@ -563,12 +647,21 @@ export const walletAPI = {
 // CONTACTOS
 // ══════════════════════════════════════════════════════════════════
 export const contactsAPI = {
-  getAll: () => get<any[]>('/api/contacts'),
+  getAll: (sessionToken?: string) => request<any[]>('/api/contacts', {
+    ...(sessionToken ? { headers: { Authorization: `Bearer ${sessionToken}` } } : {}),
+  }),
+  sync: (phones: string[], sessionToken?: string) =>
+    request<{ found: Array<{ user_id: string; phone: string; full_name: string }> }>(
+      '/api/contacts/sync', { method: 'POST', body: JSON.stringify({ phones }),
+        ...(sessionToken ? { headers: { Authorization: `Bearer ${sessionToken}` } } : {}),
+      }),
   getFavorites: () => get<any[]>('/api/contacts/favorites'),
   favorite: (contactId: string) => post<any>(`/api/contacts/${contactId}/favorite`, {}),
   unfavorite: (contactId: string) => del<void>(`/api/contacts/${contactId}/favorite`),
-  add: (contact_user_id?: string, phone?: string, name?: string) =>
-    post<any>('/api/contacts', { contact_user_id, phone, nickname: name }),
+  add: (contact_user_id?: string, phone?: string, name?: string, sessionToken?: string) =>
+    request<any>('/api/contacts', { method: 'POST', body: JSON.stringify({ contact_user_id, phone, nickname: name }),
+      ...(sessionToken ? { headers: { Authorization: `Bearer ${sessionToken}` } } : {}),
+    }),
   /** Eliminar por ID de fila (tabla contacts) */
   remove: (id: string) => del<void>(`/api/contacts/${id}`),
   /**
@@ -614,8 +707,11 @@ export const blockAPI = {
 // ══════════════════════════════════════════════════════════════════
 export const reportAPI = {
   /** Reportar a un usuario */
-  reportUser: (reportedUserId: string, reason: string) =>
-    post<{ ok: boolean }>('/api/reports', { reported_user_id: reportedUserId, reason }),
+  reportChat: (chatId: string, data: { reported_user_id?: string; reason: 'spam'|'inappropriate'|'scam'|'harassment'|'other'; details?: string; message_id?: string }) =>
+    post<{ ok: boolean }>(`/api/chats/${chatId}/reports`, data),
+  /** Reportar directamente a un usuario (fuera del contexto de un chat) */
+  reportUser: (userId: string, reason: 'spam'|'inappropriate'|'scam'|'harassment'|'other'|'comportamiento_inapropiado', details?: string) =>
+    post<{ ok: boolean }>(`/api/users/${userId}/report`, { reason, details }),
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -763,7 +859,7 @@ export function stopKeepAlive() {
 // ══════════════════════════════════════════════════════════════════
 // STORIES
 // ══════════════════════════════════════════════════════════════════
-const buildLocalStory = async (data: { media: Array<{ url: string; type?: string; caption?: string }> | string; type?: string }, fallbackUser?: any) => {
+const buildLocalStory = async (data: { media: Array<{ url: string; type?: string; caption?: string; music?: any }> | string; type?: string }, fallbackUser?: any) => {
   const user = fallbackUser || await getLocalUser();
   const media = Array.isArray(data.media)
     ? data.media.map((item: any) => typeof item === 'string' ? { url: item, type: data.type || 'image' } : item)
@@ -803,7 +899,7 @@ export const storiesAPI = {
       return readLocalStories();
     }
   },
-  create: async (data: { media: Array<{ url: string; type?: string; caption?: string }> | string; type?: string }) => {
+  create: async (data: { media: Array<{ url: string; type?: string; caption?: string; music?: any }> | string; type?: string; caption?: string }) => {
     try {
       const remote = await post<any>('/api/stories', data);
       if (remote && (remote.id || remote.media)) {
@@ -994,22 +1090,84 @@ export const segurosAPI = {
 // ══════════════════════════════════════════════════════════════════
 // TAXI
 // ══════════════════════════════════════════════════════════════════
+export interface TaxiVehicleMedia {
+  exterior: string[];
+  interior: string[];
+  video: string | null;
+}
+
+export type TaxiMediaSlot = 'exterior' | 'interior' | 'video';
+
+const taxiMediaRequest = async (uri: string, slot: TaxiMediaSlot, fileName: string, mimeType: string) => {
+  const token = await getToken();
+  const form = new FormData();
+  form.append('slot', slot);
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(uri)).blob();
+    form.append('file', blob, fileName);
+  } else {
+    form.append('file', { uri, name: fileName, type: mimeType } as any);
+  }
+  const res = await fetch(`${BASE}/api/taxi/driver/media`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.message || `Error ${res.status}`);
+  return data as { url: string; slot: TaxiMediaSlot; vehicle_media: TaxiVehicleMedia };
+};
+
 export const taxiAPI = {
   /** Solicitar viaje: se cobra la tarifa de la tabla al crearlo. */
   requestRide: (
     origin: { address: string; lat?: number; lng?: number },
     destination: { address: string; lat?: number; lng?: number },
-    rideType: 'moto' | 'basic' | 'premium',
+    rideType: 'moto' | 'basic' | 'premium' | 'tow' | 'moving' | 'package',
     pin?: string,
   ) => post<{
     rideId: string; driver: any; eta: number; tarifa: number;
-    type: string; status: string; balance: number; journal_id: string;
+    type: string; status: string; live?: boolean; balance: number; journal_id: string;
   }>('/api/taxi/request', {
-    origin: origin.address,
-    dest:   destination.address,
+    origin: origin,
+    dest:   destination,
     type:   rideType,
     pin,
   }),
+
+  /** Conductores reales en línea cerca de un punto, con eta ya calculado. */
+  nearbyDrivers: (lat: number, lng: number, type?: string) =>
+    get<{ drivers: { type: string; lat: number; lng: number; heading: number | null; distance_km: number; eta_min: number }[] }>(
+      `/api/taxi/nearby?lat=${lat}&lng=${lng}${type ? `&type=${type}` : ''}`),
+
+  /** Modo Conductor: latido con GPS para aparecer disponible. */
+  driverHeartbeat: (data: {
+    lat: number; lng: number; heading?: number; status?: 'available' | 'offline';
+    vehicle_type: string; plate?: string; vehicle_model?: string;
+    name?: string; phone?: string; rating?: number;
+  }) => post<{ ok: boolean; status: string; current_ride: string | null }>('/api/taxi/driver/heartbeat', data),
+
+  driverOffline: () => post<{ ok: boolean; status: string }>('/api/taxi/driver/offline', {}),
+
+  /** Viaje activo del conductor (si lo tiene). */
+  driverCurrent: () => get<{ status: string; media?: TaxiVehicleMedia; ride: {
+    rideId: string; status: string; ride_type: string; fare: number;
+    origin: { address: string; lat: number | null; lng: number | null };
+    destination: { address: string; lat: number | null; lng: number | null };
+    passenger_name?: string | null; chat_id?: string | null;
+  } | null }>('/api/taxi/driver/current'),
+
+  /** Fotos (3 exteriores, 3 interiores) y vídeo corto del vehículo. */
+  driverMediaUpload: (uri: string, slot: TaxiMediaSlot, fileName: string, mimeType: string) =>
+    taxiMediaRequest(uri, slot, fileName, mimeType),
+
+  driverMediaRemove: (slot: TaxiMediaSlot, url?: string) =>
+    del<{ ok: boolean; slot: TaxiMediaSlot; vehicle_media: TaxiVehicleMedia }>(
+      `/api/taxi/driver/media?slot=${slot}${url ? `&url=${encodeURIComponent(url)}` : ''}`),
+
+  /** El conductor marca llegada, inicio o fin del viaje. */
+  driverRideStatus: (rideId: string, status: 'arrived' | 'riding' | 'completed') =>
+    post<{ ok: boolean; status: string }>(`/api/taxi/${rideId}/driver-status`, { status }),
 
   /** Cancelar viaje: devuelve lo cobrado si aún no se habia devuelto. */
   cancelRide: (rideId: string) =>
@@ -1018,8 +1176,9 @@ export const taxiAPI = {
   /** Estado del viaje (polling) */
   getRideStatus: (rideId: string) =>
     get<{
-      rideId: string; status: string; eta: number;
+      rideId: string; status: string; eta: number; live?: boolean;
       fare: number; driver: any; driver_location: { lat: number; lng: number };
+      vehicle_media?: TaxiVehicleMedia | null;
     }>(`/api/taxi/${rideId}/status`),
 
   /** Valorar conductor */
@@ -1147,4 +1306,24 @@ export const kycAPI = {
       throw e;
     }
   },
+};
+
+// ── Centro Legal ──────────────────────────────────────────────────
+// El cuerpo de los documentos vive en el bundle; el servidor guarda versiones
+// vigentes y el libro de aceptaciones (sin direcciones IP).
+export interface LegalAcceptancePayload {
+  documentId: string;
+  version: string;
+  language: string;
+  acceptedAt: string;
+}
+
+export const legalAPI = {
+  requirements: () =>
+    get<{
+      documents: { id: string; version: string }[];
+      accepted: LegalAcceptancePayload[];
+    }>('/api/legal/requirements'),
+  accept: (acceptances: LegalAcceptancePayload[]) =>
+    post<{ success: boolean; saved: number }>('/api/legal/acceptance', { acceptances }),
 };
