@@ -1,13 +1,16 @@
 {
   "expo": {
-    "name": "EGCHAT",
+    "name": "EgChat",
     "slug": "egchat",
-    "owner": "reddington120s-organization",
+    "owner": "dutti98s-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "updates": {
-      "enabled": true,
-      "url": "https://u.expo.dev/6ec282e1-bbe9-4f66-98ba-8ece54592e47"
+      "enabled": false,
+      "url": "https://u.expo.dev/6ec282e1-bbe9-4f66-98ba-8ece54592e47",
+      "requestHeaders": {
+        "expo-channel-name": "testflight"
+      }
     },
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -39,26 +42,26 @@
           "$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route",
           "INSendMessageIntent"
         ],
-        "NSCameraUsageDescription": "EGCHAT necesita la cámara para el streaming en vivo.",
-        "NSMicrophoneUsageDescription": "EGCHAT necesita el micrófono para el streaming en vivo.",
-        "NSPhotoLibraryUsageDescription": "EGCHAT necesita acceso a tus fotos y videos para enviarlos en el chat.",
-        "NSPhotoLibraryAddUsageDescription": "EGCHAT necesita permiso para guardar fotos y videos en tu galería.",
-        "NSContactsUsageDescription": "EGCHAT necesita acceso a tus contactos para compartirlos y encontrar amigos.",
-        "NSLocationWhenInUseUsageDescription": "EGCHAT necesita tu ubicación para compartirla en chats y usar servicios cercanos.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "EGCHAT necesita tu ubicación para servicios como MiTaxi y ubicación en vivo.",
-        "NSDocumentsFolderUsageDescription": "EGCHAT necesita acceso a documentos para enviarlos en el chat.",
-        "NSLocalNetworkUsageDescription": "EGCHAT necesita acceder a la red local para conectar con el servidor de desarrollo en tu Mac.",
-        "NSFaceIDUsageDescription": "EGCHAT usa Face ID para verificar tu identidad al acceder a datos protegidos.",
+        "NSCameraUsageDescription": "EgChat necesita la cámara para el streaming en vivo.",
+        "NSMicrophoneUsageDescription": "EgChat necesita el micrófono para el streaming en vivo.",
+        "NSPhotoLibraryUsageDescription": "EgChat necesita acceso a tus fotos y videos para enviarlos en el chat.",
+        "NSPhotoLibraryAddUsageDescription": "EgChat necesita permiso para guardar fotos y videos en tu galería.",
+        "NSContactsUsageDescription": "EgChat necesita acceso a tus contactos para compartirlos y encontrar amigos.",
+        "NSLocationWhenInUseUsageDescription": "EgChat necesita tu ubicación para compartirla en chats y usar servicios cercanos.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "EgChat necesita tu ubicación para servicios como MiTaxi y ubicación en vivo.",
+        "NSDocumentsFolderUsageDescription": "EgChat necesita acceso a documentos para enviarlos en el chat.",
+        "NSLocalNetworkUsageDescription": "EgChat necesita acceder a la red local para conectar con el servidor de desarrollo en tu Mac.",
+        "NSFaceIDUsageDescription": "EgChat usa Face ID para verificar tu identidad al acceder a datos protegidos.",
         "NSBonjourServices": [
           "_expo._tcp"
         ],
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "165"
+      "buildNumber": "182"
     },
     "android": {
       "package": "com.egchat.app",
-      "versionCode": 134,
+      "versionCode": 182,
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO",
@@ -116,16 +119,16 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "EGCHAT necesita la cámara para fotos, videollamadas y escanear QR.",
-          "microphonePermission": "EGCHAT necesita el micrófono para llamadas de voz y video.",
+          "cameraPermission": "EgChat necesita la cámara para fotos, videollamadas y escanear QR.",
+          "microphonePermission": "EgChat necesita el micrófono para llamadas de voz y video.",
           "recordAudioAndroid": true
         }
       ],
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "EGCHAT necesita tu ubicación para compartirla en chats y usar servicios como MiTaxi.",
-          "locationWhenInUsePermission": "EGCHAT necesita tu ubicación para compartirla en chats y usar servicios cercanos.",
+          "locationAlwaysAndWhenInUsePermission": "EgChat necesita tu ubicación para compartirla en chats y usar servicios como MiTaxi.",
+          "locationWhenInUsePermission": "EgChat necesita tu ubicación para compartirla en chats y usar servicios cercanos.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true
         }
