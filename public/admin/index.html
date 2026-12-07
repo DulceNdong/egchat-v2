@@ -57,6 +57,18 @@
   .msg.ok{background:#e2f8ec;color:#0a7a4a;display:block}
   .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
   footer{margin-top:26px;text-align:center;font-size:12px;color:#8a98a8}
+  /* Botones de moderación */
+  .mod-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .btn-view { background: #e8f0fe; color: #1a73e8; border: 1px solid #c5d4f5; padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn-view:hover { background: #c5d4f5; }
+  .btn-suspend { background: #fce8e6; color: #d93025; border: 1px solid #f4b8b4; padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn-suspend:hover { background: #f4b8b4; }
+  .btn-unsuspend { background: #e6f4ea; color: #188038; border: 1px solid #a8d5b5; padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn-unsuspend:hover { background: #a8d5b5; }
+  .user-info-inline { background: #f8f9fa; border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; margin-top: 6px; font-size: 12px; line-height: 1.6; display: none; }
+  .user-info-inline.visible { display: block; }
+  .suspended-badge { display: inline-block; background: #fce8e6; color: #d93025; border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 600; margin-left: 6px; }
+  .active-badge { display: inline-block; background: #e6f4ea; color: #188038; border-radius: 4px; padding: 1px 7px; font-size: 11px; font-weight: 600; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -181,6 +193,8 @@
 
   function mostrarPanel(key){
     adminKey = key;
+    window._adminKey = key;
+    window._apiUrl = API;
     el('login').style.display = 'none';
     el('panel').style.display = 'block';
     cargarReportes();
@@ -248,6 +262,91 @@
     return map[valor];
   }
 
+  // ===== MODERACIÓN DE USUARIOS =====
+  function viewUser(userId, containerEl) {
+    var adminKeyVal = window._adminKey || adminKey || '';
+    var API_URL = window._apiUrl || API;
+    containerEl.style.display = 'block';
+    containerEl.textContent = 'Cargando...';
+    fetch(API_URL + '/api/admin/users/' + encodeURIComponent(userId), {
+      headers: { 'x-admin-key': adminKeyVal }
+    })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function(u) {
+      var suspBadge = u.is_suspended
+        ? '<span class="suspended-badge">SUSPENDIDA</span>'
+        : '<span class="active-badge">ACTIVA</span>';
+      containerEl.innerHTML =
+        '<strong>' + esc(u.full_name || 'Sin nombre') + '</strong> ' + suspBadge + '<br>' +
+        '📱 ' + esc(u.phone || 'Sin teléfono') + '<br>' +
+        '🎭 Rol: ' + esc(u.role || 'user') + '<br>' +
+        '📅 Registro: ' + (u.created_at ? new Date(u.created_at).toLocaleDateString('es') : 'N/A') +
+        (u.is_suspended && u.suspension_reason ? '<br>⚠️ Motivo: ' + esc(u.suspension_reason) : '');
+      containerEl.classList.add('visible');
+    })
+    .catch(function(e) {
+      containerEl.textContent = 'Error: ' + e.message;
+      containerEl.classList.add('visible');
+    });
+  }
+
+  function suspendUser(userId, rowEl) {
+    var adminKeyVal = window._adminKey || adminKey || '';
+    var API_URL = window._apiUrl || API;
+    var reason = prompt('Motivo de suspensión (obligatorio):');
+    if (!reason) return;
+    var reqStr = prompt('Requisitos para rehabilitación (separados por |), o dejar vacío:');
+    var requirements = reqStr ? reqStr.split('|').map(function(s){ return s.trim(); }).filter(Boolean) : [];
+    fetch(API_URL + '/api/admin/users/' + encodeURIComponent(userId) + '/status', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKeyVal },
+      body: JSON.stringify({ action: 'suspend', reason: reason, requirements: requirements })
+    })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      rowEl.style.background = '#fff5f5';
+      var badge = rowEl.querySelector('.mod-status-badge');
+      if (badge) { badge.textContent = 'SUSPENDIDA'; badge.className = 'suspended-badge mod-status-badge'; }
+      var suspBtn = rowEl.querySelector('.btn-suspend');
+      if (suspBtn) suspBtn.style.display = 'none';
+      var unsuspBtn = rowEl.querySelector('.btn-unsuspend');
+      if (unsuspBtn) unsuspBtn.style.display = 'inline-block';
+      alert('✅ Usuario suspendido correctamente.');
+    })
+    .catch(function(e) {
+      alert('Error al suspender: ' + e.message);
+    });
+  }
+
+  function unsuspendUser(userId, rowEl) {
+    var adminKeyVal = window._adminKey || adminKey || '';
+    var API_URL = window._apiUrl || API;
+    if (!confirm('¿Reactivar esta cuenta?')) return;
+    fetch(API_URL + '/api/admin/users/' + encodeURIComponent(userId) + '/status', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKeyVal },
+      body: JSON.stringify({ action: 'unsuspend' })
+    })
+    .then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      rowEl.style.background = '#f5fff8';
+      var badge = rowEl.querySelector('.mod-status-badge');
+      if (badge) { badge.textContent = 'ACTIVA'; badge.className = 'active-badge mod-status-badge'; }
+      var suspBtn = rowEl.querySelector('.btn-suspend');
+      if (suspBtn) suspBtn.style.display = 'inline-block';
+      var unsuspBtn = rowEl.querySelector('.btn-unsuspend');
+      if (unsuspBtn) unsuspBtn.style.display = 'none';
+      alert('✅ Cuenta reactivada correctamente.');
+    })
+    .catch(function(e) {
+      alert('Error al reactivar: ' + e.message);
+    });
+  }
+  // ===== FIN MODERACIÓN =====
+
   function renderReportes(lista){
     var tbody = el('tbody');
     tbody.innerHTML = '';
@@ -261,10 +360,18 @@
       else if (est[1] === 'e-descartado') cont.descartado++;
       else cont.pendiente++;
       var tr = document.createElement('tr');
+      tr.id = 'report-row-' + r.id;
       tr.innerHTML =
         '<td>' + esc(fmtFecha(r.created_at)) + '</td>' +
         '<td>' + esc(RAZONES[r.reason] || r.reason || '—') + (r.details ? '<div class="mono" style="color:#6b7a8d;margin-top:4px">' + esc(String(r.details).slice(0,180)) + '</div>' : '') + '</td>' +
-        '<td class="mono">' + esc(r.reported_user_id) + '</td>' +
+        '<td class="mono">' + esc(r.reported_user_id) +
+          '<div class="mod-actions" id="mod-actions-' + esc(r.id) + '">' +
+            '<button class="btn-view" onclick="viewUser(\'' + esc(r.reported_user_id) + '\', document.getElementById(\'user-info-' + esc(r.id) + '\'))">👁 Ver</button>' +
+            '<button class="btn-suspend" onclick="suspendUser(\'' + esc(r.reported_user_id) + '\', document.getElementById(\'report-row-' + esc(r.id) + '\'))">🚫 Suspender</button>' +
+            '<button class="btn-unsuspend" style="display:none" onclick="unsuspendUser(\'' + esc(r.reported_user_id) + '\', document.getElementById(\'report-row-' + esc(r.id) + '\'))">✅ Reactivar</button>' +
+          '</div>' +
+          '<div class="user-info-inline" id="user-info-' + esc(r.id) + '"></div>' +
+        '</td>' +
         '<td class="mono">' + esc(r.reporter_id) + '</td>' +
         '<td class="mono">' + esc(r.chat_id) + '</td>' +
         '<td><span class="estado ' + est[1] + '">' + esc(est[0]) + '</span>' +
