@@ -43,7 +43,8 @@ import * as NavigationBar from 'expo-navigation-bar';
 import { Audio } from 'expo-av';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';
-import { authAPI, clearToken, setUnauthorizedHandler, startKeepAlive, getToken, walletAPI } from '../src/api';
+import * as Updates from 'expo-updates';
+import { authAPI, clearToken, setUnauthorizedHandler, startKeepAlive, getToken, walletAPI, chatAPI } from '../src/api';
 import { registerForPushNotifications, setupNotificationListeners, getDjangueNotificationRoute, clearBadge, consumePendingCall, applyNotificationAction } from '../src/notifications';
 import { Colors, ThemeProvider, useThemeContext } from '../src/theme';
 import { LanguageProvider, useLanguage } from '../src/context/LanguageContext';
@@ -51,6 +52,7 @@ import { FontProvider } from '../src/context/FontContext';
 import { ActiveCallProvider } from '../src/context/ActiveCallContext';
 import { PaymentPinProvider } from '../src/context/PaymentPinContext';
 import { walletPIN } from '../src/services/walletPin';
+import { MONEY_OPERATIONS_ENABLED, showMoneyUnavailableAlert } from '../src/config/walletConfig';
 import { FloatingCallBar } from '../src/components/call/FloatingCallBar';
 import { FloatingLiaButton } from '../src/components/FloatingLiaButton';
 import { FloatingHomeButton } from '../src/components/FloatingHomeButton';
@@ -160,6 +162,21 @@ const isAuthPath = (path: string) =>
 
 const isRootPath = (path: string) =>
   path === '/' || path === '/index' || path === '/welcome';
+
+const BLOCKED_MONEY_ROUTES = new Set([
+  '/bancos', '/cemac', '/ocio', '/supermercados', '/supermercado', '/apuestas',
+  '/servicios-diarios', '/seguros-salud', '/barcos', '/mitaxi', '/mi-djangue', '/taxi-driver',
+  '/djangue-create', '/djangue-admin-create', '/djangue-pay',
+  '/djangue-accept', '/djangue-cycle-decision', '/monetizacion/perfil-negocio',
+  '/business-profile', '/mini-app-player', '/mini-apps', '/taxi-driver-register',
+  '/ajustes/security',
+]);
+
+const isBlockedMoneyRoute = (path: string) =>
+  BLOCKED_MONEY_ROUTES.has(path)
+  || path.startsWith('/djangue')
+  || path.startsWith('/monetizacion')
+  || path.startsWith('/kyc');
 
 // ── Overlay de llamada entrante ───────────────────────────────────────────
 // Se muestra encima de cualquier pantalla cuando llega una llamada con la app abierta.
@@ -297,6 +314,40 @@ export default function RootLayout() {
   const userIdRef = useRef<string | null>(null);
   const pathname = usePathname();
   const sessionManager = SessionManager.getInstance();
+  const lastBlockedMoneyRoute = useRef<string | null>(null);
+
+  const openChatFromNotification = useCallback(async (chatId: string, messageId?: string): Promise<boolean> => {
+    if (!MONEY_OPERATIONS_ENABLED) {
+      try {
+        if (await chatAPI.isDjangue(chatId)) {
+          showMoneyUnavailableAlert();
+          return false;
+        }
+      } catch {
+        showMoneyUnavailableAlert();
+        return false;
+      }
+    }
+    router.push({
+      pathname: '/chat/[id]',
+      params: { id: chatId, ...(messageId ? { messageId } : {}) },
+    });
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (MONEY_OPERATIONS_ENABLED || !isBlockedMoneyRoute(pathname)) {
+      lastBlockedMoneyRoute.current = null;
+      return;
+    }
+    if (lastBlockedMoneyRoute.current === pathname) return;
+    lastBlockedMoneyRoute.current = pathname;
+    showMoneyUnavailableAlert();
+    setTimeout(() => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)' as any);
+    }, 0);
+  }, [pathname]);
 
   const unauthorizedCooldown = useRef(false);
   // Invitaciones a llamada de grupo ya avisadas: el SSE reconecta y no se
@@ -316,6 +367,20 @@ export default function RootLayout() {
       if (state === 'active') setImmersive();
     });
     return () => sub.remove();
+  }, []);
+
+  // Comprobar OTA al arrancar — descarga en segundo plano y aplica al próximo inicio
+  useEffect(() => {
+    if (!Updates.isEnabled) return;
+    (async () => {
+      try {
+        const check = await Updates.checkForUpdateAsync();
+        if (check.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          // No forzar reinicio: se aplica en el próximo arranque en frío
+        }
+      } catch { /* sin red o en desarrollo: ignorar */ }
+    })();
   }, []);
 
   // Mantener todos los dispositivos del usuario registrados. No se solicita
@@ -404,7 +469,8 @@ export default function RootLayout() {
         await AsyncStorage.setItem('egchat_pending_share', JSON.stringify(content));
         const targetChatId = (content as any).targetChatId;
         if (targetChatId) {
-          router.push(`/chat/${targetChatId}` as any);
+          const opened = await openChatFromNotification(targetChatId);
+          if (!opened) await AsyncStorage.removeItem('egchat_pending_share');
         } else {
           router.push('/share-picker' as any);
         }
@@ -420,7 +486,7 @@ export default function RootLayout() {
     });
 
     return () => { mounted = false; unsub(); sub.remove(); };
-  }, [globalUserId]);
+  }, [globalUserId, openChatFromNotification]);
 
   // ── Llamadas pendientes cuando la app vuelve del background (Android) ──
   // Cuando el usuario acepta desde la notificación con la app en background
@@ -582,7 +648,7 @@ export default function RootLayout() {
     }
 
     // Transferencia pendiente → mostrar modal Recibir/Cancelar
-    if (event.type === 'transfer_pending') {
+    if (MONEY_OPERATIONS_ENABLED && event.type === 'transfer_pending') {
       setIncomingTransfer({
         transferId: event.transferId!,
         amount:     event.amount ?? 0,
@@ -594,7 +660,7 @@ export default function RootLayout() {
 
     // SSE reconectado → recuperar si hay transferencias pendientes sin atender
     // (el usuario estaba offline cuando llegó el evento transfer_pending)
-    if (event.type === 'connected') {
+    if (MONEY_OPERATIONS_ENABLED && event.type === 'connected') {
       walletAPI.getPendingTransfers().then(res => {
         const incoming = (res.transfers || []).find(
           t => t.direction === 'incoming' && !t.isExpired,
@@ -1224,10 +1290,7 @@ export default function RootLayout() {
                       const groupId = chatIdOrDeepLink.replace('__djangue__', '');
                       router.push({ pathname: '/djangue-detail', params: { id: groupId } } as any);
                     } else if (chatIdOrDeepLink) {
-                      router.push({
-                        pathname: '/chat/[id]',
-                        params: { id: chatIdOrDeepLink, ...(messageId ? { messageId } : {}) },
-                      } as any);
+                      void openChatFromNotification(chatIdOrDeepLink, messageId);
                     }
                   },
                   (callData) => {
@@ -1274,12 +1337,12 @@ export default function RootLayout() {
                         offer:        data.offer,
                       });
                     } else if (data?.chatId) {
-                      router.push(`/chat/${data.chatId}` as any);
+                      await openChatFromNotification(data.chatId);
                     } else if (data?.type === 'djangue_notification' && data?.groupId) {
                       const destination = getDjangueNotificationRoute(data);
                       router.push((destination || { pathname: '/djangue-detail', params: { id: data.groupId } }) as any);
                     } else if (data?.type === 'reaction' && data?.chatId) {
-                      router.push(`/chat/${data.chatId}` as any);
+                      await openChatFromNotification(data.chatId);
                     }
                   };
                   // Intentar varias veces para asegurar que el router esté listo
@@ -1380,6 +1443,8 @@ export default function RootLayout() {
     })();
   }, [pathname]);
 
+  const isQrRoute = pathname === '/_qr-scanner' || pathname === '/_qr-login';
+
   return (
     <RootErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -1444,10 +1509,10 @@ export default function RootLayout() {
             <ToastContainer />
             <LegalConsentGate enabled={!checking} />
             <OfflineBanner />
-            <UpdateBanner />
+            {!isQrRoute && <UpdateBanner />}
             <FloatingCallBar />
-            <FloatingLiaButton />
-            <FloatingHomeButton />
+            {!isQrRoute && <FloatingLiaButton />}
+            {!isQrRoute && <FloatingHomeButton />}
             {/* ── Overlay llamada entrante (app abierta) ── */}
             {incomingCall && (
               <IncomingCallOverlay
@@ -1476,6 +1541,7 @@ export default function RootLayout() {
                 }}
               />
             )}
+            {MONEY_OPERATIONS_ENABLED && (
             <IncomingTransferModal
               transfer={incomingTransfer}
               onAccepted={(newBalance) => {
@@ -1501,6 +1567,7 @@ export default function RootLayout() {
               }}
               onDismiss={() => setIncomingTransfer(null)}
             />
+            )}
             </LocalizedAppContent>
             </PaymentPinProvider>
           </ThemeProvider>

@@ -6,11 +6,13 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "updates": {
-      "enabled": false,
+      "enabled": true,
       "url": "https://u.expo.dev/6ec282e1-bbe9-4f66-98ba-8ece54592e47",
       "requestHeaders": {
         "expo-channel-name": "testflight"
-      }
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     },
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -57,11 +59,11 @@
         ],
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "182"
+      "buildNumber": "184"
     },
     "android": {
       "package": "com.egchat.app",
-      "versionCode": 182,
+      "versionCode": 183,
       "permissions": [
         "CAMERA",
         "RECORD_AUDIO",
