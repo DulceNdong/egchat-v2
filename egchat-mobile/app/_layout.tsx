@@ -78,6 +78,7 @@ import {
 import { addNotification, markNotificationRead, fetchWeatherIfStale, initializeLocation } from '../src/store/appStore';
 import { IncomingTransferModal, type IncomingTransfer } from '../src/components/wallet/IncomingTransferModal';
 import { emitTransferResolved } from '../src/utils/transferEvents';
+import AccountSuspendedModal from '../src/components/AccountSuspendedModal';
 import { t as tr } from '../src/translations';
 interface EBState { hasError: boolean; error?: string; }
 class RootErrorBoundary extends React.Component<{ children: React.ReactNode }, EBState> {
@@ -262,6 +263,7 @@ export default function RootLayout() {
   const [globalUserId, setGlobalUserId]                     = useState<string | undefined>(undefined);
   const [incomingTransfer, setIncomingTransfer]             = useState<IncomingTransfer | null>(null);
   const [globalWalletBalance, setGlobalWalletBalance]       = useState<number | null>(null);
+  const [suspensionData, setSuspensionData]                 = useState<{ reason?: string | null; requirements?: string[] } | null>(null);
   // ── Llamada entrante con app abierta ─────────────────────────────
   // El CallManager es la única fuente de verdad.
   // Aquí solo guardamos el payload para mostrar el overlay.
@@ -724,6 +726,14 @@ export default function RootLayout() {
     // Llamada terminada/rechazada por la otra parte
     if (event.type === 'call_ended' && event.callId) {
       callManager.onCallEndedSSE(event.callId);
+    }
+
+    // Cuenta inhabilitada por soporte técnico
+    if (event.type === 'account_suspended') {
+      setSuspensionData({
+        reason: event.reason,
+        requirements: event.requirements || [],
+      });
     }
 
     // Alguien del grupo empezo una llamada grupal → ofrecer unirse.
@@ -1568,6 +1578,16 @@ export default function RootLayout() {
               onDismiss={() => setIncomingTransfer(null)}
             />
             )}
+            <AccountSuspendedModal
+              visible={suspensionData !== null}
+              reason={suspensionData?.reason}
+              requirements={suspensionData?.requirements || []}
+              onLogout={async () => {
+                setSuspensionData(null);
+                await clearToken();
+                router.replace('/welcome');
+              }}
+            />
             </LocalizedAppContent>
             </PaymentPinProvider>
           </ThemeProvider>

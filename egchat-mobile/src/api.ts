@@ -290,6 +290,19 @@ async function request<T>(
       throw new Error(message || 'No autorizado');
     }
 
+    // Si la respuesta es 403 con código ACCOUNT_SUSPENDED, lanzar error especial
+    if (res.status === 403) {
+      let errBody: any = {};
+      try { errBody = await res.clone().json(); } catch {}
+      if (errBody.code === 'ACCOUNT_SUSPENDED') {
+        const suspErr: any = new Error('ACCOUNT_SUSPENDED');
+        suspErr.isSuspension = true;
+        suspErr.reason = errBody.reason;
+        suspErr.requirements = errBody.requirements || [];
+        throw suspErr;
+      }
+    }
+
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: res.statusText }));
       // El estado HTTP viaja en el error: hay rutas donde un 404 significa

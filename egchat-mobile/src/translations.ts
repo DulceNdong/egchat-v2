@@ -3548,6 +3548,13 @@ export const translations: Record<Lang, Record<string, string>> = {
     liaListen: "Escuchar",
     liaReadingFile: "Leyendo archivo...",
     liaAttachHint: "LIA puede leer fotos, PDF, Word, Excel, TXT y CSV",
+    // moderacion
+    accSuspTitle: 'Cuenta inhabilitada',
+    accSuspReason: 'Motivo',
+    accSuspMessage: 'Tu cuenta ha sido temporalmente inhabilitada por el equipo de soporte.',
+    accSuspReqs: 'Para rehabilitar tu cuenta debes:',
+    accSuspLogout: 'Cerrar sesión',
+    accSuspContact: 'Contactar con soporte:',
   },
   FR: {
     djcConsentBody: 'À la sortie, les cotisations échues, les futures uniquement si vous avez déjà reçu la cagnotte et les pénalités impayées sont réglées. Vous autorisez ce prélèvement avant de quitter ; sans solde suffisant, la sortie est bloquée. Accepter ne prélève rien.',
@@ -7072,6 +7079,13 @@ export const translations: Record<Lang, Record<string, string>> = {
     liaListen: "Écouter",
     liaReadingFile: "Lecture du fichier...",
     liaAttachHint: "LIA peut lire les photos, PDF, Word, Excel, TXT et CSV",
+    // moderacion
+    accSuspTitle: 'Compte désactivé',
+    accSuspReason: 'Motif',
+    accSuspMessage: "Votre compte a été temporairement désactivé par l'équipe de support.",
+    accSuspReqs: 'Pour réactiver votre compte, vous devez :',
+    accSuspLogout: 'Se déconnecter',
+    accSuspContact: 'Contacter le support :',
   },
   EN: {
     djcConsentBody: 'Before leaving, you must settle overdue contributions, future contributions only if you have already received the pot, and unpaid penalties. You authorize this wallet debit before leaving; insufficient funds will block your exit. Accepting does not charge you.',
@@ -10596,6 +10610,13 @@ export const translations: Record<Lang, Record<string, string>> = {
     liaListen: "Listen",
     liaReadingFile: "Reading file...",
     liaAttachHint: "LIA can read photos, PDF, Word, Excel, TXT and CSV",
+    // moderacion
+    accSuspTitle: 'Account disabled',
+    accSuspReason: 'Reason',
+    accSuspMessage: 'Your account has been temporarily disabled by the support team.',
+    accSuspReqs: 'To re-enable your account, you must:',
+    accSuspLogout: 'Log out',
+    accSuspContact: 'Contact support:',
   },
   PT: {
     djcConsentBody: 'Antes de sair, são liquidadas as contribuições vencidas, as futuras apenas se já recebeu o fundo e as penalidades pendentes. Autoriza esse débito na carteira antes de sair; sem saldo suficiente, a saída fica bloqueada. Aceitar não efetua qualquer cobrança.',
@@ -14120,6 +14141,13 @@ export const translations: Record<Lang, Record<string, string>> = {
     liaListen: "Ouvir",
     liaReadingFile: "A ler o ficheiro...",
     liaAttachHint: "A LIA pode ler fotos, PDF, Word, Excel, TXT e CSV",
+    // moderacion
+    accSuspTitle: 'Conta desativada',
+    accSuspReason: 'Motivo',
+    accSuspMessage: 'A sua conta foi temporariamente desativada pela equipa de suporte.',
+    accSuspReqs: 'Para reativar a sua conta, deve:',
+    accSuspLogout: 'Terminar sessão',
+    accSuspContact: 'Contactar o suporte:',
   },
 };
 
