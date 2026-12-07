@@ -13,6 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, router } from 'expo-router';
 import { chatAPI, authAPI, getToken, contactsAPI, blockAPI, reportAPI } from '../../src/api';
 import { walletAPI } from '../../src/api';
+import { MONEY_OPERATIONS_ENABLED, getMoneyUnavailableMessage, guardMoneyOperation, showMoneyUnavailableAlert } from '../../src/config/walletConfig';
 import { IncomingTransferModal } from '../../src/components/wallet/IncomingTransferModal';
 import { ChatAttachPanel, AttachAction } from '../../src/components/chat/ChatAttachPanel';
 import { ChatContactPickerModal } from '../../src/components/chat/ChatContactPickerModal';
@@ -24,6 +25,8 @@ import { SetupPinModal } from '../../src/components/ui/SetupPinModal';
 import { TransferDetailsModal } from '../../src/components/chat/TransferDetailsModal';
 import { ChatMenuPanel, ChatMenuItem } from '../../src/components/chat/ChatMenuPanel';
 import { ChatMessageBubble } from '../../src/components/chat/ChatMessageBubble';
+import { ImageViewer, type MediaItem } from '../../src/components/ImageViewer';
+import { chatMediaSelection } from '../../src/utils/mediaNavigation';
 import { ChatHeader } from '../../src/components/chat/ChatHeader';
 import { ChatInputBar } from '../../src/components/chat/ChatInputBar';
 import { ScheduledMessageModal } from '../../src/components/chat/ScheduledMessageModal';
@@ -46,6 +49,7 @@ import {
 } from '../../src/services/ephemeralMessages';
 import { editMessage, applyEditLocally } from '../../src/services/editMessage';
 import { useTranslation } from '../../src/context/LanguageContext';
+import { usePaymentPin, verifyPaymentPin } from '../../src/context/PaymentPinContext';
 import { startLiveLocation, stopLiveLocation, isLiveLocationActive } from '../../src/services/liveLocation';
 import { onTransferResolved } from '../../src/utils/transferEvents';
 import { MentionSuggestions, detectMentionQuery, applyMention, type MentionUser } from '../../src/components/chat/MentionSuggestions';
@@ -76,7 +80,7 @@ import { PhotoEditorModal } from '../../src/components/PhotoEditorModal';
 import {
   pickImageFromLibrary, pickImageFromCamera, pickVideo, pickVideoFromCamera,
   pickDocument, pickContact, pickFile, pickAudio,
-  getCurrentLocationLabel, uploadAndSend, pickMultipleImages,
+  getCurrentLocationLabel, uploadAndSend, uploadAlbum, pickMultipleImages,
 } from '../../src/utils/chatMedia';
 import { haptics } from '../../src/hooks/useHaptics';
 import { useAudioRecorder } from '../../src/hooks/useAudioRecorder';
@@ -215,7 +219,8 @@ const DateSeparator = ({ label }: { label: string }) => (
 // ── Pantalla principal ────────────────────────────────────────────
 function ChatScreenInner() {
   const { t } = useTranslation();
-  const { id: chatId } = useLocalSearchParams<{ id: string }>();
+  const { runWithPin } = usePaymentPin();
+  const { id: chatId, messageId: notificationMessageId } = useLocalSearchParams<{ id: string; messageId?: string }>();
   const [messages, setMessages] = useState<Message[]>([]);
   const [chat, setChat] = useState<any>(null);
   const [currentUserId, setCurrentUserId] = useState('');
@@ -247,6 +252,7 @@ function ChatScreenInner() {
   const transferExecutorRef = React.useRef<((pin: string) => Promise<void>) | null>(null);
   const pinSetupDoneRef = React.useRef<(() => void) | null>(null);
   const handleTransferPinSuccess = useCallback(async (pin: string) => {
+    if (!guardMoneyOperation()) return;
     if (!transferExecutorRef.current) return;
     setTransferPinLoading(true);
     setTransferPinError('');
@@ -266,7 +272,7 @@ function ChatScreenInner() {
   // Contacto de tarjeta compartida — para abrir su perfil al tocar nombre/foto
   const [cardContact, setCardContact] = useState<{ phone: string; name: string; avatarUrl?: string } | null>(null);
   const [cropUri, setCropUri] = useState<string | null>(null);
-  const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
+  const [mediaSelection, setMediaSelection] = useState<{ items: MediaItem[]; index: number; title?: string } | null>(null);
   const [photoEditUri, setPhotoEditUri] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [showReadReceipts, setShowReadReceipts] = useState(true);
@@ -278,6 +284,7 @@ function ChatScreenInner() {
   const [showStarredModal, setShowStarredModal] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [isContactBlocked, setIsContactBlocked] = useState(false);
   const [isIncognito, setIsIncognito] = useState(false);
   const [pinnedMessages, setPinnedMessages] = useState<PinnedMessage[]>([]);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -413,10 +420,7 @@ function ChatScreenInner() {
     });
   }
 
-  // HOME — abre homepage
-  const homePos = useRef(new Animated.ValueXY({ x: SW - BTN_SIZE - 12, y: SH * 0.60 })).current;
-  const homeDragging = useRef(false);
-  const homePanResponder = useRef(makeDraggable(homePos, homeDragging, () => router.push('/(tabs)' as any))).current;
+  // HOME global lo dibuja FloatingHomeButton en app/_layout.tsx
 
   // Altura del teclado custom / paneles — igual al teclado del sistema
   const PANEL_HEIGHT = 291;
@@ -462,23 +466,60 @@ function ChatScreenInner() {
     return () => clearAllMessageStatusTimers();
   }, []);
 
-  // ── Contenido compartido desde otra app (Share Extension) ───────────────
-  // Cuando el usuario llega desde share-picker, lee el pendiente y lo
-  // pre-carga en el input (texto) o abre el editor de imagen/video.
+  // ── Contenido compartido desde otra app (Share Extension / ACTION_SEND) ──
+  // Llega desde el selector o directamente con chat destino. Un archivo se
+  // previsualiza; varios se envían en secuencia. Mismo formato en iOS y Android.
   useEffect(() => {
+    const nameFromUri = (uri: string) => {
+      try { return decodeURIComponent(uri.split('/').pop() || 'archivo'); } catch { return 'archivo'; }
+    };
     AsyncStorage.getItem('egchat_pending_share').then(async (raw) => {
       if (!raw) return;
-      await AsyncStorage.removeItem('egchat_pending_share');
       try {
         const shared = JSON.parse(raw);
-        if (shared.type === 'text' && shared.text) {
-          // Pre-cargar texto en el input
-          setText(shared.text);
-        } else if ((shared.type === 'image' || shared.type === 'video') && shared.uri) {
-          // Abrir el editor de foto/video (igual que si lo hubiera seleccionado de galería)
-          setPhotoEditUri(shared.uri);
+        await AsyncStorage.removeItem('egchat_pending_share');
+        if (!MONEY_OPERATIONS_ENABLED) {
+          const isDjangue = await chatAPI.isDjangue(chatId).catch(() => true);
+          if (isDjangue || chat?.name?.startsWith('💰')) {
+            showMoneyUnavailableAlert();
+            router.back();
+            return;
+          }
         }
-      } catch { /* silencioso */ }
+        if (shared.type === 'text' && shared.text) {
+          setText(shared.text);
+          return;
+        }
+        const items: Array<{ type: string; uri: string; mimeType?: string }> =
+          Array.isArray(shared.files) && shared.files.length
+            ? shared.files
+            : (shared.uri ? [{ type: shared.type, uri: shared.uri, mimeType: shared.mimeType }] : []);
+        if (!items.length) return;
+
+        if (items.length === 1) {
+          const only = items[0];
+          if (only.type === 'image' || only.type === 'video') {
+            setPhotoEditUri(only.uri);
+          } else {
+            setMediaPreviewItem({
+              uri: only.uri,
+              fileName: nameFromUri(only.uri),
+              mimeType: only.mimeType || 'application/octet-stream',
+              type: 'file',
+            });
+          }
+          return;
+        }
+
+        for (const it of items) {
+          await sendMedia(
+            { uri: it.uri, fileName: nameFromUri(it.uri), mimeType: it.mimeType || 'application/octet-stream' },
+            { text: '', type: it.type === 'image' ? 'image' : it.type === 'video' ? 'video' : 'file' },
+          );
+        }
+      } catch {
+        await AsyncStorage.removeItem('egchat_pending_share');
+      }
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
@@ -622,6 +663,13 @@ function ChatScreenInner() {
       } catch { /* ignore */ }
     });
     AsyncStorage.getItem(`egchat_muted_${chatId}`).then(v => setIsMuted(v === '1'));
+    // Cargar estado de bloqueo del contacto
+    if (!isGroup) {
+      blockAPI.list().then(blocked => {
+        const uid = otherParticipant?.user_id;
+        if (uid) setIsContactBlocked(blocked.some((b: any) => b.blocked_user_id === String(uid)));
+      }).catch(() => {});
+    }
     isIncognitoChat(chatId).then(setIsIncognito);
     getPinnedMessages(chatId).then(setPinnedMessages);
     // Sprint 1.2 — cargar duración efímera
@@ -667,6 +715,16 @@ function ChatScreenInner() {
     const init = async () => {
       let resolvedUserId = currentUserId;
 
+      if (!MONEY_OPERATIONS_ENABLED) {
+        const blocked = await chatAPI.isDjangue(chatId).catch(() => true);
+        if (blocked) {
+          showMoneyUnavailableAlert();
+          if (router.canGoBack()) router.back();
+          else router.replace('/(tabs)/mensajeria' as any);
+          return;
+        }
+      }
+
       try {
         const [cachedMsgs, cachedChats, cachedUser] = await Promise.all([
           readCache<Message[]>(`chat_messages_${chatId}`),
@@ -685,7 +743,15 @@ function ChatScreenInner() {
         }
 
         const cachedChat = cachedChats?.find((item: any) => item.id === chatId);
-        if (cachedChat && active) setChat(cachedChat);
+        if (cachedChat && active) {
+          if (!MONEY_OPERATIONS_ENABLED && cachedChat.type === 'group' && cachedChat.name?.startsWith('💰')) {
+            showMoneyUnavailableAlert();
+            if (router.canGoBack()) router.back();
+            else router.replace('/(tabs)/mensajeria' as any);
+            return;
+          }
+          setChat(cachedChat);
+        }
 
         if (cachedMsgs && cachedMsgs.length > 0 && active) {
           const normCached = normalizeMessages(cachedMsgs);
@@ -720,7 +786,7 @@ function ChatScreenInner() {
         // Si un mensaje tiene "⏳ Pendiente" pero la transferencia ya fue resuelta
         // (aceptada o rechazada), actualizar el texto para quitar los botones.
         const pendingMsgs = msgList.filter(m => m.text?.includes('⏳ Pendiente'));
-        if (pendingMsgs.length > 0) {
+        if (pendingMsgs.length > 0 && MONEY_OPERATIONS_ENABLED) {
           walletAPI.getPendingTransfers().then(res => {
             const activePendingIds = new Set(
               (res.transfers || [])
@@ -1014,8 +1080,9 @@ function ChatScreenInner() {
       const realId = real.id;
       setMessages(prev => replaceTempMessage(prev, tempId, { ...real, status: 'delivered' }));
       markDeliveredAndScheduleRead(realId);
-    } catch {
+    } catch (error: any) {
       setMessages(prev => markMessageFailed(prev, tempId));
+      if (error?.message === getMoneyUnavailableMessage()) showMoneyUnavailableAlert();
     } finally {
       setSending(false);
     }
@@ -1291,8 +1358,19 @@ function ChatScreenInner() {
   // ── Eliminar contacto desde el chat ────────────────────────────
   // Nota: se define usando chat/currentUserId (disponibles) en lugar de
   // otherParticipant/chatName (declarados más abajo en el render flow).
-  const handleDeleteContact = useCallback(() => {
+  const handleDeleteContact = useCallback(async () => {
     setContextVisible(false);
+    if (chat?.type === 'group' && chat.name?.startsWith('💰') && !guardMoneyOperation()) return;
+    if (!MONEY_OPERATIONS_ENABLED && chat?.type === 'group' && !chat.name?.startsWith('💰')) {
+      let isDjangue: boolean;
+      try {
+        isDjangue = await chatAPI.isDjangue(chat.id);
+      } catch {
+        toast.error(t('msgDeleteChatFailed'));
+        return;
+      }
+      if (isDjangue && !guardMoneyOperation()) return;
+    }
     const _otherParticipant = chat?.participants?.find(
       (p: any) => String(p.user_id) !== String(currentUserId)
     );
@@ -1511,9 +1589,12 @@ function ChatScreenInner() {
       }
 
       replaceOptimistic(message.id, sent);
-    } catch {
+    } catch (error: any) {
       failOptimistic(message.id);
-      toast.error(t('error'), t('chtCouldNotForward'));
+      toast.error(
+        t('error'),
+        error?.message === getMoneyUnavailableMessage() ? error.message : t('chtCouldNotForward'),
+      );
     } finally {
       retryingMessagesRef.current.delete(message.id);
     }
@@ -1572,9 +1653,12 @@ function ChatScreenInner() {
         message.id === tempId ? { ...message, uploadState: 'processing', uploadProgress: 0.9 } : message,
       ));
       replaceOptimistic(tempId, { ...sent, imageUrl: sent.file_url, file_url: sent.file_url });
-    } catch {
+    } catch (error: any) {
       failOptimistic(tempId);
-      toast.error(t('error'), t('chtCouldNotSendFile'));
+      toast.error(
+        t('error'),
+        error?.message === getMoneyUnavailableMessage() ? error.message : t('chtCouldNotSendFile'),
+      );
     }
   }, [chatId, currentUserId, pushOptimistic, replaceOptimistic, failOptimistic, isOnline]);
 
@@ -1608,22 +1692,19 @@ function ChatScreenInner() {
         album_urls: assets.map(a => a.uri), // URIs locales mientras sube
       });
       try {
-        const uploadedUrls = await Promise.all(
-          assets.map(asset =>
-            uploadAndSend(chatId, asset, { text: asset.fileName, type: 'image' })
-              .then(msg => msg?.file_url || msg?.imageUrl || asset.uri)
-              .catch(() => asset.uri)
-          )
-        );
+        const uploadedUrls = await uploadAlbum(chatId, assets);
         const sent = await chatAPI.sendMessage(chatId, {
           text: `📷 Álbum (${uploadedUrls.length} fotos)`,
           type: 'album',
           album_urls: uploadedUrls,
         });
         replaceOptimistic(tempId, { ...sent, album_urls: uploadedUrls });
-      } catch {
+      } catch (error: any) {
         failOptimistic(tempId);
-        toast.error(t('error'), t('chtCouldNotSendAlbum'));
+        toast.error(
+          t('error'),
+          error?.message === getMoneyUnavailableMessage() ? error.message : t('chtCouldNotSendAlbum'),
+        );
       }
       return;
     }
@@ -1695,7 +1776,7 @@ function ChatScreenInner() {
     }
     if (action === 'money') {
       setShowAttach(false);
-      setShowQuickTransfer(true);
+      guardMoneyOperation(() => setShowQuickTransfer(true));
     }
     if (action === 'poll') {
       setShowAttach(false);
@@ -1971,14 +2052,14 @@ function ChatScreenInner() {
       icon: <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={IC} strokeWidth={1.8}><Line x1="22" y1="2" x2="11" y2="13" strokeLinecap="round"/><Polygon points="22 2 15 22 11 13 2 9 22 2"/></Svg>,
       label: t('sendMoney'),
       color: IC,
-      onPress: () => { setDrawerVisible(false); setShowQuickTransfer(true); },
+      onPress: () => { setDrawerVisible(false); guardMoneyOperation(() => setShowQuickTransfer(true)); },
     },
     ...(isGroup ? [{
       section: 'actions' as const,
       icon: <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke={IC} strokeWidth={1.8}><Path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" strokeLinecap="round"/><Circle cx="9" cy="7" r="4"/><Path d="M23 21v-2a4 4 0 0 0-3-3.87" strokeLinecap="round"/></Svg>,
       label: t('chtSplitPayment'),
       color: IC,
-      onPress: () => { setDrawerVisible(false); setShowGroupPayment(true); },
+      onPress: () => { setDrawerVisible(false); guardMoneyOperation(() => setShowGroupPayment(true)); },
     }] : []),
     {
       section: 'actions',
@@ -2030,7 +2111,7 @@ function ChatScreenInner() {
               onPress: async () => {
                 try {
                   const uid = otherParticipant?.user_id;
-                  if (uid) await reportAPI.reportUser(String(uid), 'comportamiento_inapropiado');
+                  await reportAPI.reportChat(String(chatId), { reported_user_id: uid ? String(uid) : undefined, reason: 'inappropriate' });
                   Alert.alert(t('chtReportSent'), t('chtReportThanks'));
                 } catch {
                   Alert.alert(t('error'), t('chtReportFailed'));
@@ -2043,29 +2124,51 @@ function ChatScreenInner() {
     {
       section: 'danger',
       icon: <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth={1.8}><Circle cx="12" cy="12" r="10"/><Line x1="4.93" y1="4.93" x2="19.07" y2="19.07" strokeLinecap="round"/></Svg>,
-      label: t('block'),
+      label: isContactBlocked ? t('unblockContact') : t('block'),
       color: '#EF4444',
-      onPress: () =>
-        Alert.alert(
-          t('chtBlockTitle'),
-          `${t('chtBlockAskHead')} ${chatName}${t('chtBlockAskTail')}`,
-          [
-            { text: t('cancel'), style: 'cancel' },
-            {
-              text: t('block'),
-              style: 'destructive',
-              onPress: async () => {
-                try {
-                  const uid = otherParticipant?.user_id;
-                  if (uid) await blockAPI.block(String(uid));
-                  router.back();
-                } catch {
-                  Alert.alert(t('error'), t('chtBlockFailed'));
-                }
+      onPress: () => {
+        const uid = otherParticipant?.user_id;
+        if (isContactBlocked) {
+          Alert.alert(
+            t('unblockContact'),
+            `¿Quieres volver a recibir mensajes de ${chatName}?`,
+            [
+              { text: t('cancel'), style: 'cancel' },
+              {
+                text: t('unblockContact'),
+                onPress: async () => {
+                  try {
+                    if (uid) await blockAPI.unblock(String(uid));
+                    setIsContactBlocked(false);
+                  } catch {
+                    Alert.alert(t('error'), t('chtBlockFailed'));
+                  }
+                },
               },
-            },
-          ]
-        ),
+            ]
+          );
+        } else {
+          Alert.alert(
+            t('chtBlockTitle'),
+            `${t('chtBlockAskHead')} ${chatName}${t('chtBlockAskTail')}`,
+            [
+              { text: t('cancel'), style: 'cancel' },
+              {
+                text: t('block'),
+                style: 'destructive',
+                onPress: async () => {
+                  try {
+                    if (uid) await blockAPI.block(String(uid));
+                    setIsContactBlocked(true);
+                  } catch {
+                    Alert.alert(t('error'), t('chtBlockFailed'));
+                  }
+                },
+              },
+            ]
+          );
+        }
+      },
     },
     {
       section: 'danger',
@@ -2108,6 +2211,19 @@ function ChatScreenInner() {
   // como dependencia del useCallback — evita recrear el callback en cada mensaje nuevo
   const displayMessagesRef = useRef(displayMessages);
   useEffect(() => { displayMessagesRef.current = displayMessages; }, [displayMessages]);
+
+  // El mensaje de una notificación reciente está entre los últimos cargados.
+  // Al llegar desde el sistema se centra y queda resaltado brevemente para
+  // que el usuario vea directamente el contenido que pulsó.
+  useEffect(() => {
+    if (!notificationMessageId) return;
+    const index = displayMessages.findIndex(message => String(message.id) === String(notificationMessageId));
+    if (index < 0) return;
+    const timer = setTimeout(() => {
+      flatListRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.35 });
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [displayMessages, notificationMessageId]);
 
   const starredMessages = messages.filter(m => starredIds.includes(m.id));
 
@@ -2183,6 +2299,7 @@ function ChatScreenInner() {
   }, [messages, selectedIds, exitSelectMode]);
 
   const handleTransferPress = useCallback((transferData: any, messageText?: string) => {
+    if (!guardMoneyOperation()) return;
     // Si el mensaje contiene "⏳ Pendiente" → es una transferencia que el receptor debe aceptar/rechazar
     const isPending = messageText?.includes('⏳ Pendiente');
     if (isPending && messageText) {
@@ -2250,7 +2367,11 @@ function ChatScreenInner() {
       if (!incoming) throw new Error(t('chtNoPendingTransfers'));
       resolvedId = incoming.id;
     }
-    await walletAPI.acceptTransfer(resolvedId);
+    const accepted = await runWithPin(
+      () => walletAPI.acceptTransfer(resolvedId),
+      t('xtIntroduceTuPIN'),
+    );
+    if (!accepted) return;
     // Reemplazar "⏳ Pendiente de aceptación" → "✅ Transferencia recibida"
     // y persistir en BD para que al recargar el chat ya no aparezcan los botones
     setMessages(prev => prev.map(m => {
@@ -2261,7 +2382,7 @@ function ChatScreenInner() {
       }
       return m;
     }));
-  }, []);
+  }, [t, runWithPin]);
 
   const handleTransferCancel = useCallback(async (transferId: string) => {
     let resolvedId = transferId;
@@ -2273,7 +2394,14 @@ function ChatScreenInner() {
       if (!incoming) throw new Error(t('chtNoPendingTransfers'));
       resolvedId = incoming.id;
     }
-    await walletAPI.cancelTransfer(resolvedId);
+    const cancelled = await runWithPin(
+      async pin => {
+        await verifyPaymentPin(pin);
+        return walletAPI.cancelTransfer(resolvedId);
+      },
+      t('xtIntroduceTuPIN'),
+    );
+    if (!cancelled) return;
     // Reemplazar "⏳ Pendiente de aceptación" → "❌ Transferencia rechazada"
     // y persistir en BD para que al recargar el chat ya no aparezcan los botones
     setMessages(prev => prev.map(m => {
@@ -2284,7 +2412,7 @@ function ChatScreenInner() {
       }
       return m;
     }));
-  }, []);
+  }, [t, runWithPin]);
 
   // ── Escuchar evento global de transferencia resuelta (desde _layout.tsx) ──
   // Cuando el IncomingTransferModal acepta/rechaza, actualiza el mensaje del chat
@@ -2302,6 +2430,15 @@ function ChatScreenInner() {
     });
     return unsub;
   }, []);
+
+  const openMedia = useCallback((message: Message, albumIndex = 0) => {
+    const selection = chatMediaSelection(messages, message);
+    if (!selection.items.length) return;
+    setMediaSelection({ ...selection,
+      index: message.type === 'album' ? albumIndex : selection.index,
+      title: message.type === 'album' ? t('mediaAlbum') : chatName,
+    });
+  }, [messages, chatName, t]);
 
   const renderItem = useCallback(({ item, index }: { item: Message; index: number }) => {
     const isOwn = item.sender_id === currentUserId;
@@ -2345,7 +2482,7 @@ function ChatScreenInner() {
           otherAvatar={chatAvatar}
           replyPreview={getReplyPreview(item)}
           showReadReceipts={showReadReceipts}
-          highlight={searchHit || isSelected}
+          highlight={searchHit || isSelected || String(item.id) === String(notificationMessageId || '')}
           reactions={messageReactions[item.id]}
           onLongPress={(msg) => {
             if (isSelectMode) {
@@ -2361,7 +2498,7 @@ function ChatScreenInner() {
             }
           }}
           onRetry={retryMessage}
-          onOpenImage={setPreviewImageUri}
+          onOpenMedia={openMedia}
           onTransferPress={(transferData) => handleTransferPress(transferData, item.text || '')}
           onTransferAccept={handleTransferAccept}
           onTransferCancel={handleTransferCancel}
@@ -2409,7 +2546,7 @@ function ChatScreenInner() {
     currentUserId, chatSearchQuery, firstUnreadId,
     selectedIds, isSelectMode, isGroup, myProfile, chatName, chatAvatar,
     showReadReceipts, messageReactions, toggleSelect, retryMessage,
-    setPreviewImageUri, handleTransferPress, handleTransferAccept, handleTransferCancel,
+    openMedia, handleTransferPress, handleTransferAccept, handleTransferCancel,
     handleSwipeReply, handleJumpToMessage, handleLongPress,
   ]);
 
@@ -2594,23 +2731,7 @@ function ChatScreenInner() {
             </TouchableOpacity>
           )}
 
-          {/* Botón HOME — arrastrable, abre homepage */}
-          <Animated.View
-            style={[styles.homeFloat, { left: homePos.x, top: homePos.y }]}
-            {...homePanResponder.panHandlers}
-          >
-            <LinearGradient
-              colors={['#00C8A0', '#00B4E6']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.homeFloatGrad}
-            >
-              <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <Path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-                <Polyline points="9 22 9 12 15 12 15 22"/>
-              </Svg>
-            </LinearGradient>
-          </Animated.View>
+          {/* Botón HOME — lo aporta FloatingHomeButton (global, arrastrable) */}
         </Pressable>
 
         {/* ── BOTTOM DOCK — acompaña al teclado con su misma animación ── */}
@@ -2795,9 +2916,12 @@ function ChatScreenInner() {
                       const asset = { uri: rec.uri, fileName: 'audio.m4a', mimeType: 'audio/m4a' };
                       const sent = await uploadAndSend(chatId, asset, { text: label, type: 'audio' });
                       replaceOptimistic(tempId, sent);
-                    } catch {
+                    } catch (error: any) {
                       failOptimistic(tempId);
-                      toast.error(t('error'), t('chtCouldNotSendAudio'));
+                      toast.error(
+                        t('error'),
+                        error?.message === getMoneyUnavailableMessage() ? error.message : t('chtCouldNotSendAudio'),
+                      );
                     }
                   }}
                 />
@@ -2949,6 +3073,13 @@ function ChatScreenInner() {
           onAvatarUpdated={(url) => setChat((prev: any) => prev ? { ...prev, avatar_url: url } : prev)}
           onAudioCall={() => { setShowGroupInfo(false); goToCall('audio'); }}
           onVideoCall={() => { setShowGroupInfo(false); goToCall('video'); }}
+          isMuted={isMuted}
+          onToggleMute={toggleMute}
+          onSearch={() => { setShowGroupInfo(false); setShowChatSearch(true); setChatSearchQuery(''); }}
+          onStarred={() => { setShowGroupInfo(false); setShowStarredModal(true); }}
+          onMedia={() => { setShowGroupInfo(false); setShowMediaGallery(true); }}
+          onExportChat={exportChat}
+          onClearChat={() => setMessages([])}
         />
       )}
 
@@ -3356,12 +3487,25 @@ function ChatScreenInner() {
           type: isGroup ? 'group' : 'private',
         }}
         targetUserId={otherParticipant?.user_id ? String(otherParticipant.user_id) : undefined}
+        blockedChats={isContactBlocked ? [chatId] : []}
         onClose={() => setShowProfile(false)}
+        onBlockToggle={() => setIsContactBlocked(prev => !prev)}
         onMuteToggle={() => {
           const next = !isMuted;
           setIsMuted(next);
         }}
         onDeleteContact={async () => {
+          if (chat?.type === 'group' && chat.name?.startsWith('💰') && !guardMoneyOperation()) return;
+          if (!MONEY_OPERATIONS_ENABLED && chat?.type === 'group' && !chat.name?.startsWith('💰')) {
+            let isDjangue: boolean;
+            try {
+              isDjangue = await chatAPI.isDjangue(chat.id);
+            } catch {
+              toast.error(t('msgDeleteChatFailed'));
+              return;
+            }
+            if (isDjangue && !guardMoneyOperation()) return;
+          }
           // Eliminar el chat también para que no aparezca en la lista
           try {
             await chatAPI.deleteChat(chatId);
@@ -3388,7 +3532,7 @@ function ChatScreenInner() {
             },
           } as any);
         }}
-        onSendMoney={() => { setShowProfile(false); setShowQuickTransfer(true); }}
+        onSendMoney={() => { setShowProfile(false); guardMoneyOperation(() => setShowQuickTransfer(true)); }}
       />
       {/* Modal de perfil para contacto compartido en tarjeta */}
       {cardContact && (
@@ -3511,13 +3655,8 @@ function ChatScreenInner() {
           <ActivityIndicator size="large" color="#00c8a0" />
         </View>
       )}
-      <Modal visible={!!previewImageUri} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
-        <Pressable style={styles.imagePreviewOverlay} onPress={() => setPreviewImageUri(null)}>
-          {previewImageUri ? (
-            <Image source={{ uri: previewImageUri }} style={styles.imagePreview} resizeMode="contain" />
-          ) : null}
-        </Pressable>
-      </Modal>
+      {mediaSelection && <ImageViewer visible items={mediaSelection.items} initialIndex={mediaSelection.index}
+        title={mediaSelection.title} onClose={() => setMediaSelection(null)} />}
 
       {/* iOS Privacy Blur — oculta el chat cuando está en background/app-switcher */}
       <PrivacyBlurOverlay visible={showBlur} />
