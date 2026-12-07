@@ -813,6 +813,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     setCommentRequired: 'Escribe tu comentario antes de enviar',
     setSendFailed: 'No se pudo enviar',
     setCheckConnection: 'Verifica tu conexión',
+    setCommentSentTitle: 'Comentario recibido',
+    setCommentSentMsg: 'Gracias por tu opinión. Lo revisaremos y lo tendremos en cuenta.',
     setWhatsAppSupport: 'WhatsApp soporte',
     // Ajustes — Dispositivos
     setNow: 'Ahora mismo',
@@ -4350,6 +4352,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     setCommentRequired: 'Écrivez votre commentaire avant d’envoyer',
     setSendFailed: 'Envoi impossible',
     setCheckConnection: 'Vérifiez votre connexion',
+    setCommentSentTitle: 'Commentaire reçu',
+    setCommentSentMsg: 'Merci pour votre avis. Nous le passerons en revue et en tiendrons compte.',
     setWhatsAppSupport: 'Assistance WhatsApp',
     // Paramètres — Appareils
     setNow: 'À l’instant',
@@ -7871,6 +7875,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     setOther: 'Other',
     setCommentRequired: 'Write your comment before sending',
     setSendFailed: 'Could not send',
+    setCommentSentTitle: 'Comment received',
+    setCommentSentMsg: 'Thank you for your feedback. We will review it and take it into account.',
     setCheckConnection: 'Check your connection',
     setWhatsAppSupport: 'WhatsApp support',
     // Settings — Devices
@@ -11393,6 +11399,8 @@ export const translations: Record<Lang, Record<string, string>> = {
     setOther: 'Outro',
     setCommentRequired: 'Escreva o seu comentário antes de enviar',
     setSendFailed: 'Não foi possível enviar',
+    setCommentSentTitle: 'Comentário recebido',
+    setCommentSentMsg: 'Obrigado pelo seu comentário. Vamos analisá-lo e levá-lo em consideração.',
     setCheckConnection: 'Verifique a sua ligação',
     setWhatsAppSupport: 'Suporte WhatsApp',
     // Definições — Dispositivos

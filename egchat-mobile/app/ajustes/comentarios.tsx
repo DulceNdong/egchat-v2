@@ -38,7 +38,11 @@ export default function ComentariosScreen() {
         body: JSON.stringify({ category, message: text.trim() }),
       });
       setText('');
-      // Comentario enviado
+      Alert.alert(
+        t('setCommentSentTitle') || '✅ Comentario recibido',
+        t('setCommentSentMsg') || 'Gracias por tu opinión. Lo revisaremos y lo tendremos en cuenta.',
+        [{ text: 'OK' }]
+      );
     } catch {
       toast.error(t('setSendFailed'), t('setCheckConnection'));
     }
