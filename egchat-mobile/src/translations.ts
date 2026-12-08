@@ -3593,6 +3593,10 @@ export const translations: Record<Lang, Record<string, string>> = {
     escRecargarMonedero: 'Recargar monedero',
     escAnoAcademico: 'Año académico',
     escEstadoMatriculado: 'Matriculado',
+    escVerCursos: 'Ver cursos y matricularse',
+    escNoticiasCentro: 'Noticias del centro',
+    escSinNoticias: 'No hay noticias publicadas todavía',
+    escPlazasReservadasPago: 'Las plazas se reservan al confirmar el pago',
   },
   FR: {
     djcConsentBody: 'À la sortie, les cotisations échues, les futures uniquement si vous avez déjà reçu la cagnotte et les pénalités impayées sont réglées. Vous autorisez ce prélèvement avant de quitter ; sans solde suffisant, la sortie est bloquée. Accepter ne prélève rien.',
@@ -7162,6 +7166,10 @@ export const translations: Record<Lang, Record<string, string>> = {
     escRecargarMonedero: 'Recharger le portefeuille',
     escAnoAcademico: 'Année académique',
     escEstadoMatriculado: 'Inscrit',
+    escVerCursos: 'Voir les cours et s\'inscrire',
+    escNoticiasCentro: 'Actualités de l\'établissement',
+    escSinNoticias: 'Pas d\'actualités publiées pour le moment',
+    escPlazasReservadasPago: 'Les places sont réservées à la confirmation du paiement',
   },
   EN: {
     djcConsentBody: 'Before leaving, you must settle overdue contributions, future contributions only if you have already received the pot, and unpaid penalties. You authorize this wallet debit before leaving; insufficient funds will block your exit. Accepting does not charge you.',
@@ -10731,6 +10739,10 @@ export const translations: Record<Lang, Record<string, string>> = {
     escRecargarMonedero: 'Top up wallet',
     escAnoAcademico: 'Academic year',
     escEstadoMatriculado: 'Enrolled',
+    escVerCursos: 'View courses and enroll',
+    escNoticiasCentro: 'School news',
+    escSinNoticias: 'No news published yet',
+    escPlazasReservadasPago: 'Seats are reserved upon payment confirmation',
   },
   PT: {
     djcConsentBody: 'Antes de sair, são liquidadas as contribuições vencidas, as futuras apenas se já recebeu o fundo e as penalidades pendentes. Autoriza esse débito na carteira antes de sair; sem saldo suficiente, a saída fica bloqueada. Aceitar não efetua qualquer cobrança.',
@@ -14300,6 +14312,10 @@ export const translations: Record<Lang, Record<string, string>> = {
     escRecargarMonedero: 'Recarregar carteira',
     escAnoAcademico: 'Ano letivo',
     escEstadoMatriculado: 'Matriculado',
+    escVerCursos: 'Ver cursos e matricular',
+    escNoticiasCentro: 'Noticias do centro',
+    escSinNoticias: 'Sem notícias publicadas ainda',
+    escPlazasReservadasPago: 'As vagas são reservadas na confirmação do pagamento',
   },
 };
 
