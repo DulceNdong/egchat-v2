@@ -43,7 +43,7 @@ const s = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginLeft: 2,
+    marginLeft: -4,
   },
   eg: {
     fontSize: 20,

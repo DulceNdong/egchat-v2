@@ -139,7 +139,7 @@ export function EGChatHeader({
 
         {/* ── Logo + nombre ─────────────────────────────── */}
         <View style={s.brand}>
-          <SpinningLogo size={rowH} />
+          <SpinningLogo size={rowH} style={{ transform: [{ scale: 0.6885 }] }} />
           <NeonBrandText />
         </View>
 
@@ -176,6 +176,7 @@ export function EGChatHeader({
             }]}
             onPress={onNotificationsPress}
             activeOpacity={0.85}
+            hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
           >
             <IconBell size={iconSz} />
             {unreadCount > 0 && (
@@ -197,6 +198,7 @@ export function EGChatHeader({
             }]}
             onPress={onMenuPress}
             activeOpacity={0.85}
+            hitSlop={{ top: 12, bottom: 12, left: 4, right: 4 }}
           >
             <IconMenu size={iconSz} />
           </TouchableOpacity>
@@ -235,7 +237,7 @@ const s = StyleSheet.create({
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 0,
     flexShrink: 1,
     flexGrow: 1,
     minWidth: 0,
