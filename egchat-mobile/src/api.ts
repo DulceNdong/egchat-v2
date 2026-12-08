@@ -999,6 +999,121 @@ export const cemacAPI = {
 };
 
 // ══════════════════════════════════════════════════════════════════
+// ESCUELAS — MATRÍCULA ESCOLAR
+// ══════════════════════════════════════════════════════════════════
+export interface SchoolCourse {
+  id: string;
+  name: string;
+  level: string | null;
+  academic_year: string | null;
+  total_seats: number | null;
+  available_seats: number | null;
+  price_xaf: number | null;
+  fee_xaf: number | null;
+  active?: boolean;
+}
+
+export interface EnrollmentDocumentRow {
+  id: string;
+  doc_type: string;
+  file_url: string;
+  required: boolean;
+  uploaded_at: string;
+}
+
+export interface EnrollmentDetail {
+  id: string;
+  user_id: string;
+  school_id: string;
+  course_id: string;
+  student_name: string | null;
+  student_dob: string | null;
+  student_gender: string | null;
+  student_photo_url: string | null;
+  document_number: string | null;
+  tutor_name: string | null;
+  tutor_phone: string | null;
+  status: string;
+  journal_id: string | null;
+  enrollment_ref: string | null;
+  created_at: string;
+  confirmed_at: string | null;
+  documents?: EnrollmentDocumentRow[];
+  course?: SchoolCourse | null;
+}
+
+export const escuelaAPI = {
+  getCourses: (schoolId: string) =>
+    get<SchoolCourse[]>(`/api/schools/${schoolId}/courses`),
+  getMyEnrollments: () =>
+    get<any[]>('/api/enrollments/user/list'),
+  getEnrollment: (id: string) =>
+    get<EnrollmentDetail>(`/api/enrollments/${id}`),
+  createEnrollment: (data: {
+    school_id: string;
+    course_id: string;
+    student_name: string;
+    student_dob: string;
+    student_gender: string;
+    student_photo_url?: string;
+    document_number?: string;
+    tutor_name: string;
+    tutor_phone: string;
+  }) => post<{ id: string; enrollment_ref: string }>('/api/enrollments', data),
+  addDocument: (enrollmentId: string, data: { doc_type: string; file_url: string; required: boolean }) =>
+    post<{ id: string }>(`/api/enrollments/${enrollmentId}/documents`, data),
+  pay: (enrollmentId: string, pin: string) =>
+    post<{ enrollment_ref: string; confirmed_at: string; journal_id: string }>(
+      `/api/enrollments/${enrollmentId}/pay`, { pin }),
+  /** Sube la foto del alumno (JPG/PNG) — devuelve URL pública */
+  uploadPhoto: async (uri: string): Promise<string> => {
+    const token = await getToken();
+    const formData = new FormData();
+    formData.append('file', { uri, name: `alumno_${Date.now()}.jpg`, type: 'image/jpeg' } as unknown as Blob);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000);
+    try {
+      const res = await fetch(`${BASE}/api/enrollments/photo`, {
+        method: 'POST', body: formData,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: res.statusText }));
+        throw new Error(err.message || err.error || `Error ${res.status}`);
+      }
+      const json = await res.json();
+      return json.url;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  },
+  /** Sube un documento de la matrícula (JPG/PNG/PDF, máx 5 MB) — devuelve URL */
+  uploadDocument: async (enrollmentId: string, uri: string, fileName: string, mimeType: string): Promise<string> => {
+    const token = await getToken();
+    const formData = new FormData();
+    formData.append('file', { uri, name: fileName, type: mimeType } as unknown as Blob);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000);
+    try {
+      const res = await fetch(`${BASE}/api/enrollments/${enrollmentId}/upload`, {
+        method: 'POST', body: formData,
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: res.statusText }));
+        throw new Error(err.message || err.error || `Error ${res.status}`);
+      }
+      const json = await res.json();
+      return json.url;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  },
+};
+
+// ══════════════════════════════════════════════════════════════════
 // SERVICIOS (luz, agua, impuestos, correos)
 //
 // La deuda y el precio los fija la base de datos: la app consulta la factura y
