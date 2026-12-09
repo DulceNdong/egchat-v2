@@ -301,11 +301,11 @@ export default function CentroDetalle() {
           <TouchableOpacity
             style={styles.accesoBtn}
             onPress={() => {
-              if (centro.id.startsWith('local-')) {
-                toast.error('Centro pendiente de verificación. Disponible cuando sea aprobado.');
+              if (centro.id.startsWith('local-') || centro.id.startsWith('s')) {
+                toast.error('Matrícula disponible próximamente para este centro.');
                 return;
               }
-              router.push(`/servicios/escuela/${centro.id}/alumno` as any);
+              router.push({ pathname: `/servicios/escuela/${centro.id}/alumno`, params: { tipo: centro.tipo } } as any);
             }}
             activeOpacity={0.85}
           >
@@ -315,11 +315,11 @@ export default function CentroDetalle() {
           <TouchableOpacity
             style={styles.accesoBtn}
             onPress={() => {
-              if (centro.id.startsWith('local-')) {
-                toast.error('Centro pendiente de verificación. Disponible cuando sea aprobado.');
+              if (centro.id.startsWith('local-') || centro.id.startsWith('s')) {
+                toast.error('Cursos disponibles próximamente para este centro.');
                 return;
               }
-              router.push(`/servicios/escuela/${centro.id}/cursos` as any);
+              router.push({ pathname: `/servicios/escuela/${centro.id}/cursos`, params: { tipo: centro.tipo } } as any);
             }}
             activeOpacity={0.85}
           >
@@ -329,11 +329,11 @@ export default function CentroDetalle() {
           <TouchableOpacity
             style={styles.accesoBtn}
             onPress={() => {
-              if (centro.id.startsWith('local-')) {
-                toast.error('Centro pendiente de verificación. Disponible cuando sea aprobado.');
+              if (centro.id.startsWith('local-') || centro.id.startsWith('s')) {
+                toast.error('Resumen disponible próximamente para este centro.');
                 return;
               }
-              router.push(`/servicios/escuela/${centro.id}/resumen` as any);
+              router.push({ pathname: `/servicios/escuela/${centro.id}/resumen`, params: { tipo: centro.tipo } } as any);
             }}
             activeOpacity={0.85}
           >
