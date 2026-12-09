@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView,
-  Image, ActivityIndicator, StatusBar, Dimensions,
+  Image, ActivityIndicator, StatusBar, Dimensions, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -9,27 +9,46 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from '../../src/context/LanguageContext';
 import { toast } from '../../src/components/Toast';
 import { escuelaAPI } from '../../src/api';
+import {
+  saveCentro, persistirFoto, type CentroLocal, type TipoCentro,
+} from '../../src/data/misCentros';
 
 const { width: SW } = Dimensions.get('window');
 const PHOTO_SIZE = (SW - 48 - 12) / 2;
 
-type TipocentRo = 'publica' | 'privada' | 'tecnica' | 'universidad';
+const TYPE_ACCENT: Record<string, string> = {
+  publica: '#2E9E6B',
+  privada: '#6B5BD6',
+  tecnica: '#C47D2A',
+  universidad: '#1485EE',
+};
 
 interface Foto {
-  label: string;
+  label: 'fachada' | 'aulas' | 'patio' | 'equipo';
   uri: string | null;
 }
 
 export default function RegistroCentro() {
   const { t } = useTranslation();
 
-  const [tipo, setTipo] = useState<TipocentRo | null>(null);
+  const [tipo, setTipo] = useState<TipoCentro | null>(null);
   const [nombre, setNombre] = useState('');
+  const [direccion, setDireccion] = useState('');
   const [ciudad, setCiudad] = useState('');
   const [telefono, setTelefono] = useState('');
   const [email, setEmail] = useState('');
+  const [chatPhone, setChatPhone] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [logo, setLogo] = useState<string | null>(null);
+  const [directorNombre, setDirectorNombre] = useState('');
+  const [directorFoto, setDirectorFoto] = useState<string | null>(null);
+  const [jefeNombre, setJefeNombre] = useState('');
+  const [jefeFoto, setJefeFoto] = useState<string | null>(null);
+  const [profesores, setProfesores] = useState<{ nombre: string; asignatura: string; foto: string | null }[]>([]);
+  const [documentos, setDocumentos] = useState<{ nombre: string; foto: string | null }[]>([]);
+  const [cursos, setCursos] = useState<{ nombre: string; precioAnual: string; inscripcion: string; uniforme: string; apa: string }[]>([]);
 
   const [fotos, setFotos] = useState<Foto[]>([
     { label: 'fachada', uri: null },
@@ -38,7 +57,7 @@ export default function RegistroCentro() {
     { label: 'equipo', uri: null },
   ]);
 
-  const TIPOS: { id: TipocentRo; labelKey: string; color: string }[] = [
+  const TIPOS: { id: TipoCentro; labelKey: string; color: string }[] = [
     { id: 'publica', labelKey: 'eduTypePub', color: '#2E9E6B' },
     { id: 'privada', labelKey: 'eduTypePriv', color: '#6B5BD6' },
     { id: 'tecnica', labelKey: 'eduTypeFP', color: '#C47D2A' },
@@ -53,40 +72,114 @@ export default function RegistroCentro() {
   };
 
   const pickPhoto = async (index: number) => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images' as any,
-      quality: 0.8,
-      allowsEditing: true,
-      aspect: [1, 1],
-    });
-    if (!result.canceled && result.assets?.[0]) {
-      setFotos(prev => {
-        const updated = [...prev];
-        updated[index] = { ...updated[index], uri: result.assets[0].uri };
-        return updated;
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        toast.error(t('eduPermisoFotos'));
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        allowsEditing: true,
+        aspect: [1, 1],
       });
+      if (!result.canceled && result.assets?.[0]) {
+        setFotos(prev => {
+          const updated = [...prev];
+          updated[index] = { ...updated[index], uri: result.assets[0].uri };
+          return updated;
+        });
+      }
+    } catch {
+      // cancelación del picker u error de permiso: no hacemos nada
     }
+  };
+
+  const pickSinglePhoto = async (): Promise<string | null> => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') { toast.error(t('eduPermisoFotos')); return null; }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.8,
+        allowsEditing: true,
+        aspect: [1, 1],
+      });
+      if (!result.canceled && result.assets?.[0]) return result.assets[0].uri;
+    } catch {}
+    return null;
   };
 
   const handleSubmit = async () => {
     const fotosConUri = fotos.filter(f => f.uri !== null);
-    if (!nombre.trim() || !tipo || !ciudad.trim() || !telefono.trim() || fotosConUri.length < 4) {
+    if (!nombre.trim() || !tipo || !direccion.trim() || !ciudad.trim() || !telefono.trim() || fotosConUri.length < 4) {
       toast.error(t('eduValidationRequired'));
       return;
     }
 
     setLoading(true);
     try {
-      await escuelaAPI.registrarCentro({
+      // Copia las fotos fuera del cache del picker antes de guardar
+      const centroKey = `${Date.now()}`;
+      const fotosPersistidas = await Promise.all(
+        fotosConUri.map(async f => ({
+          label: f.label,
+          uri: await persistirFoto(f.uri!, centroKey, f.label),
+        })),
+      );
+
+      let pendiente_sync = true;
+      let registradoServidor = false;
+      try {
+        await escuelaAPI.registrarCentro({
+          nombre: nombre.trim(),
+          tipo,
+          direccion: direccion.trim(),
+          ciudad: ciudad.trim(),
+          telefono: telefono.trim(),
+          email: email.trim(),
+          chat_phone: chatPhone.trim(),
+          descripcion: descripcion.trim(),
+          fotos: fotosPersistidas,
+          logo: logo || undefined,
+          director: directorNombre.trim() ? { nombre: directorNombre.trim(), foto: directorFoto || undefined } : undefined,
+          jefeEstudios: jefeNombre.trim() ? { nombre: jefeNombre.trim(), foto: jefeFoto || undefined } : undefined,
+          profesores: profesores.filter(p => p.nombre.trim()).map(p => ({ ...p, foto: p.foto ?? undefined })),
+          documentos: documentos.filter(d => d.nombre.trim()).map(d => ({ ...d, foto: d.foto ?? undefined })),
+          cursos: cursos.filter(c => c.nombre.trim()),
+        });
+        registradoServidor = true;
+        pendiente_sync = false;
+      } catch {
+        // El backend aún no despliega /api/escuelas/registro: guardamos en
+        // local y quedará pendiente de sincronizar (se reintenta desde el
+        // detalle del centro).
+      }
+
+      const centro: CentroLocal = {
+        id: `local-${centroKey}`,
         nombre: nombre.trim(),
         tipo,
+        direccion: direccion.trim(),
         ciudad: ciudad.trim(),
         telefono: telefono.trim(),
         email: email.trim(),
+        chat_phone: chatPhone.trim(),
         descripcion: descripcion.trim(),
-        fotos: fotosConUri.map(f => ({ label: f.label, uri: f.uri! })),
-      });
-      toast.success(t('eduRegistroOk'));
+        fotos: fotosPersistidas.map(f => ({ label: f.label as CentroLocal['fotos'][number]['label'], uri: f.uri })),
+        pendiente_sync,
+        created_at: new Date().toISOString(),
+        logo: logo || undefined,
+        director: directorNombre.trim() ? { nombre: directorNombre.trim(), foto: directorFoto || undefined } : undefined,
+        jefeEstudios: jefeNombre.trim() ? { nombre: jefeNombre.trim(), foto: jefeFoto || undefined } : undefined,
+        profesores: profesores.filter(p => p.nombre.trim()).map(p => ({ ...p, foto: p.foto ?? undefined })),
+        documentos: documentos.filter(d => d.nombre.trim()).map(d => ({ ...d, foto: d.foto ?? undefined })),
+        cursos: cursos.filter(c => c.nombre.trim()),
+      };
+      await saveCentro(centro);
+
+      toast.success(registradoServidor ? t('eduRegistroOk') : t('eduRegistroLocal'));
       router.replace('/educacion/centros');
     } catch (err: any) {
       toast.error(err?.message || t('eduErrorRegistrar'));
@@ -107,6 +200,8 @@ export default function RegistroCentro() {
         <Text style={styles.headerTitle}>{t('eduRegTitle')}</Text>
         <View style={styles.backBtn} />
       </View>
+
+      {tipo && <View style={{height: 6, backgroundColor: TYPE_ACCENT[tipo]}} />}
 
       <ScrollView
         style={styles.scroll}
@@ -144,6 +239,15 @@ export default function RegistroCentro() {
           onChangeText={setNombre}
         />
 
+        <Text style={styles.sectionLabel}>{t('eduFieldDireccion')}</Text>
+        <TextInput
+          style={styles.input}
+          placeholder={t('eduFieldDireccion')}
+          placeholderTextColor="#4A5568"
+          value={direccion}
+          onChangeText={setDireccion}
+        />
+
         <Text style={styles.sectionLabel}>{t('eduFieldCity')}</Text>
         <TextInput
           style={styles.input}
@@ -174,6 +278,16 @@ export default function RegistroCentro() {
           autoCapitalize="none"
         />
 
+        <Text style={styles.sectionLabel}>{t('eduFieldChatPhone')}</Text>
+        <TextInput
+          style={styles.input}
+          placeholder={t('eduFieldChatPhoneHint')}
+          placeholderTextColor="#4A5568"
+          value={chatPhone}
+          onChangeText={setChatPhone}
+          keyboardType="phone-pad"
+        />
+
         <Text style={styles.sectionLabel}>{t('eduFieldDesc')}</Text>
         <TextInput
           style={[styles.input, styles.inputMultiline]}
@@ -185,6 +299,241 @@ export default function RegistroCentro() {
           numberOfLines={4}
           textAlignVertical="top"
         />
+
+        {/* Logo del centro */}
+        <Text style={styles.sectionLabel}>{t('eduSectionLogo')}</Text>
+        <TouchableOpacity
+          style={styles.logoSlot}
+          onPress={async () => { const uri = await pickSinglePhoto(); if (uri) setLogo(uri); }}
+          activeOpacity={0.8}
+        >
+          {logo ? (
+            <Image source={{uri: logo}} style={styles.logoImage} />
+          ) : (
+            <View style={styles.logoPlaceholder}>
+              <Text style={styles.photoPlus}>+</Text>
+              <Text style={styles.photoLabel}>{t('eduSectionLogo')}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+
+        {/* Organización del centro */}
+        <Text style={styles.sectionLabel}>{t('eduSectionOrganizacion')}</Text>
+
+        {/* Director/a */}
+        <Text style={styles.subsectionLabel}>{t('eduDirector')}</Text>
+        <View style={styles.personRow}>
+          <TouchableOpacity
+            style={styles.personPhotoSlot}
+            onPress={async () => { const uri = await pickSinglePhoto(); if (uri) setDirectorFoto(uri); }}
+            activeOpacity={0.8}
+          >
+            {directorFoto ? (
+              <Image source={{uri: directorFoto}} style={styles.personPhoto} />
+            ) : (
+              <View style={styles.personPhotoPlaceholder}>
+                <Text style={styles.photoPlus}>+</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          <TextInput
+            style={[styles.input, styles.personInput]}
+            placeholder={t('eduDirector')}
+            placeholderTextColor="#4A5568"
+            value={directorNombre}
+            onChangeText={setDirectorNombre}
+          />
+        </View>
+
+        {/* Jefe/a de Estudios */}
+        <Text style={styles.subsectionLabel}>{t('eduJefeEstudios')}</Text>
+        <View style={styles.personRow}>
+          <TouchableOpacity
+            style={styles.personPhotoSlot}
+            onPress={async () => { const uri = await pickSinglePhoto(); if (uri) setJefeFoto(uri); }}
+            activeOpacity={0.8}
+          >
+            {jefeFoto ? (
+              <Image source={{uri: jefeFoto}} style={styles.personPhoto} />
+            ) : (
+              <View style={styles.personPhotoPlaceholder}>
+                <Text style={styles.photoPlus}>+</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          <TextInput
+            style={[styles.input, styles.personInput]}
+            placeholder={t('eduJefeEstudios')}
+            placeholderTextColor="#4A5568"
+            value={jefeNombre}
+            onChangeText={setJefeNombre}
+          />
+        </View>
+
+        {/* Profesores */}
+        <Text style={styles.subsectionLabel}>{t('eduProfesores')}</Text>
+        {profesores.map((prof, idx) => (
+          <View key={idx} style={styles.listItemCard}>
+            <View style={styles.personRow}>
+              <TouchableOpacity
+                style={styles.personPhotoSlot}
+                onPress={async () => {
+                  const uri = await pickSinglePhoto();
+                  if (uri) setProfesores(prev => { const a = [...prev]; a[idx] = { ...a[idx], foto: uri }; return a; });
+                }}
+                activeOpacity={0.8}
+              >
+                {prof.foto ? (
+                  <Image source={{uri: prof.foto}} style={styles.personPhoto} />
+                ) : (
+                  <View style={styles.personPhotoPlaceholder}><Text style={styles.photoPlus}>+</Text></View>
+                )}
+              </TouchableOpacity>
+              <View style={{flex: 1, gap: 8}}>
+                <TextInput
+                  style={styles.input}
+                  placeholder={t('eduProfesores')}
+                  placeholderTextColor="#4A5568"
+                  value={prof.nombre}
+                  onChangeText={v => setProfesores(prev => { const a = [...prev]; a[idx] = { ...a[idx], nombre: v }; return a; })}
+                />
+                <TextInput
+                  style={styles.input}
+                  placeholder={t('eduFieldAsignatura')}
+                  placeholderTextColor="#4A5568"
+                  value={prof.asignatura}
+                  onChangeText={v => setProfesores(prev => { const a = [...prev]; a[idx] = { ...a[idx], asignatura: v }; return a; })}
+                />
+              </View>
+            </View>
+            <TouchableOpacity
+              onPress={() => setProfesores(prev => prev.filter((_, i) => i !== idx))}
+              style={styles.removeBtn}
+            >
+              <Text style={styles.removeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setProfesores(prev => [...prev, { nombre: '', asignatura: '', foto: null }])}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.addBtnText}>+ {t('eduAddProfesor')}</Text>
+        </TouchableOpacity>
+
+        {/* Documentos acreditativos */}
+        <Text style={styles.sectionLabel}>{t('eduSectionDocumentos')}</Text>
+        {documentos.map((doc, idx) => (
+          <View key={idx} style={styles.listItemCard}>
+            <View style={styles.personRow}>
+              <TouchableOpacity
+                style={styles.personPhotoSlot}
+                onPress={async () => {
+                  const uri = await pickSinglePhoto();
+                  if (uri) setDocumentos(prev => { const a = [...prev]; a[idx] = { ...a[idx], foto: uri }; return a; });
+                }}
+                activeOpacity={0.8}
+              >
+                {doc.foto ? (
+                  <Image source={{uri: doc.foto}} style={styles.personPhoto} />
+                ) : (
+                  <View style={styles.personPhotoPlaceholder}><Text style={styles.photoPlus}>+</Text></View>
+                )}
+              </TouchableOpacity>
+              <TextInput
+                style={[styles.input, styles.personInput]}
+                placeholder={t('eduNombreDocumento')}
+                placeholderTextColor="#4A5568"
+                value={doc.nombre}
+                onChangeText={v => setDocumentos(prev => { const a = [...prev]; a[idx] = { ...a[idx], nombre: v }; return a; })}
+              />
+            </View>
+            <TouchableOpacity
+              onPress={() => setDocumentos(prev => prev.filter((_, i) => i !== idx))}
+              style={styles.removeBtn}
+            >
+              <Text style={styles.removeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setDocumentos(prev => [...prev, { nombre: '', foto: null }])}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.addBtnText}>+ {t('eduAddDocumento')}</Text>
+        </TouchableOpacity>
+
+        {/* Cursos y precios */}
+        <Text style={styles.sectionLabel}>{t('eduSectionCursos')}</Text>
+        {cursos.map((curso, idx) => {
+          const total = (parseFloat(curso.precioAnual) || 0) + (parseFloat(curso.inscripcion) || 0) + (parseFloat(curso.uniforme) || 0) + (parseFloat(curso.apa) || 0);
+          return (
+            <View key={idx} style={styles.listItemCard}>
+              <TextInput
+                style={styles.input}
+                placeholder={t('eduNombreCurso')}
+                placeholderTextColor="#4A5568"
+                value={curso.nombre}
+                onChangeText={v => setCursos(prev => { const a = [...prev]; a[idx] = { ...a[idx], nombre: v }; return a; })}
+              />
+              <View style={styles.cursoRow}>
+                <TextInput
+                  style={[styles.input, styles.cursoInput]}
+                  placeholder={t('eduPrecioAnual')}
+                  placeholderTextColor="#4A5568"
+                  value={curso.precioAnual}
+                  onChangeText={v => setCursos(prev => { const a = [...prev]; a[idx] = { ...a[idx], precioAnual: v }; return a; })}
+                  keyboardType="numeric"
+                />
+                <TextInput
+                  style={[styles.input, styles.cursoInput]}
+                  placeholder={t('eduInscripcion')}
+                  placeholderTextColor="#4A5568"
+                  value={curso.inscripcion}
+                  onChangeText={v => setCursos(prev => { const a = [...prev]; a[idx] = { ...a[idx], inscripcion: v }; return a; })}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={styles.cursoRow}>
+                <TextInput
+                  style={[styles.input, styles.cursoInput]}
+                  placeholder={t('eduUniforme')}
+                  placeholderTextColor="#4A5568"
+                  value={curso.uniforme}
+                  onChangeText={v => setCursos(prev => { const a = [...prev]; a[idx] = { ...a[idx], uniforme: v }; return a; })}
+                  keyboardType="numeric"
+                />
+                <TextInput
+                  style={[styles.input, styles.cursoInput]}
+                  placeholder={t('eduAPA')}
+                  placeholderTextColor="#4A5568"
+                  value={curso.apa}
+                  onChangeText={v => setCursos(prev => { const a = [...prev]; a[idx] = { ...a[idx], apa: v }; return a; })}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>{t('eduTotal')}:</Text>
+                <Text style={styles.totalValue}>{total.toLocaleString()} XAF</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setCursos(prev => prev.filter((_, i) => i !== idx))}
+                style={styles.removeBtn}
+              >
+                <Text style={styles.removeBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          );
+        })}
+        <TouchableOpacity
+          style={styles.addBtn}
+          onPress={() => setCursos(prev => [...prev, { nombre: '', precioAnual: '', inscripcion: '', uniforme: '', apa: '' }])}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.addBtnText}>+ {t('eduAddCurso')}</Text>
+        </TouchableOpacity>
 
         {/* Photo gallery */}
         <Text style={styles.sectionLabel}>{t('eduSectionFotos')}</Text>
@@ -325,6 +674,119 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
+  logoSlot: { alignSelf: 'center', marginBottom: 8 },
+  logoImage: { width: 120, height: 120, borderRadius: 16 },
+  logoPlaceholder: {
+    width: 120,
+    height: 120,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  subsectionLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7E99',
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  personRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+  },
+  personPhotoSlot: {
+    width: 60,
+    height: 60,
+    flexShrink: 0,
+  },
+  personPhoto: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+  },
+  personPhotoPlaceholder: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  personInput: {
+    flex: 1,
+  },
+  listItemCard: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  addBtn: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(245,166,35,0.5)',
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginBottom: 8,
+    backgroundColor: 'rgba(245,166,35,0.05)',
+  },
+  addBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#F5A623',
+  },
+  removeBtn: {
+    alignSelf: 'flex-end',
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,80,80,0.15)',
+  },
+  removeBtnText: {
+    fontSize: 12,
+    color: '#FF6B6B',
+    fontWeight: '700',
+  },
+  cursoRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  cursoInput: {
+    flex: 1,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  totalLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#94A3B8',
+  },
+  totalValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F5A623',
+  },
   submitBtn: {
     marginTop: 32,
     backgroundColor: '#F5A623',

@@ -1001,6 +1001,29 @@ export const cemacAPI = {
 // ══════════════════════════════════════════════════════════════════
 // ESCUELAS — MATRÍCULA ESCOLAR
 // ══════════════════════════════════════════════════════════════════
+/** Centro educativo servido por GET /api/escuelas (mini-app /educacion) */
+export interface CentroServidor {
+  id: string;
+  nombre: string;
+  tipo: 'publica' | 'privada' | 'tecnica' | 'universidad';
+  direccion?: string | null;
+  ciudad: string;
+  telefono: string;
+  email?: string | null;
+  chat_phone?: string | null;
+  descripcion?: string | null;
+  /** URLs de las fotos: [{ label, url }] o array plano de strings */
+  fotos?: Array<{ label: string; url: string }> | string[];
+}
+
+export interface NoticiaServidor {
+  id: string;
+  centro_id?: string;
+  titulo: string;
+  cuerpo: string;
+  created_at?: string;
+}
+
 export interface SchoolCourse {
   id: string;
   name: string;
@@ -1111,23 +1134,35 @@ export const escuelaAPI = {
       clearTimeout(timeoutId);
     }
   },
-  /** Mini-app /educacion — alta de centro educativo (multipart, min 4 fotos) */
+  /** Mini-app /educacion — alta de centro educativo (multipart, min 4 fotos).
+   *  El backend la implementa por separado; mientras no exista, la app guarda
+   *  el centro en local (misCentros) y lo marca pendiente de sincronizar. */
   registrarCentro: async (data: {
     nombre: string;
     tipo: 'publica' | 'privada' | 'tecnica' | 'universidad';
+    direccion: string;
     ciudad: string;
     telefono: string;
     email: string;
+    chat_phone: string;
     descripcion: string;
     fotos: Array<{ label: string; uri: string }>;
+    logo?: string;
+    director?: { nombre: string; foto?: string };
+    jefeEstudios?: { nombre: string; foto?: string };
+    profesores?: Array<{ nombre: string; asignatura: string; foto?: string }>;
+    documentos?: Array<{ nombre: string; foto?: string }>;
+    cursos?: Array<{ nombre: string; precioAnual: string; inscripcion: string; uniforme: string; apa: string }>;
   }) => {
     const token = await getToken();
     const form = new FormData();
     form.append('nombre', data.nombre);
     form.append('tipo', data.tipo);
+    form.append('direccion', data.direccion);
     form.append('ciudad', data.ciudad);
     form.append('telefono', data.telefono);
     form.append('email', data.email);
+    form.append('chat_phone', data.chat_phone);
     form.append('descripcion', data.descripcion);
     data.fotos.forEach((f, i) => {
       form.append(`foto_${i}`, { uri: f.uri, name: `${f.label}.jpg`, type: 'image/jpeg' } as unknown as Blob);
@@ -1143,6 +1178,25 @@ export const escuelaAPI = {
       throw new Error(err?.error || err?.message || `Error ${res.status}`);
     }
     return res.json();
+  },
+  /** Mini-app /educacion — centros registrados en el servidor.
+   *  Devuelve [] si la ruta aún no existe (backend en camino). */
+  listarCentros: async (): Promise<CentroServidor[]> => {
+    try {
+      const data = await get<CentroServidor[]>('/api/escuelas');
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return []; // 404 mientras el backend no despliegue la ruta
+    }
+  },
+  /** Mini-app /educacion — noticias de un centro publicadas en el servidor */
+  listarNoticias: async (centroId: string): Promise<NoticiaServidor[]> => {
+    try {
+      const data = await get<NoticiaServidor[]>(`/api/escuelas/${centroId}/noticias`);
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
   },
 };
 

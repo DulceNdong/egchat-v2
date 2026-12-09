@@ -1,19 +1,18 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList,
-  StatusBar, Image,
+  StatusBar, Image, RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from '../../src/context/LanguageContext';
-import { EDU_SCHOOLS, type School } from '../../src/data/serviciosPublicos';
+import { getTodosLosCentros, type CentroVista } from '../../src/data/misCentros';
 
 type FilterType = 'todos' | 'publica' | 'privada' | 'tecnica' | 'universidad';
 
 const TYPE_COLORS: Record<string, string> = {
   publica: '#2E9E6B',
   privada: '#6B5BD6',
-  profesional: '#C47D2A',
   tecnica: '#C47D2A',
   universidad: '#1485EE',
 };
@@ -21,7 +20,6 @@ const TYPE_COLORS: Record<string, string> = {
 const TYPE_LABEL_KEYS: Record<string, string> = {
   publica: 'eduTypePub',
   privada: 'eduTypePriv',
-  profesional: 'eduTypeFP',
   tecnica: 'eduTypeFP',
   universidad: 'eduTypeUni',
 };
@@ -34,39 +32,45 @@ const FILTER_CHIPS: { id: FilterType; labelKey: string }[] = [
   { id: 'universidad', labelKey: 'eduTypeUni' },
 ];
 
-function matchesFilter(school: School, filter: FilterType): boolean {
+function matchesFilter(centro: CentroVista, filter: FilterType): boolean {
   if (filter === 'todos') return true;
-  if (filter === 'tecnica') return school.type === 'tecnica' || school.type === 'profesional';
-  if (filter === 'universidad') {
-    return school.type === 'universidad' || /univers/i.test(school.level);
-  }
-  return school.type === filter;
+  return centro.tipo === filter;
 }
 
-function CentroCard({ school }: { school: School }) {
+function CentroCard({ centro }: { centro: CentroVista }) {
   const { t } = useTranslation();
-  const typeColor = TYPE_COLORS[school.type] || '#6B5BD6';
+  const typeColor = TYPE_COLORS[centro.tipo] || '#6B5BD6';
+  const fachada = centro.fotos.fachada;
 
   return (
     <View style={styles.card}>
-      {/* Photo placeholder */}
-      <View style={[styles.cardPhoto, { backgroundColor: typeColor + '22' }]}>
-        <Text style={[styles.cardPhotoEmoji]}>🏫</Text>
-      </View>
+      {/* Foto de fachada (real si el centro la subió) */}
+      {fachada ? (
+        <Image source={{ uri: fachada }} style={styles.cardPhoto} resizeMode="cover" />
+      ) : (
+        <View style={[styles.cardPhoto, styles.cardPhotoFallback, { backgroundColor: typeColor + '22' }]}>
+          <Text style={styles.cardPhotoEmoji}>🏫</Text>
+        </View>
+      )}
 
       <View style={styles.cardBody}>
         <View style={styles.cardRow}>
-          <Text style={styles.cardName} numberOfLines={1}>{school.name}</Text>
+          <Text style={styles.cardName} numberOfLines={1}>{centro.nombre}</Text>
           <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
-            <Text style={styles.typeBadgeText}>{t(TYPE_LABEL_KEYS[school.type] || 'eduTypePub')}</Text>
+            <Text style={styles.typeBadgeText}>{t(TYPE_LABEL_KEYS[centro.tipo] || 'eduTypePub')}</Text>
           </View>
         </View>
-        <Text style={styles.cardCity}>📍 {school.city}</Text>
-        <Text style={styles.cardLevel} numberOfLines={1}>{school.level}</Text>
+        <Text style={styles.cardCity}>📍 {centro.ciudad}</Text>
+        {!!centro.descripcion && (
+          <Text style={styles.cardLevel} numberOfLines={2}>{centro.descripcion}</Text>
+        )}
+        {!!centro.mio && centro.pendiente_sync && (
+          <Text style={styles.pendingBadge}>⏳ {t('eduPendienteSync')}</Text>
+        )}
 
         <TouchableOpacity
           style={styles.verMasBtn}
-          onPress={() => router.push(`/educacion/centro/${school.id}` as any)}
+          onPress={() => router.push(`/educacion/centro/${centro.id}` as any)}
           activeOpacity={0.85}
         >
           <Text style={styles.verMasBtnText}>{t('eduBtnVerMas')}</Text>
@@ -79,8 +83,27 @@ function CentroCard({ school }: { school: School }) {
 export default function CentrosLista() {
   const { t } = useTranslation();
   const [activeFilter, setActiveFilter] = useState<FilterType>('todos');
+  const [centros, setCentros] = useState<CentroVista[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const filtered = EDU_SCHOOLS.filter(s => matchesFilter(s, activeFilter));
+  const load = useCallback(async () => {
+    try {
+      setCentros(await getTodosLosCentros());
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }, [load]);
+
+  const filtered = centros.filter(c => matchesFilter(c, activeFilter));
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -108,7 +131,7 @@ export default function CentrosLista() {
             onPress={() => setActiveFilter(item.id)}
             activeOpacity={0.8}
           >
-            <Text style={[styles.filterChipText, activeFilter === item.id && styles.filterChipTextActive]}>
+            <Text style={[styles.filterChipText, activeFilter === item.id && styles.filterChipTextActive]} numberOfLines={1}>
               {t(item.labelKey)}
             </Text>
           </TouchableOpacity>
@@ -121,12 +144,17 @@ export default function CentrosLista() {
         keyExtractor={item => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#F5A623" />
+        }
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <Text style={styles.emptyText}>{t('eduSinCentros')}</Text>
+            <Text style={styles.emptyText}>
+              {loading ? '' : t('eduSinCentros')}
+            </Text>
           </View>
         }
-        renderItem={({ item }) => <CentroCard school={item} />}
+        renderItem={({ item }) => <CentroCard centro={item} />}
       />
     </SafeAreaView>
   );
@@ -160,6 +188,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.15)',
     backgroundColor: 'rgba(255,255,255,0.05)',
     marginRight: 8,
+    minWidth: 90,
+    minHeight: 36,
   },
   filterChipActive: {
     backgroundColor: '#F5A623',
@@ -189,6 +219,9 @@ const styles = StyleSheet.create({
   },
   cardPhoto: {
     height: 120,
+    width: '100%',
+  },
+  cardPhotoFallback: {
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -230,7 +263,13 @@ const styles = StyleSheet.create({
   cardLevel: {
     fontSize: 12,
     color: '#6B7E99',
-    marginBottom: 12,
+    marginBottom: 8,
+  },
+  pendingBadge: {
+    fontSize: 11,
+    color: '#F5A623',
+    fontWeight: '600',
+    marginBottom: 8,
   },
   verMasBtn: {
     backgroundColor: '#F5A623',
@@ -254,3 +293,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+

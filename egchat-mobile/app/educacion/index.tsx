@@ -66,7 +66,7 @@ export default function EducacionWelcome() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#0f1724" />
+      <StatusBar barStyle="light-content" backgroundColor="#1a2235" />
       <View style={styles.container}>
 
         {/* Logo */}
@@ -88,10 +88,8 @@ export default function EducacionWelcome() {
 
         {/* Quote */}
         <View style={styles.quoteBlock}>
-          <Text style={styles.quoteText}>
-            "Vale más un pueblo culto que rico"
-          </Text>
-          <Text style={styles.quoteAttr}>— {t('eduQuoteAttr')}</Text>
+          <Text style={styles.quoteText}>MÁS VALE UN PUEBLO CULTO QUE UNO RICO</Text>
+          <Text style={styles.quoteAttr}>— Su Excelencia el Presidente de la República de Guinea Ecuatorial</Text>
         </View>
 
         {/* Buttons */}
@@ -120,11 +118,11 @@ export default function EducacionWelcome() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#0f1724',
+    backgroundColor: '#1a2235',
   },
   container: {
     flex: 1,
-    backgroundColor: '#0f1724',
+    backgroundColor: '#1a2235',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
@@ -132,11 +130,7 @@ const styles = StyleSheet.create({
   },
   logoWrap: {
     marginBottom: 28,
-    shadowColor: '#F5A623',
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 10,
+    elevation: 0,
   },
   logo: {
     width: 100,
