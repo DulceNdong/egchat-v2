@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions, StatusBar, ScrollView, Modal, Pressable,
+  View, Text, StyleSheet, TouchableOpacity, Animated, StatusBar, Modal, Pressable,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,41 +8,39 @@ import { router } from 'expo-router';
 import { useTranslation } from '../../src/context/LanguageContext';
 import SessionManager from '../../src/sessionManager';
 
-const { width: SW } = Dimensions.get('window');
 const PHRASE_KEYS = ['eduPhrase1', 'eduPhrase2', 'eduPhrase3', 'eduPhrase4'] as const;
 
-// Paleta de fondos que el usuario puede elegir
+// Paleta profesional — gradientes sólidos con nombre institucional
 const BG_PALETTE = [
-  { key: 'navy',    color: '#1e2d45', label: 'Azul marino' },
-  { key: 'slate',   color: '#2c3e50', label: 'Pizarra' },
-  { key: 'teal',    color: '#1a3a3a', label: 'Verde azulado' },
-  { key: 'indigo',  color: '#1e1b4b', label: 'Índigo' },
-  { key: 'forest',  color: '#1a2e1a', label: 'Bosque' },
-  { key: 'wine',    color: '#2d1b2e', label: 'Vino' },
-  { key: 'sand',    color: '#2e2a1e', label: 'Arena oscura' },
-  { key: 'sky',     color: '#1a2a3a', label: 'Cielo' },
-  { key: 'cloud',   color: '#f0f4f8', label: 'Claro' },
-  { key: 'cream',   color: '#faf7f2', label: 'Crema' },
+  { key: 'royal',    color: '#1B2A4A', accent: '#3D5A80', label: 'Azul real' },
+  { key: 'slate',    color: '#1C2B3A', accent: '#2E4057', label: 'Pizarra' },
+  { key: 'emerald',  color: '#0D2B2B', accent: '#1A4A3A', label: 'Esmeralda' },
+  { key: 'midnight', color: '#13131F', accent: '#1E1E3A', label: 'Medianoche' },
+  { key: 'burgundy', color: '#2A0F1A', accent: '#3D1A28', label: 'Burdeos' },
+  { key: 'graphite', color: '#1E1E24', accent: '#2D2D38', label: 'Grafito' },
+  { key: 'ivory',    color: '#F5F0E8', accent: '#E8E0D0', label: 'Marfil' },
+  { key: 'pearl',    color: '#EEF2F7', accent: '#DDE5F0', label: 'Perla' },
 ];
 
 const isLight = (hex: string) => {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
-  return (r * 299 + g * 587 + b * 114) / 1000 > 128;
+  return (r * 299 + g * 587 + b * 114) / 1000 > 155;
 };
 
 export default function EducacionWelcome() {
   const { t } = useTranslation();
-  const [bgKey, setBgKey] = useState('navy');
+  const [bgKey, setBgKey] = useState('royal');
   const [showPalette, setShowPalette] = useState(false);
-  const bg = BG_PALETTE.find(p => p.key === bgKey)?.color ?? '#1e2d45';
-  const light = isLight(bg);
-  const textColor = light ? '#1a2235' : '#FFFFFF';
-  const subColor = light ? '#4a5568' : '#A8B8D0';
-  const borderColor = light ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.20)';
 
-  const spinAnim = useRef(new Animated.Value(0)).current;
+  const pal = BG_PALETTE.find(p => p.key === bgKey) ?? BG_PALETTE[0];
+  const light = isLight(pal.color);
+  const textColor  = light ? '#1a2235' : '#F0F4F8';
+  const subColor   = light ? '#5A6A7E' : '#8FA3BC';
+  const borderColor = light ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.18)';
+
+  const spinAnim    = useRef(new Animated.Value(0)).current;
   const phraseOpacity = useRef(new Animated.Value(1)).current;
   const [phraseIndex, setPhraseIndex] = useState(0);
 
@@ -54,48 +52,41 @@ export default function EducacionWelcome() {
 
   useEffect(() => {
     const spin = Animated.loop(
-      Animated.timing(spinAnim, { toValue: 1, duration: 6000, useNativeDriver: true }),
+      Animated.timing(spinAnim, { toValue: 1, duration: 7000, useNativeDriver: true }),
     );
     spin.start();
     return () => spin.stop();
   }, [spinAnim]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
+    const iv = setInterval(() => {
       Animated.sequence([
         Animated.timing(phraseOpacity, { toValue: 0, duration: 400, useNativeDriver: true }),
         Animated.timing(phraseOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
       ]).start();
       setPhraseIndex(i => (i + 1) % PHRASE_KEYS.length);
-    }, 3000);
-    return () => clearInterval(interval);
+    }, 3500);
+    return () => clearInterval(iv);
   }, [phraseOpacity]);
 
-  const spinInterpolate = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
+  const spin = spinAnim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: bg }]} edges={['top', 'bottom']}>
-      <StatusBar barStyle={light ? 'dark-content' : 'light-content'} backgroundColor={bg} />
+    <SafeAreaView style={[styles.safe, { backgroundColor: pal.color }]} edges={['top', 'bottom']}>
+      <StatusBar barStyle={light ? 'dark-content' : 'light-content'} backgroundColor={pal.color} />
 
-      {/* Botón selector de color */}
+      {/* Botón de paleta — esquina superior derecha, discreto */}
       <TouchableOpacity style={styles.paletteBtn} onPress={() => setShowPalette(true)} activeOpacity={0.7}>
-        <View style={[styles.paletteDot, { backgroundColor: bg, borderColor }]} />
-        <Text style={[styles.paletteTxt, { color: subColor }]}>🎨</Text>
+        <View style={[styles.paletteSwatch, { backgroundColor: pal.accent, borderColor }]} />
+        <Text style={[styles.paletteBtnLabel, { color: subColor }]}>Tema</Text>
       </TouchableOpacity>
 
-      <View style={[styles.container, { backgroundColor: bg }]}>
+      <View style={[styles.container, { backgroundColor: pal.color }]}>
 
-        {/* Logo — recortado en círculo del color del fondo para ocultar el halo blanco */}
-        <View style={[styles.logoWrap, { backgroundColor: bg }]}>
-          <Animated.View style={{ transform: [{ rotate: spinInterpolate }] }}>
-            <Image
-              source={require('../../assets/icon.png')}
-              style={styles.logo}
-              contentFit="contain"
-            />
+        {/* Logo — fondo del wrap = fondo pantalla → el halo blanco desaparece */}
+        <View style={[styles.logoWrap, { backgroundColor: pal.color }]}>
+          <Animated.View style={{ transform: [{ rotate: spin }] }}>
+            <Image source={require('../../assets/icon.png')} style={styles.logo} contentFit="contain" />
           </Animated.View>
         </View>
 
@@ -105,7 +96,7 @@ export default function EducacionWelcome() {
           <Text style={[styles.phrase, { color: subColor }]}>"{t(PHRASE_KEYS[phraseIndex])}"</Text>
         </Animated.View>
 
-        <View style={[styles.quoteBlock, { borderLeftColor: '#F5A623' }]}>
+        <View style={[styles.quoteBlock, { borderLeftColor: '#D4A017' }]}>
           <Text style={styles.quoteText}>MÁS VALE UN PUEBLO CULTO QUE UNO RICO</Text>
           <Text style={[styles.quoteAttr, { color: subColor }]}>
             — Su Excelencia el Presidente de la República de Guinea Ecuatorial
@@ -113,57 +104,40 @@ export default function EducacionWelcome() {
         </View>
 
         <View style={styles.btnGroup}>
-          <TouchableOpacity
-            style={styles.btnPrimary}
-            onPress={() => router.push('/educacion/registro')}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.btnPrimaryText}>🏫 {t('eduBtnCentro')}</Text>
+          <TouchableOpacity style={styles.btnPrimary} onPress={() => router.push('/educacion/registro')} activeOpacity={0.85}>
+            <Text style={styles.btnPrimaryText}>{t('eduBtnCentro')}</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.btnSecondary, { borderColor }]}
-            onPress={() => router.push('/educacion/centros')}
-            activeOpacity={0.85}
-          >
-            <Text style={[styles.btnSecondaryText, { color: textColor }]}>🔍 {t('eduBtnBuscar')}</Text>
-          </TouchableOpacity>
-
-          {/* Chat de soporte para padres */}
-          <TouchableOpacity
-            style={[styles.btnChat, { borderColor: '#F5A623' }]}
-            onPress={() => router.push('/educacion/soporte' as any)}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.btnChatText}>💬 {t('eduBtnSoporte')}</Text>
+          <TouchableOpacity style={[styles.btnOutline, { borderColor }]} onPress={() => router.push('/educacion/centros')} activeOpacity={0.85}>
+            <Text style={[styles.btnOutlineText, { color: textColor }]}>{t('eduBtnBuscar')}</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Modal selector de fondo */}
+      {/* Modal paleta profesional */}
       <Modal visible={showPalette} transparent animationType="slide" onRequestClose={() => setShowPalette(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setShowPalette(false)}>
-          <Pressable style={styles.modalSheet} onPress={() => {}}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Elige el color de fondo</Text>
+        <Pressable style={styles.overlay} onPress={() => setShowPalette(false)}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <View style={styles.handle} />
+            <Text style={styles.sheetTitle}>Tema de color</Text>
+            <Text style={styles.sheetSub}>Elige el fondo que mejor representa tu espacio</Text>
             <View style={styles.paletteGrid}>
-              {BG_PALETTE.map(p => (
-                <TouchableOpacity
-                  key={p.key}
-                  style={[styles.paletteItem, { backgroundColor: p.color }, bgKey === p.key && styles.paletteItemActive]}
-                  onPress={() => { setBgKey(p.key); setShowPalette(false); }}
-                  activeOpacity={0.8}
-                >
-                  {bgKey === p.key && <Text style={styles.paletteCheck}>✓</Text>}
-                </TouchableOpacity>
-              ))}
-            </View>
-            <View style={styles.paletteLabels}>
-              {BG_PALETTE.map(p => (
-                <Text key={p.key} style={[styles.paletteLabel, bgKey === p.key && { fontWeight: '700', color: '#F5A623' }]}>
-                  {p.label}
-                </Text>
-              ))}
+              {BG_PALETTE.map(p => {
+                const active = p.key === bgKey;
+                return (
+                  <TouchableOpacity
+                    key={p.key}
+                    style={[styles.paletteItem, active && styles.paletteItemActive]}
+                    onPress={() => { setBgKey(p.key); setShowPalette(false); }}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.paletteCircle, { backgroundColor: p.color }]}>
+                      <View style={[styles.paletteInner, { backgroundColor: p.accent }]} />
+                      {active && <View style={styles.paletteCheck}><Text style={styles.paletteCheckTxt}>✓</Text></View>}
+                    </View>
+                    <Text style={[styles.paletteLabel, active && styles.paletteLabelActive]}>{p.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </Pressable>
         </Pressable>
@@ -178,62 +152,67 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingBottom: 16,
-    paddingTop: 40,
+    paddingHorizontal: 28,
+    paddingBottom: 24,
+    paddingTop: 48,
   },
 
-  // Selector de fondo
+  // Botón de paleta
   paletteBtn: {
     position: 'absolute',
     top: 56,
-    right: 16,
+    right: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    zIndex: 10,
+    gap: 6,
+    zIndex: 20,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  paletteDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
+  paletteSwatch: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
     borderWidth: 1.5,
   },
-  paletteTxt: { fontSize: 18 },
+  paletteBtnLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
 
-  // Logo — sin bordes, el fondo del wrap es el mismo que el fondo de pantalla
+  // Logo
   logoWrap: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
+    width: 108,
+    height: 108,
+    borderRadius: 54,
     marginBottom: 28,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logo: {
-    width: 110,
-    height: 110,
-  },
+  logo: { width: 108, height: 108 },
 
   title: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '800',
     textAlign: 'center',
-    letterSpacing: -0.5,
-    marginBottom: 20,
+    letterSpacing: -0.4,
+    marginBottom: 18,
   },
   phraseWrap: {
-    minHeight: 72,
+    minHeight: 64,
     justifyContent: 'center',
-    paddingHorizontal: 8,
-    marginBottom: 24,
+    paddingHorizontal: 4,
+    marginBottom: 22,
   },
   phrase: {
-    fontSize: 15,
+    fontSize: 14,
     textAlign: 'center',
     fontStyle: 'italic',
-    lineHeight: 22,
+    lineHeight: 21,
   },
   quoteBlock: {
     borderLeftWidth: 3,
@@ -242,125 +221,94 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   quoteText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
-    color: '#F5A623',
-    lineHeight: 22,
-    letterSpacing: 0.3,
+    color: '#D4A017',
+    lineHeight: 21,
+    letterSpacing: 0.4,
   },
   quoteAttr: {
     fontSize: 11,
-    marginTop: 4,
+    marginTop: 5,
     fontStyle: 'italic',
+    lineHeight: 16,
   },
-  btnGroup: {
-    alignSelf: 'stretch',
-    gap: 12,
-  },
+  btnGroup: { alignSelf: 'stretch', gap: 12 },
   btnPrimary: {
-    backgroundColor: '#F5A623',
-    borderRadius: 12,
-    paddingVertical: 16,
+    backgroundColor: '#D4A017',
+    borderRadius: 10,
+    paddingVertical: 15,
     alignItems: 'center',
-    shadowColor: '#F5A623',
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
   },
   btnPrimaryText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: '#1a1a2e',
+    color: '#1a1a1a',
+    letterSpacing: 0.2,
   },
-  btnSecondary: {
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: 'center',
-    borderWidth: 1.5,
-    backgroundColor: 'transparent',
-  },
-  btnSecondaryText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  btnChat: {
-    borderRadius: 12,
+  btnOutline: {
+    borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
     borderWidth: 1.5,
-    backgroundColor: 'transparent',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: 8,
   },
-  btnChatText: {
+  btnOutlineText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#F5A623',
+    letterSpacing: 0.2,
   },
 
   // Modal paleta
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: '#1e2d45',
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: '#1C2B3A',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 36,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 40,
   },
-  modalHandle: {
-    width: 40,
+  handle: {
+    width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(255,255,255,0.25)',
     alignSelf: 'center',
-    marginBottom: 16,
+    marginBottom: 18,
   },
-  modalTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 16,
-    textAlign: 'center',
-  },
+  sheetTitle: { fontSize: 17, fontWeight: '700', color: '#F0F4F8', textAlign: 'center' },
+  sheetSub: { fontSize: 12, color: '#8FA3BC', textAlign: 'center', marginTop: 4, marginBottom: 20 },
+
   paletteGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 16,
     justifyContent: 'center',
-    marginBottom: 12,
   },
-  paletteItem: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  paletteItem: { alignItems: 'center', gap: 6, width: 70 },
+  paletteItemActive: {},
+  paletteCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
+    position: 'relative',
   },
-  paletteItemActive: {
-    borderColor: '#F5A623',
-    borderWidth: 3,
+  paletteInner: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
   },
   paletteCheck: {
-    color: '#F5A623',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  paletteLabels: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    position: 'absolute',
+    top: 0, right: 0, bottom: 0, left: 0,
+    alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    borderRadius: 28,
   },
-  paletteLabel: {
-    fontSize: 11,
-    color: '#94A3B8',
-  },
+  paletteCheckTxt: { color: '#D4A017', fontSize: 22, fontWeight: '800' },
+  paletteLabel: { fontSize: 11, color: '#8FA3BC', textAlign: 'center' },
+  paletteLabelActive: { color: '#D4A017', fontWeight: '700' },
 });
