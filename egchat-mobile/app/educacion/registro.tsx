@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView,
-  Image, ActivityIndicator, StatusBar, Dimensions, Alert,
+  Image, ActivityIndicator, StatusBar, Dimensions,
 } from 'react-native';
+import { EduIcon, type EduIconName } from '../../src/components/edu/EduIcon';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,6 +16,22 @@ import {
 
 const { width: SW } = Dimensions.get('window');
 const PHOTO_SIZE = (SW - 48 - 12) / 2;
+
+/** Botón de acción "Añadir X" con icono SVG a la izquierda del texto. */
+function AddAction({ icon, label, accent, onPress }: {
+  icon: EduIconName; label: string; accent: string; onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.addBtn, { borderColor: accent, backgroundColor: accent + '16' }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      <EduIcon name={icon} size={18} color={accent} strokeWidth={2} />
+      <Text style={[styles.addBtnText, { color: accent }]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
 
 const TYPE_ACCENT: Record<string, string> = {
   publica: '#2E9E6B',
@@ -89,6 +106,9 @@ export default function RegistroCentro() {
     patio: 'eduPhotoPatio',
     equipo: 'eduPhotoEquipo',
   };
+
+  // Color de acento de las acciones: el del tipo seleccionado o el dorado
+  const accent = (tipo ? TYPE_ACCENT[tipo] : undefined) || '#D4A017';
 
   const pickPhoto = async (index: number) => {
     try {
@@ -214,9 +234,12 @@ export default function RegistroCentro() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={styles.backArrow}>‹</Text>
+          <EduIcon name="chevronLeft" size={26} color="#FFFFFF" strokeWidth={2.2} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? '✏️ Editar centro' : t('eduRegTitle')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {isEditing && <EduIcon name="edit" size={16} color="#F5A623" strokeWidth={2} />}
+          <Text style={styles.headerTitle}>{isEditing ? 'Editar centro' : t('eduRegTitle')}</Text>
+        </View>
         <View style={styles.backBtn} />
       </View>
 
@@ -336,7 +359,7 @@ export default function RegistroCentro() {
             <Image source={{uri: logo}} style={styles.logoImage} />
           ) : (
             <View style={styles.logoPlaceholder}>
-              <Text style={styles.photoPlus}>+</Text>
+              <EduIcon name="image" size={34} color="#6B7E99" strokeWidth={1.6} />
               <Text style={styles.photoLabel}>{t('eduSectionLogo')}</Text>
             </View>
           )}
@@ -357,7 +380,7 @@ export default function RegistroCentro() {
               <Image source={{uri: directorFoto}} style={styles.personPhoto} />
             ) : (
               <View style={styles.personPhotoPlaceholder}>
-                <Text style={styles.photoPlus}>+</Text>
+                <EduIcon name="user" size={24} color="#6B7E99" strokeWidth={1.6} />
               </View>
             )}
           </TouchableOpacity>
@@ -382,7 +405,7 @@ export default function RegistroCentro() {
               <Image source={{uri: jefeFoto}} style={styles.personPhoto} />
             ) : (
               <View style={styles.personPhotoPlaceholder}>
-                <Text style={styles.photoPlus}>+</Text>
+                <EduIcon name="user" size={24} color="#6B7E99" strokeWidth={1.6} />
               </View>
             )}
           </TouchableOpacity>
@@ -411,7 +434,9 @@ export default function RegistroCentro() {
                 {prof.foto ? (
                   <Image source={{uri: prof.foto}} style={styles.personPhoto} />
                 ) : (
-                  <View style={styles.personPhotoPlaceholder}><Text style={styles.photoPlus}>+</Text></View>
+                  <View style={styles.personPhotoPlaceholder}>
+                    <EduIcon name="user" size={24} color="#6B7E99" strokeWidth={1.6} />
+                  </View>
                 )}
               </TouchableOpacity>
               <View style={{flex: 1, gap: 8}}>
@@ -435,17 +460,16 @@ export default function RegistroCentro() {
               onPress={() => setProfesores(prev => prev.filter((_, i) => i !== idx))}
               style={styles.removeBtn}
             >
-              <Text style={styles.removeBtnText}>✕</Text>
+              <EduIcon name="trash" size={16} color="#FF6B6B" strokeWidth={2} />
             </TouchableOpacity>
           </View>
         ))}
-        <TouchableOpacity
-          style={styles.addBtn}
+        <AddAction
+          icon="userPlus"
+          label={t('eduAddProfesor')}
+          accent={accent}
           onPress={() => setProfesores(prev => [...prev, { nombre: '', asignatura: '', foto: null }])}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.addBtnText}>+ {t('eduAddProfesor')}</Text>
-        </TouchableOpacity>
+        />
 
         {/* Documentos acreditativos */}
         <Text style={styles.sectionLabel}>{t('eduSectionDocumentos')}</Text>
@@ -463,7 +487,9 @@ export default function RegistroCentro() {
                 {doc.foto ? (
                   <Image source={{uri: doc.foto}} style={styles.personPhoto} />
                 ) : (
-                  <View style={styles.personPhotoPlaceholder}><Text style={styles.photoPlus}>+</Text></View>
+                  <View style={styles.personPhotoPlaceholder}>
+                    <EduIcon name="filePlus" size={22} color="#6B7E99" strokeWidth={1.6} />
+                  </View>
                 )}
               </TouchableOpacity>
               <TextInput
@@ -478,17 +504,16 @@ export default function RegistroCentro() {
               onPress={() => setDocumentos(prev => prev.filter((_, i) => i !== idx))}
               style={styles.removeBtn}
             >
-              <Text style={styles.removeBtnText}>✕</Text>
+              <EduIcon name="trash" size={16} color="#FF6B6B" strokeWidth={2} />
             </TouchableOpacity>
           </View>
         ))}
-        <TouchableOpacity
-          style={styles.addBtn}
+        <AddAction
+          icon="filePlus"
+          label={t('eduAddDocumento')}
+          accent={accent}
           onPress={() => setDocumentos(prev => [...prev, { nombre: '', foto: null }])}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.addBtnText}>+ {t('eduAddDocumento')}</Text>
-        </TouchableOpacity>
+        />
 
         {/* Cursos y precios */}
         <Text style={styles.sectionLabel}>{t('eduSectionCursos')}</Text>
@@ -547,18 +572,17 @@ export default function RegistroCentro() {
                 onPress={() => setCursos(prev => prev.filter((_, i) => i !== idx))}
                 style={styles.removeBtn}
               >
-                <Text style={styles.removeBtnText}>✕</Text>
+                <EduIcon name="trash" size={16} color="#FF6B6B" strokeWidth={2} />
               </TouchableOpacity>
             </View>
           );
         })}
-        <TouchableOpacity
-          style={styles.addBtn}
+        <AddAction
+          icon="bookOpen"
+          label={t('eduAddCurso')}
+          accent={accent}
           onPress={() => setCursos(prev => [...prev, { nombre: '', precioAnual: '', inscripcion: '', uniforme: '', apa: '' }])}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.addBtnText}>+ {t('eduAddCurso')}</Text>
-        </TouchableOpacity>
+        />
 
         {/* Photo gallery */}
         <Text style={styles.sectionLabel}>{t('eduSectionFotos')}</Text>
@@ -574,7 +598,7 @@ export default function RegistroCentro() {
                 <Image source={{ uri: foto.uri }} style={styles.photoImage} />
               ) : (
                 <View style={styles.photoPlaceholder}>
-                  <Text style={styles.photoPlus}>+</Text>
+                  <EduIcon name="camera" size={30} color="#6B7E99" strokeWidth={1.6} />
                 </View>
               )}
               <Text style={styles.photoLabel}>{t(FOTO_LABELS[foto.label])}</Text>
@@ -592,9 +616,12 @@ export default function RegistroCentro() {
           {loading ? (
             <ActivityIndicator color="#0f1724" />
           ) : (
-            <Text style={styles.submitBtnText}>
-              {isEditing ? '💾 Guardar cambios' : t('eduBtnRegistrar')}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <EduIcon name="checkCircle" size={20} color="#0f1724" strokeWidth={2.2} />
+              <Text style={styles.submitBtnText}>
+                {isEditing ? 'Guardar cambios' : t('eduBtnRegistrar')}
+              </Text>
+            </View>
           )}
         </TouchableOpacity>
       </ScrollView>
@@ -614,8 +641,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
-  backBtn: { width: 36 },
-  backArrow: { fontSize: 28, color: '#FFFFFF', lineHeight: 32 },
+  backBtn: { width: 36, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
 
   scroll: { flex: 1 },
@@ -688,8 +714,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
-  photoPlus: { fontSize: 32, color: '#6B7E99' },
-  photoImage: {
+  photoPlus: { fontSize: 32, color: '#6B7E99' },  photoImage: {
     width: PHOTO_SIZE,
     height: PHOTO_SIZE,
     borderRadius: 12,
@@ -713,6 +738,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
   subsectionLabel: {
@@ -761,12 +787,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.08)',
   },
   addBtn: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
     borderColor: 'rgba(245,166,35,0.5)',
     borderRadius: 10,
     paddingVertical: 12,
-    alignItems: 'center',
     marginBottom: 8,
     backgroundColor: 'rgba(245,166,35,0.05)',
   },
@@ -779,14 +807,11 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     marginTop: 6,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 6,
     backgroundColor: 'rgba(255,80,80,0.15)',
-  },
-  removeBtnText: {
-    fontSize: 12,
-    color: '#FF6B6B',
-    fontWeight: '700',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cursoRow: {
     flexDirection: 'row',

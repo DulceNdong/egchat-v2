@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from '../../src/context/LanguageContext';
+import { EduIcon } from '../../src/components/edu/EduIcon';
 import { getTodosLosCentros, type CentroVista } from '../../src/data/misCentros';
 
 const TYPE_COLORS: Record<string, string> = {
@@ -63,7 +64,7 @@ export default function VerificarCentro() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={styles.backArrow}>‹</Text>
+          <EduIcon name="chevronLeft" size={26} color="#FFFFFF" strokeWidth={2.2} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Verificar mi centro</Text>
         <View style={styles.backBtn} />
@@ -73,7 +74,7 @@ export default function VerificarCentro() {
 
         {/* Instrucción */}
         <View style={styles.infoBox}>
-          <Text style={styles.infoIcon}>🔎</Text>
+          <EduIcon name="alertCircle" size={22} color="#D4A017" strokeWidth={1.8} />
           <Text style={styles.infoText}>
             Antes de registrarte, comprueba si tu centro ya existe en nuestra base de datos.
             Escribe su nombre o ciudad para buscarlo.
@@ -82,7 +83,7 @@ export default function VerificarCentro() {
 
         {/* Buscador */}
         <View style={styles.searchWrap}>
-          <Text style={styles.searchIcon}>🏫</Text>
+          <EduIcon name="search" size={18} color="#8FA3BC" strokeWidth={2} />
           <TextInput
             style={styles.searchInput}
             placeholder="Nombre del centro o ciudad..."
@@ -127,24 +128,30 @@ export default function VerificarCentro() {
                         <Image source={{ uri: item.fotos.fachada }} style={styles.resultThumb} />
                       ) : (
                         <View style={[styles.resultThumb, { backgroundColor: color + '22', alignItems: 'center', justifyContent: 'center' }]}>
-                          <Text style={{ fontSize: 20 }}>🏫</Text>
+                          <EduIcon name="building" size={26} color={color} strokeWidth={1.6} />
                         </View>
                       )}
                       <View style={styles.resultInfo}>
                         <Text style={styles.resultName} numberOfLines={2}>{item.nombre}</Text>
-                        <Text style={styles.resultCity}>📍 {item.ciudad}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                          <EduIcon name="mapPin" size={12} color="#8FA3BC" strokeWidth={2} />
+                          <Text style={styles.resultCity}>{item.ciudad}</Text>
+                        </View>
                         <View style={[styles.typeBadge, { backgroundColor: color }]}>
                           <Text style={styles.typeBadgeText}>{TYPE_LABELS[item.tipo] || item.tipo}</Text>
                         </View>
                       </View>
                       <View style={[styles.checkCircle, isSelected && styles.checkCircleActive]}>
-                        {isSelected && <Text style={styles.checkTxt}>✓</Text>}
+                        {isSelected && <EduIcon name="check" size={16} color="#1a1a1a" strokeWidth={3} />}
                       </View>
                     </View>
 
                     {isSelected && (
                       <TouchableOpacity style={styles.editBtn} onPress={() => goEdit(item)} activeOpacity={0.85}>
-                        <Text style={styles.editBtnText}>✏️  Este es mi centro — Editar información</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                          <EduIcon name="edit" size={15} color="#1a1a1a" strokeWidth={2.2} />
+                          <Text style={styles.editBtnText}>Este es mi centro — Editar información</Text>
+                        </View>
                       </TouchableOpacity>
                     )}
                   </TouchableOpacity>
@@ -159,7 +166,7 @@ export default function VerificarCentro() {
           <View style={styles.notFoundBox}>
             {noResults ? (
               <>
-                <Text style={styles.notFoundIcon}>🆕</Text>
+                <EduIcon name="search" size={40} color="#6B7E99" strokeWidth={1.5} />
                 <Text style={styles.notFoundTitle}>Centro no encontrado</Text>
                 <Text style={styles.notFoundSub}>
                   Tu búsqueda "{query}" no coincide con ningún centro registrado.
@@ -168,7 +175,7 @@ export default function VerificarCentro() {
               </>
             ) : (
               <>
-                <Text style={styles.notFoundIcon}>📋</Text>
+                <EduIcon name="clipboardList" size={40} color="#6B7E99" strokeWidth={1.5} />
                 <Text style={styles.notFoundTitle}>¿Todavía no encuentras tu centro?</Text>
                 <Text style={styles.notFoundSub}>
                   Busca primero para asegurarte de que no existe. Si no aparece, créalo.
@@ -176,7 +183,10 @@ export default function VerificarCentro() {
               </>
             )}
             <TouchableOpacity style={styles.createBtn} onPress={goCreate} activeOpacity={0.85}>
-              <Text style={styles.createBtnText}>🏫  Dar de alta mi centro</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <EduIcon name="plusCircle" size={19} color="#1a1a1a" strokeWidth={2.2} />
+                <Text style={styles.createBtnText}>Dar de alta mi centro</Text>
+              </View>
             </TouchableOpacity>
           </View>
         )}
@@ -198,8 +208,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.07)',
   },
-  backBtn: { width: 36 },
-  backArrow: { fontSize: 28, color: '#FFFFFF', lineHeight: 32 },
+  backBtn: { width: 36, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
 
   body: { flex: 1, paddingHorizontal: 16, paddingTop: 20 },
@@ -215,7 +224,6 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 20,
   },
-  infoIcon: { fontSize: 22 },
   infoText: { flex: 1, fontSize: 13, color: '#C8B87A', lineHeight: 19 },
 
   searchWrap: {
@@ -229,7 +237,6 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 16,
   },
-  searchIcon: { fontSize: 18 },
   searchInput: { flex: 1, paddingVertical: 13, color: '#FFFFFF', fontSize: 15 },
 
   loadingWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 20, justifyContent: 'center' },
@@ -264,8 +271,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center', justifyContent: 'center',
   },
-  checkCircleActive: { backgroundColor: '#D4A017', borderColor: '#D4A017' },
-  checkTxt: { color: '#1a1a1a', fontSize: 13, fontWeight: '800' },
+  checkCircleActive: { backgroundColor: '#D4A017', borderColor: '#D4A017', alignItems: 'center', justifyContent: 'center' },
 
   editBtn: {
     backgroundColor: '#D4A017',
@@ -283,7 +289,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     gap: 10,
   },
-  notFoundIcon: { fontSize: 48 },
   notFoundTitle: { fontSize: 17, fontWeight: '700', color: '#F0F4F8', textAlign: 'center' },
   notFoundSub: { fontSize: 13, color: '#8FA3BC', textAlign: 'center', lineHeight: 19, maxWidth: 300 },
   createBtn: {
