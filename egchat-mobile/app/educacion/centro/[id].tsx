@@ -1,19 +1,22 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  StatusBar, Dimensions, Alert, Linking,
+  StatusBar, Dimensions, Alert, Linking, ActivityIndicator, TextInput, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '../../../src/context/LanguageContext';
-import { EDU_SCHOOLS } from '../../../src/data/serviciosPublicos';
+import { chatAPI, escuelaAPI } from '../../../src/api';
+import { toast } from '../../../src/components/Toast';
+import {
+  getCentroVista, getNoticias, addNoticia, markCentroSynced, type CentroVista,
+} from '../../../src/data/misCentros';
 
 const { width: SW } = Dimensions.get('window');
 
 const TYPE_COLORS: Record<string, string> = {
   publica: '#2E9E6B',
   privada: '#6B5BD6',
-  profesional: '#C47D2A',
   tecnica: '#C47D2A',
   universidad: '#1485EE',
 };
@@ -21,21 +24,69 @@ const TYPE_COLORS: Record<string, string> = {
 const TYPE_LABEL_KEYS: Record<string, string> = {
   publica: 'eduTypePub',
   privada: 'eduTypePriv',
-  profesional: 'eduTypeFP',
   tecnica: 'eduTypeFP',
   universidad: 'eduTypeUni',
 };
 
-type TabKey = 'matricula' | 'cursos' | 'noticias';
+const FOTO_KEYS: Array<'fachada' | 'aulas' | 'patio' | 'equipo'> = ['fachada', 'aulas', 'patio', 'equipo'];
+const FOTO_LABEL_KEYS: Record<string, string> = {
+  fachada: 'eduPhotoFachada',
+  aulas: 'eduPhotoAulas',
+  patio: 'eduPhotoPatio',
+  equipo: 'eduPhotoEquipo',
+};
+
+interface NoticiaVista {
+  id: string;
+  titulo: string;
+  cuerpo: string;
+  created_at: string;
+  local?: boolean;
+}
 
 export default function CentroDetalle() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<TabKey>('matricula');
 
-  const school = EDU_SCHOOLS.find(s => s.id === id);
+  const [centro, setCentro] = useState<CentroVista | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [noticias, setNoticias] = useState<NoticiaVista[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [publicando, setPublicando] = useState(false);
+  const [nuevaNoticia, setNuevaNoticia] = useState({ titulo: '', cuerpo: '' });
 
-  if (!school) {
+  const load = useCallback(async () => {
+    try {
+      const c = await getCentroVista(String(id));
+      setCentro(c);
+      if (c) {
+        const [servidor, local] = await Promise.all([
+          escuelaAPI.listarNoticias(c.id),
+          getNoticias(c.id),
+        ]);
+        const vistas: NoticiaVista[] = [
+          ...local.map(n => ({ id: n.id, titulo: n.titulo, cuerpo: n.cuerpo, created_at: n.created_at, local: true })),
+          ...servidor.map(n => ({ id: n.id, titulo: n.titulo, cuerpo: n.cuerpo, created_at: n.created_at || '' })),
+        ];
+        vistas.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+        setNoticias(vistas);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={styles.loadingWrap}><ActivityIndicator color="#F5A623" size="large" /></View>
+      </SafeAreaView>
+    );
+  }
+
+  if (!centro) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.notFound}>
@@ -48,24 +99,80 @@ export default function CentroDetalle() {
     );
   }
 
-  const typeColor = TYPE_COLORS[school.type] || '#6B5BD6';
+  const typeColor = TYPE_COLORS[centro.tipo] || '#6B5BD6';
+  const fotosReales = FOTO_KEYS.filter(k => centro.fotos[k]);
 
-  const handleContact = () => {
-    if (school.chat_account_id) {
-      router.push((`/chat/${school.chat_account_id}`) as any);
-    } else {
-      Alert.alert(t('eduBtnContactar'), t('eduContactNoChat'));
+  const handleContact = async () => {
+    if (centro.chat_phone) {
+      try {
+        const chat = await chatAPI.createPrivate(undefined, centro.chat_phone);
+        if (chat?.id) {
+          router.push(`/chat/${chat.id}` as any);
+          return;
+        }
+      } catch (e: any) {
+        toast.error(e?.message || t('eduContactNoChat'));
+        return;
+      }
+    }
+    // Sin cuenta EGCHAT del centro: opciones de contacto clásicas
+    Alert.alert(
+      t('eduBtnContactar'),
+      centro.email
+        ? `${centro.telefono}\n${centro.email}`
+        : centro.telefono,
+      [
+        { text: t('eduContactLlamar'), onPress: () => Linking.openURL(`tel:${centro.telefono}`) },
+        ...(centro.email
+          ? [{ text: t('eduContactEmail'), onPress: () => Linking.openURL(`mailto:${centro.email}`) }]
+          : []),
+        { text: t('eduVolver'), style: 'cancel' as const },
+      ],
+    );
+  };
+
+  const reintentarSync = async () => {
+    if (!centro) return;
+    setSyncing(true);
+    try {
+      await escuelaAPI.registrarCentro({
+        nombre: centro.nombre,
+        tipo: centro.tipo,
+        direccion: centro.direccion,
+        ciudad: centro.ciudad,
+        telefono: centro.telefono,
+        email: centro.email,
+        chat_phone: centro.chat_phone,
+        descripcion: centro.descripcion,
+        fotos: FOTO_KEYS.filter(k => centro.fotos[k]).map(k => ({ label: k, uri: centro.fotos[k]! })),
+      });
+      await markCentroSynced(centro.id);
+      setCentro({ ...centro, pendiente_sync: false });
+      toast.success(t('eduSyncOk'));
+    } catch (e: any) {
+      toast.error(e?.message || t('eduErrorRegistrar'));
+    } finally {
+      setSyncing(false);
     }
   };
 
-  const handleTabPress = (tab: TabKey) => {
-    setActiveTab(tab);
-    if (tab === 'matricula') {
-      router.push(`/servicios/escuela/${school.id}/alumno` as any);
-    } else if (tab === 'cursos') {
-      router.push(`/servicios/escuela/${school.id}/cursos` as any);
-    } else {
-      router.push(`/servicios/escuela/${school.id}/resumen` as any);
+  const publicarNoticia = async () => {
+    if (!nuevaNoticia.titulo.trim() || !nuevaNoticia.cuerpo.trim()) {
+      toast.error(t('eduValidationNoticia'));
+      return;
+    }
+    setPublicando(true);
+    try {
+      await addNoticia({
+        centro_id: centro.id,
+        titulo: nuevaNoticia.titulo.trim(),
+        cuerpo: nuevaNoticia.cuerpo.trim(),
+      });
+      setNuevaNoticia({ titulo: '', cuerpo: '' });
+      await load();
+      toast.success(t('eduNoticiaOk'));
+    } finally {
+      setPublicando(false);
     }
   };
 
@@ -78,7 +185,7 @@ export default function CentroDetalle() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Text style={styles.backArrow}>‹</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>{school.name}</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>{centro.nombre}</Text>
         <View style={styles.backBtn} />
       </View>
 
@@ -87,78 +194,155 @@ export default function CentroDetalle() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Photo gallery — placeholder with school emoji */}
+        {/* Galería 16:9 — las 4 fotos del registro si existen */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.galleryRow}
         >
-          {[1, 2, 3].map(i => (
-            <View key={i} style={[styles.galleryItem, { backgroundColor: typeColor + '22' }]}>
-              <Text style={styles.galleryEmoji}>🏫</Text>
-            </View>
-          ))}
+          {(fotosReales.length > 0 ? fotosReales : FOTO_KEYS).map(k => {
+            const uri = centro.fotos[k];
+            return uri ? (
+              <View key={k} style={styles.galleryItem}>
+                <Image source={{ uri }} style={styles.galleryImage} resizeMode="cover" />
+                <Text style={styles.galleryLabel}>{t(FOTO_LABEL_KEYS[k])}</Text>
+              </View>
+            ) : (
+              <View key={k} style={[styles.galleryItem, styles.galleryFallback, { backgroundColor: typeColor + '22' }]}>
+                <Text style={styles.galleryEmoji}>🏫</Text>
+                <Text style={styles.galleryFallbackLabel}>{t(FOTO_LABEL_KEYS[k])}</Text>
+              </View>
+            );
+          })}
         </ScrollView>
 
-        {/* School name & badge */}
+        {/* Ficha */}
         <View style={styles.infoBlock}>
-          <Text style={styles.schoolName}>{school.name}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+          <Text style={styles.schoolName}>{centro.nombre}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, flexWrap: 'wrap' }}>
             <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
-              <Text style={styles.typeBadgeText}>{t(TYPE_LABEL_KEYS[school.type] || 'eduTypePub')}</Text>
+              <Text style={styles.typeBadgeText}>{t(TYPE_LABEL_KEYS[centro.tipo] || 'eduTypePub')}</Text>
             </View>
-            <Text style={styles.cityText}>📍 {school.city}</Text>
+            <Text style={styles.cityText}>📍 {centro.ciudad}</Text>
+            {centro.mio && <Text style={styles.ownerBadge}>⭐ {t('eduOwnerBadge')}</Text>}
           </View>
-          <Text style={styles.levelText}>{school.level} · {school.modality}</Text>
-          <Text style={styles.plazasText}>🎓 {school.plazas} {t('eduPlazas')}</Text>
-          {!!school.description && (
-            <Text style={styles.descText}>{school.description}</Text>
+          {!!centro.level && <Text style={styles.levelText}>{centro.level} · {centro.modality}</Text>}
+          {!!(centro.plazas && centro.plazas > 0) && (
+            <Text style={styles.levelText}>🎓 {centro.plazas} {t('eduPlazas')}</Text>
           )}
+          {!!centro.direccion && <Text style={styles.levelText}>📍 {centro.direccion}</Text>}
+          {!!centro.descripcion && <Text style={styles.descText}>{centro.descripcion}</Text>}
         </View>
 
-        {/* Phone */}
+        {/* Teléfono */}
         <TouchableOpacity
           style={styles.phoneRow}
-          onPress={() => Linking.openURL(`tel:${school.phone}`)}
+          onPress={() => Linking.openURL(`tel:${centro.telefono}`)}
           activeOpacity={0.7}
         >
           <Text style={styles.phoneIcon}>📞</Text>
-          <Text style={styles.phoneText}>{school.phone}</Text>
+          <Text style={styles.phoneText}>{centro.telefono}</Text>
         </TouchableOpacity>
 
-        {/* Tabs */}
-        <View style={styles.tabsRow}>
+        {/* Sincronización pendiente */}
+        {!!(centro.mio && centro.pendiente_sync) && (
+          <View style={styles.syncBox}>
+            <Text style={styles.syncText}>⏳ {t('eduPendienteSync')}</Text>
+            <TouchableOpacity
+              style={styles.syncBtn}
+              onPress={reintentarSync}
+              disabled={syncing}
+              activeOpacity={0.85}
+            >
+              {syncing
+                ? <ActivityIndicator size="small" color="#0f1724" />
+                : <Text style={styles.syncBtnText}>{t('eduReintentarSync')}</Text>}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Servicios del centro — accesos directos a los flujos existentes */}
+        <Text style={styles.sectionTitle}>{t('eduServiciosCentro')}</Text>
+        <View style={styles.accesosGrid}>
           <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'matricula' && styles.tabBtnActive]}
-            onPress={() => handleTabPress('matricula')}
-            activeOpacity={0.8}
+            style={styles.accesoBtn}
+            onPress={() => router.push(`/servicios/escuela/${centro.id}/alumno` as any)}
+            activeOpacity={0.85}
           >
-            <Text style={[styles.tabBtnText, activeTab === 'matricula' && styles.tabBtnTextActive]}>
-              {t('eduTabMatricula')}
-            </Text>
+            <Text style={styles.accesoIcon}>📝</Text>
+            <Text style={styles.accesoText}>{t('eduTabMatricula')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'cursos' && styles.tabBtnActive]}
-            onPress={() => handleTabPress('cursos')}
-            activeOpacity={0.8}
+            style={styles.accesoBtn}
+            onPress={() => router.push(`/servicios/escuela/${centro.id}/cursos` as any)}
+            activeOpacity={0.85}
           >
-            <Text style={[styles.tabBtnText, activeTab === 'cursos' && styles.tabBtnTextActive]}>
-              {t('eduTabCursos')}
-            </Text>
+            <Text style={styles.accesoIcon}>📚</Text>
+            <Text style={styles.accesoText}>{t('eduTabCursos')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.tabBtn, activeTab === 'noticias' && styles.tabBtnActive]}
-            onPress={() => handleTabPress('noticias')}
-            activeOpacity={0.8}
+            style={styles.accesoBtn}
+            onPress={() => router.push(`/servicios/escuela/${centro.id}/resumen` as any)}
+            activeOpacity={0.85}
           >
-            <Text style={[styles.tabBtnText, activeTab === 'noticias' && styles.tabBtnTextActive]}>
-              {t('eduTabNoticias')}
-            </Text>
+            <Text style={styles.accesoIcon}>🧾</Text>
+            <Text style={styles.accesoText}>{t('eduTabResumen')}</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Noticias del centro */}
+        <Text style={styles.sectionTitle}>{t('escNoticiasCentro')}</Text>
+        {noticias.map(n => (
+          <View key={n.id} style={styles.noticiaCard}>
+            <Text style={styles.noticiaTitulo}>{n.titulo}</Text>
+            <Text style={styles.noticiaCuerpo}>{n.cuerpo}</Text>
+            {!!n.created_at && (
+              <Text style={styles.noticiaFecha}>
+                {new Date(n.created_at).toLocaleDateString()}
+              </Text>
+            )}
+          </View>
+        ))}
+        {noticias.length === 0 && (
+          <Text style={styles.sinNoticias}>{t('escSinNoticias')}</Text>
+        )}
+
+        {/* Publicar noticia — solo el dueño del centro */}
+        {!!centro.mio && (
+          <View style={styles.publicarBox}>
+            <Text style={styles.publicarTitulo}>{t('eduPublicarNoticia')}</Text>
+            <TextInput
+              style={styles.publicarInput}
+              placeholder={t('eduNoticiaTitulo')}
+              placeholderTextColor="#4A5568"
+              value={nuevaNoticia.titulo}
+              onChangeText={v => setNuevaNoticia(s => ({ ...s, titulo: v }))}
+            />
+            <TextInput
+              style={[styles.publicarInput, styles.publicarInputMulti]}
+              placeholder={t('eduNoticiaCuerpo')}
+              placeholderTextColor="#4A5568"
+              value={nuevaNoticia.cuerpo}
+              onChangeText={v => setNuevaNoticia(s => ({ ...s, cuerpo: v }))}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+            <TouchableOpacity
+              style={styles.publicarBtn}
+              onPress={publicarNoticia}
+              disabled={publicando}
+              activeOpacity={0.85}
+            >
+              {publicando
+                ? <ActivityIndicator size="small" color="#0f1724" />
+                : <Text style={styles.publicarBtnText}>{t('eduPublicarNoticia')}</Text>}
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
 
-      {/* Contact button at bottom */}
+      {/* Contactar */}
       <View style={styles.footer}>
         <TouchableOpacity
           style={styles.contactBtn}
@@ -174,6 +358,8 @@ export default function CentroDetalle() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#0f1724' },
+
+  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 
   notFound: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   notFoundText: { fontSize: 16, color: '#94A3B8' },
@@ -206,12 +392,31 @@ const styles = StyleSheet.create({
   galleryRow: { paddingHorizontal: 16, paddingVertical: 16, gap: 10 },
   galleryItem: {
     width: SW * 0.78,
+  },
+  galleryImage: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 12,
+  },
+  galleryLabel: {
+    marginTop: 6,
+    fontSize: 12,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  galleryFallback: {
     aspectRatio: 16 / 9,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   galleryEmoji: { fontSize: 56 },
+  galleryFallbackLabel: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
 
   infoBlock: { paddingHorizontal: 16, marginBottom: 10 },
   schoolName: {
@@ -232,8 +437,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   cityText: { fontSize: 14, color: '#94A3B8' },
+  ownerBadge: {
+    fontSize: 12,
+    color: '#F5A623',
+    fontWeight: '700',
+  },
   levelText: { fontSize: 13, color: '#6B7E99', marginTop: 6 },
-  plazasText: { fontSize: 13, color: '#6B7E99', marginTop: 2 },
   descText: { fontSize: 13, color: '#94A3B8', marginTop: 10, lineHeight: 19 },
 
   phoneRow: {
@@ -249,32 +458,95 @@ const styles = StyleSheet.create({
   phoneIcon: { fontSize: 18 },
   phoneText: { fontSize: 15, color: '#FFFFFF', fontWeight: '600' },
 
-  tabsRow: {
-    flexDirection: 'row',
+  syncBox: {
     marginHorizontal: 16,
-    marginTop: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    marginBottom: 10,
+    backgroundColor: 'rgba(245,166,35,0.10)',
+    borderColor: 'rgba(245,166,35,0.35)',
+    borderWidth: 1,
     borderRadius: 12,
-    padding: 4,
-    gap: 4,
+    padding: 14,
+    gap: 10,
   },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 10,
+  syncText: { fontSize: 13, color: '#F5A623', fontWeight: '600' },
+  syncBtn: {
+    backgroundColor: '#F5A623',
     borderRadius: 10,
+    paddingVertical: 9,
     alignItems: 'center',
   },
-  tabBtnActive: {
-    backgroundColor: '#F5A623',
-  },
-  tabBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
+  syncBtnText: { fontSize: 13, fontWeight: '700', color: '#0f1724' },
+
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
     color: '#94A3B8',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginTop: 18,
+    marginBottom: 10,
+    marginHorizontal: 16,
   },
-  tabBtnTextActive: {
-    color: '#0f1724',
+
+  accesosGrid: {
+    flexDirection: 'row',
+    gap: 10,
+    marginHorizontal: 16,
   },
+  accesoBtn: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    gap: 6,
+  },
+  accesoIcon: { fontSize: 22 },
+  accesoText: { fontSize: 12, fontWeight: '600', color: '#FFFFFF', textAlign: 'center' },
+
+  noticiaCard: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 12,
+    padding: 14,
+  },
+  noticiaTitulo: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', marginBottom: 4 },
+  noticiaCuerpo: { fontSize: 13, color: '#94A3B8', lineHeight: 19 },
+  noticiaFecha: { fontSize: 11, color: '#6B7E99', marginTop: 6 },
+  sinNoticias: {
+    marginHorizontal: 16,
+    fontSize: 13,
+    color: '#6B7E99',
+  },
+
+  publicarBox: {
+    marginTop: 16,
+    marginHorizontal: 16,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 12,
+    padding: 14,
+    gap: 10,
+  },
+  publicarTitulo: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  publicarInput: {
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: '#FFFFFF',
+    fontSize: 14,
+  },
+  publicarInputMulti: { height: 80, paddingTop: 10 },
+  publicarBtn: {
+    backgroundColor: '#F5A623',
+    borderRadius: 10,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  publicarBtnText: { fontSize: 13, fontWeight: '700', color: '#0f1724' },
 
   footer: {
     paddingHorizontal: 16,
