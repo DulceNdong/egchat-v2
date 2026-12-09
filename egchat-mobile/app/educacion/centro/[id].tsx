@@ -300,7 +300,13 @@ export default function CentroDetalle() {
         <View style={styles.accesosGrid}>
           <TouchableOpacity
             style={styles.accesoBtn}
-            onPress={() => router.push(`/servicios/escuela/${centro.id}/alumno` as any)}
+            onPress={() => {
+              if (centro.id.startsWith('local-')) {
+                toast.error('Centro pendiente de verificación. Disponible cuando sea aprobado.');
+                return;
+              }
+              router.push(`/servicios/escuela/${centro.id}/alumno` as any);
+            }}
             activeOpacity={0.85}
           >
             <EduIcon name="clipboardList" size={24} color={typeColor} strokeWidth={1.6} />
@@ -308,7 +314,13 @@ export default function CentroDetalle() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.accesoBtn}
-            onPress={() => router.push(`/servicios/escuela/${centro.id}/cursos` as any)}
+            onPress={() => {
+              if (centro.id.startsWith('local-')) {
+                toast.error('Centro pendiente de verificación. Disponible cuando sea aprobado.');
+                return;
+              }
+              router.push(`/servicios/escuela/${centro.id}/cursos` as any);
+            }}
             activeOpacity={0.85}
           >
             <EduIcon name="bookOpen" size={24} color={typeColor} strokeWidth={1.6} />
@@ -316,7 +328,13 @@ export default function CentroDetalle() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.accesoBtn}
-            onPress={() => router.push(`/servicios/escuela/${centro.id}/resumen` as any)}
+            onPress={() => {
+              if (centro.id.startsWith('local-')) {
+                toast.error('Centro pendiente de verificación. Disponible cuando sea aprobado.');
+                return;
+              }
+              router.push(`/servicios/escuela/${centro.id}/resumen` as any);
+            }}
             activeOpacity={0.85}
           >
             <EduIcon name="fileText" size={24} color={typeColor} strokeWidth={1.6} />
