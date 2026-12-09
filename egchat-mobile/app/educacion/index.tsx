@@ -66,7 +66,7 @@ export default function EducacionWelcome() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <StatusBar barStyle="light-content" backgroundColor="#1a2235" />
+      <StatusBar barStyle="light-content" backgroundColor="#1e2d45" />
       <View style={styles.container}>
 
         {/* Logo */}
@@ -118,11 +118,11 @@ export default function EducacionWelcome() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: '#1a2235',
+    backgroundColor: '#1e2d45',
   },
   container: {
     flex: 1,
-    backgroundColor: '#1a2235',
+    backgroundColor: '#1e2d45',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 24,
@@ -131,11 +131,16 @@ const styles = StyleSheet.create({
   logoWrap: {
     marginBottom: 28,
     elevation: 0,
+    shadowColor: 'transparent',
+    shadowOpacity: 0,
+    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 0 },
+    overflow: 'hidden',
   },
   logo: {
     width: 100,
     height: 100,
-    borderRadius: 24,
+    borderRadius: 0,
   },
   title: {
     fontSize: 28,
@@ -153,7 +158,7 @@ const styles = StyleSheet.create({
   },
   phrase: {
     fontSize: 15,
-    color: '#94A3C8',
+    color: '#A8B8D0',
     textAlign: 'center',
     fontStyle: 'italic',
     lineHeight: 22,
@@ -174,8 +179,13 @@ const styles = StyleSheet.create({
   },
   quoteAttr: {
     fontSize: 12,
-    color: '#6B7E99',
+    color: '#8BA0BC',
     marginTop: 4,
+  },
+  btnSecondary: {
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.20)',
   },
   btnGroup: {
     alignSelf: 'stretch',
@@ -198,11 +208,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#0f1724',
-  },
-  btnSecondary: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
   },
   btnSecondaryText: {
     fontSize: 16,
