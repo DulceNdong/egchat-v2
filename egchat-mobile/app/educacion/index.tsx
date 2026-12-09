@@ -104,7 +104,7 @@ export default function EducacionWelcome() {
         </View>
 
         <View style={styles.btnGroup}>
-          <TouchableOpacity style={styles.btnPrimary} onPress={() => router.push('/educacion/registro')} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.btnPrimary} onPress={() => router.push('/educacion/verificar-centro')} activeOpacity={0.85}>
             <Text style={styles.btnPrimaryText}>{t('eduBtnCentro')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.btnOutline, { borderColor }]} onPress={() => router.push('/educacion/centros')} activeOpacity={0.85}>

@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView,
   Image, ActivityIndicator, StatusBar, Dimensions, Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from '../../src/context/LanguageContext';
 import { toast } from '../../src/components/Toast';
 import { escuelaAPI } from '../../src/api';
 import {
-  saveCentro, persistirFoto, type CentroLocal, type TipoCentro,
+  saveCentro, persistirFoto, getCentroVista, type CentroLocal, type TipoCentro,
 } from '../../src/data/misCentros';
 
 const { width: SW } = Dimensions.get('window');
@@ -30,6 +30,8 @@ interface Foto {
 
 export default function RegistroCentro() {
   const { t } = useTranslation();
+  const { centroId } = useLocalSearchParams<{ centroId?: string }>();
+  const isEditing = !!centroId;
 
   const [tipo, setTipo] = useState<TipoCentro | null>(null);
   const [nombre, setNombre] = useState('');
@@ -40,6 +42,7 @@ export default function RegistroCentro() {
   const [chatPhone, setChatPhone] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [loading, setLoading] = useState(false);
+  const [preloading, setPreloading] = useState(isEditing);
 
   const [logo, setLogo] = useState<string | null>(null);
   const [directorNombre, setDirectorNombre] = useState('');
@@ -48,6 +51,22 @@ export default function RegistroCentro() {
   const [jefeFoto, setJefeFoto] = useState<string | null>(null);
   const [profesores, setProfesores] = useState<{ nombre: string; asignatura: string; foto: string | null }[]>([]);
   const [documentos, setDocumentos] = useState<{ nombre: string; foto: string | null }[]>([]);
+
+  // Precargar datos si estamos editando un centro existente
+  useEffect(() => {
+    if (!centroId) return;
+    getCentroVista(centroId).then(c => {
+      if (!c) return;
+      if (c.tipo) setTipo(c.tipo as TipoCentro);
+      setNombre(c.nombre || '');
+      setDireccion(c.direccion || '');
+      setCiudad(c.ciudad || '');
+      setTelefono(c.telefono || '');
+      setEmail(c.email || '');
+      setChatPhone(c.chat_phone || '');
+      setDescripcion(c.descripcion || '');
+    }).finally(() => setPreloading(false));
+  }, [centroId]);
   const [cursos, setCursos] = useState<{ nombre: string; precioAnual: string; inscripcion: string; uniforme: string; apa: string }[]>([]);
 
   const [fotos, setFotos] = useState<Foto[]>([
@@ -197,12 +216,18 @@ export default function RegistroCentro() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Text style={styles.backArrow}>‹</Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('eduRegTitle')}</Text>
+        <Text style={styles.headerTitle}>{isEditing ? '✏️ Editar centro' : t('eduRegTitle')}</Text>
         <View style={styles.backBtn} />
       </View>
 
       {tipo && <View style={{height: 6, backgroundColor: TYPE_ACCENT[tipo]}} />}
 
+      {preloading ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <ActivityIndicator color="#F5A623" size="large" />
+          <Text style={{ color: '#94A3B8', fontSize: 14 }}>Cargando datos del centro...</Text>
+        </View>
+      ) : (
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -567,10 +592,13 @@ export default function RegistroCentro() {
           {loading ? (
             <ActivityIndicator color="#0f1724" />
           ) : (
-            <Text style={styles.submitBtnText}>{t('eduBtnRegistrar')}</Text>
+            <Text style={styles.submitBtnText}>
+              {isEditing ? '💾 Guardar cambios' : t('eduBtnRegistrar')}
+            </Text>
           )}
         </TouchableOpacity>
       </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
