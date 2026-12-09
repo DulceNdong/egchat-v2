@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '../../../src/context/LanguageContext';
+import { EduIcon } from '../../../src/components/edu/EduIcon';
 import { chatAPI, escuelaAPI } from '../../../src/api';
 import { toast } from '../../../src/components/Toast';
 import {
@@ -111,7 +112,16 @@ export default function CentroDetalle() {
           return;
         }
       } catch (e: any) {
-        toast.error(e?.message || t('eduContactNoChat'));
+        const raw: string = e?.message || '';
+        const clean = raw
+          .replace(/nÃ\u00BAm/g, 'núm').replace(/nÁºmero/g, 'número')
+          .replace(/nÃºmero/g, 'número').replace(/Ã©/g, 'é').replace(/Ã¡/g, 'á')
+          .replace(/Ã³/g, 'ó').replace(/Ã­/g, 'í').replace(/Ãº/g, 'ú');
+        if (raw.toLowerCase().includes('not found') || clean.toLowerCase().includes('no encontrado')) {
+          toast.error('Este centro aún no tiene cuenta EGCHAT activa. Una vez que se registren podrás chatear con ellos.');
+        } else {
+          toast.error(clean || t('eduContactNoChat'));
+        }
         return;
       }
     }
@@ -183,7 +193,7 @@ export default function CentroDetalle() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={styles.backArrow}>‹</Text>
+          <EduIcon name="chevronLeft" size={26} color="#FFFFFF" strokeWidth={2.2} />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>{centro.nombre}</Text>
         <View style={styles.backBtn} />
@@ -209,7 +219,7 @@ export default function CentroDetalle() {
               </View>
             ) : (
               <View key={k} style={[styles.galleryItem, styles.galleryFallback, { backgroundColor: typeColor + '22' }]}>
-                <Text style={styles.galleryEmoji}>🏫</Text>
+                <EduIcon name="camera" size={44} color={typeColor} strokeWidth={1.3} />
                 <Text style={styles.galleryFallbackLabel}>{t(FOTO_LABEL_KEYS[k])}</Text>
               </View>
             );
@@ -223,14 +233,30 @@ export default function CentroDetalle() {
             <View style={[styles.typeBadge, { backgroundColor: typeColor }]}>
               <Text style={styles.typeBadgeText}>{t(TYPE_LABEL_KEYS[centro.tipo] || 'eduTypePub')}</Text>
             </View>
-            <Text style={styles.cityText}>📍 {centro.ciudad}</Text>
-            {centro.mio && <Text style={styles.ownerBadge}>⭐ {t('eduOwnerBadge')}</Text>}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <EduIcon name="mapPin" size={14} color="#94A3B8" strokeWidth={2} />
+              <Text style={styles.cityText}>{centro.ciudad}</Text>
+            </View>
+            {centro.mio && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <EduIcon name="star" size={13} color="#F5A623" strokeWidth={2} />
+                <Text style={styles.ownerBadge}>{t('eduOwnerBadge')}</Text>
+              </View>
+            )}
           </View>
           {!!centro.level && <Text style={styles.levelText}>{centro.level} · {centro.modality}</Text>}
           {!!(centro.plazas && centro.plazas > 0) && (
-            <Text style={styles.levelText}>🎓 {centro.plazas} {t('eduPlazas')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+              <EduIcon name="gradCap" size={15} color="#6B7E99" strokeWidth={1.8} />
+              <Text style={styles.levelText}>{centro.plazas} {t('eduPlazas')}</Text>
+            </View>
           )}
-          {!!centro.direccion && <Text style={styles.levelText}>📍 {centro.direccion}</Text>}
+          {!!centro.direccion && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+              <EduIcon name="mapPin" size={15} color="#6B7E99" strokeWidth={1.8} />
+              <Text style={styles.levelText}>{centro.direccion}</Text>
+            </View>
+          )}
           {!!centro.descripcion && <Text style={styles.descText}>{centro.descripcion}</Text>}
         </View>
 
@@ -240,14 +266,17 @@ export default function CentroDetalle() {
           onPress={() => Linking.openURL(`tel:${centro.telefono}`)}
           activeOpacity={0.7}
         >
-          <Text style={styles.phoneIcon}>📞</Text>
+          <EduIcon name="phone" size={18} color="#F5A623" strokeWidth={1.8} />
           <Text style={styles.phoneText}>{centro.telefono}</Text>
         </TouchableOpacity>
 
         {/* Sincronización pendiente */}
         {!!(centro.mio && centro.pendiente_sync) && (
           <View style={styles.syncBox}>
-            <Text style={styles.syncText}>⏳ {t('eduPendienteSync')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              <EduIcon name="clock" size={15} color="#F5A623" strokeWidth={2} />
+              <Text style={styles.syncText}>{t('eduPendienteSync')}</Text>
+            </View>
             <TouchableOpacity
               style={styles.syncBtn}
               onPress={reintentarSync}
@@ -256,7 +285,12 @@ export default function CentroDetalle() {
             >
               {syncing
                 ? <ActivityIndicator size="small" color="#0f1724" />
-                : <Text style={styles.syncBtnText}>{t('eduReintentarSync')}</Text>}
+                : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                    <EduIcon name="refreshCw" size={14} color="#0f1724" strokeWidth={2.2} />
+                    <Text style={styles.syncBtnText}>{t('eduReintentarSync')}</Text>
+                  </View>
+                )}
             </TouchableOpacity>
           </View>
         )}
@@ -269,7 +303,7 @@ export default function CentroDetalle() {
             onPress={() => router.push(`/servicios/escuela/${centro.id}/alumno` as any)}
             activeOpacity={0.85}
           >
-            <Text style={styles.accesoIcon}>📝</Text>
+            <EduIcon name="clipboardList" size={24} color={typeColor} strokeWidth={1.6} />
             <Text style={styles.accesoText}>{t('eduTabMatricula')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -277,7 +311,7 @@ export default function CentroDetalle() {
             onPress={() => router.push(`/servicios/escuela/${centro.id}/cursos` as any)}
             activeOpacity={0.85}
           >
-            <Text style={styles.accesoIcon}>📚</Text>
+            <EduIcon name="bookOpen" size={24} color={typeColor} strokeWidth={1.6} />
             <Text style={styles.accesoText}>{t('eduTabCursos')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -285,7 +319,7 @@ export default function CentroDetalle() {
             onPress={() => router.push(`/servicios/escuela/${centro.id}/resumen` as any)}
             activeOpacity={0.85}
           >
-            <Text style={styles.accesoIcon}>🧾</Text>
+            <EduIcon name="fileText" size={24} color={typeColor} strokeWidth={1.6} />
             <Text style={styles.accesoText}>{t('eduTabResumen')}</Text>
           </TouchableOpacity>
         </View>
@@ -349,7 +383,10 @@ export default function CentroDetalle() {
           onPress={handleContact}
           activeOpacity={0.85}
         >
-          <Text style={styles.contactBtnText}>💬 {t('eduBtnContactar')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <EduIcon name="messageCircle" size={20} color="#0f1724" strokeWidth={2.2} />
+            <Text style={styles.contactBtnText}>{t('eduBtnContactar')}</Text>
+          </View>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

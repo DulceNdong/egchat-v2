@@ -6,6 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from '../../src/context/LanguageContext';
+import { EduIcon } from '../../src/components/edu/EduIcon';
 import { chatAPI } from '../../src/api';
 import { toast } from '../../src/components/Toast';
 import { getTodosLosCentros, type CentroVista } from '../../src/data/misCentros';
@@ -41,21 +42,33 @@ function CentroCard({ centro }: { centro: CentroVista }) {
   const [opening, setOpening] = useState(false);
 
   const openChat = async () => {
-    if (!centro.chat_phone && !centro.telefono) {
-      toast.error('Este centro no tiene cuenta EGCHAT todavía');
+    // Sin teléfono EGCHAT configurado — aviso amable
+    if (!centro.chat_phone) {
+      toast.error('Este centro aún no tiene cuenta EGCHAT. Contacta por teléfono: ' + (centro.telefono || 'no disponible'));
       return;
     }
     setOpening(true);
     try {
-      const phone = centro.chat_phone || centro.telefono;
-      const chat  = await chatAPI.createPrivate(undefined, phone);
+      const chat = await chatAPI.createPrivate(undefined, centro.chat_phone);
       if (chat?.id) {
         router.push(`/chat/${chat.id}` as any);
       } else {
-        toast.error('No se pudo abrir el chat con este centro');
+        toast.error('No se pudo abrir el chat. Inténtalo de nuevo.');
       }
     } catch (e: any) {
-      toast.error(e?.message || 'Error al abrir el chat');
+      // El API devuelve mensajes con encoding roto — normalizamos
+      const raw: string = e?.message || '';
+      const clean = raw
+        .replace(/nÃ\u00BAm/g, 'núm')
+        .replace(/nÁºmero/g, 'número')
+        .replace(/nÃºmero/g, 'número')
+        .replace(/Ã©/g, 'é').replace(/Ã¡/g, 'á').replace(/Ã³/g, 'ó').replace(/Ã­/g, 'í').replace(/Ãº/g, 'ú');
+
+      if (raw.toLowerCase().includes('not found') || raw.toLowerCase().includes('no encontrado') || clean.toLowerCase().includes('no encontrado')) {
+        toast.error('Este centro aún no tiene cuenta EGCHAT activa. Una vez que se registren podrás chatear con ellos.');
+      } else {
+        toast.error(clean || 'Error al abrir el chat. Inténtalo de nuevo.');
+      }
     } finally {
       setOpening(false);
     }
@@ -67,7 +80,7 @@ function CentroCard({ centro }: { centro: CentroVista }) {
         <Image source={{ uri: fachada }} style={styles.cardPhoto} resizeMode="cover" />
       ) : (
         <View style={[styles.cardPhoto, styles.cardPhotoFallback, { backgroundColor: typeColor + '1A' }]}>
-          <Text style={styles.cardPhotoEmoji}>🏫</Text>
+          <EduIcon name="building" size={44} color={typeColor} strokeWidth={1.4} />
         </View>
       )}
 
@@ -78,12 +91,18 @@ function CentroCard({ centro }: { centro: CentroVista }) {
             <Text style={styles.typeBadgeText}>{t(TYPE_LABEL_KEYS[centro.tipo] || 'eduTypePub')}</Text>
           </View>
         </View>
-        <Text style={styles.cardCity}>📍 {centro.ciudad}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <EduIcon name="mapPin" size={13} color="#8FA3BC" strokeWidth={2} />
+          <Text style={styles.cardCity}>{centro.ciudad}</Text>
+        </View>
         {!!centro.descripcion && (
           <Text style={styles.cardDesc} numberOfLines={2}>{centro.descripcion}</Text>
         )}
         {!!centro.mio && centro.pendiente_sync && (
-          <Text style={styles.pendingBadge}>⏳ Pendiente de sincronizar</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 8 }}>
+            <EduIcon name="clock" size={13} color="#D4A017" strokeWidth={2} />
+            <Text style={styles.pendingBadge}>Pendiente de sincronizar</Text>
+          </View>
         )}
 
         <View style={styles.cardActions}>
@@ -100,7 +119,9 @@ function CentroCard({ centro }: { centro: CentroVista }) {
             disabled={opening}
             activeOpacity={0.85}
           >
-            <Text style={styles.chatBtnText}>{opening ? '...' : '💬'}</Text>
+            {opening
+              ? <Text style={styles.chatBtnText}>...</Text>
+              : <EduIcon name="messageCircle" size={20} color="#D4A017" strokeWidth={2} />}
           </TouchableOpacity>
         </View>
       </View>
@@ -159,7 +180,7 @@ export default function CentrosLista() {
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={styles.backArrow}>‹</Text>
+          <EduIcon name="chevronLeft" size={26} color="#FFFFFF" strokeWidth={2.2} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('eduCentrosTitle')}</Text>
         <View style={styles.backBtn} />
@@ -167,7 +188,7 @@ export default function CentrosLista() {
 
       {/* Buscador */}
       <View style={styles.searchWrap}>
-        <Text style={styles.searchIcon}>🔍</Text>
+        <EduIcon name="search" size={16} color="#8FA3BC" strokeWidth={2} />
         <TextInput
           style={styles.searchInput}
           placeholder="Buscar por nombre, ciudad..."
@@ -179,7 +200,7 @@ export default function CentrosLista() {
         />
         {!!search && (
           <TouchableOpacity onPress={() => setSearch('')} style={styles.searchClear}>
-            <Text style={styles.searchClearTxt}>✕</Text>
+            <EduIcon name="x" size={14} color="#6B7E99" strokeWidth={2.2} />
           </TouchableOpacity>
         )}
       </View>
@@ -214,14 +235,17 @@ export default function CentrosLista() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#D4A017" />}
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionHeaderText}>📍 {section.title}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <EduIcon name="mapPin" size={14} color="#D4A017" strokeWidth={2} />
+              <Text style={styles.sectionHeaderText}>{section.title}</Text>
+            </View>
             <Text style={styles.sectionHeaderCount}>{section.data.length}</Text>
           </View>
         )}
         renderItem={({ item }) => <CentroCard centro={item} />}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <Text style={styles.emptyIcon}>🏫</Text>
+            <EduIcon name="building" size={48} color="#3D5A80" strokeWidth={1.3} />
             <Text style={styles.emptyText}>{loading ? 'Cargando...' : t('eduSinCentros')}</Text>
           </View>
         }
@@ -242,8 +266,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.07)',
   },
-  backBtn: { width: 36 },
-  backArrow: { fontSize: 28, color: '#FFFFFF', lineHeight: 32 },
+  backBtn: { width: 36, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF' },
 
   // Buscador
@@ -260,7 +283,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
-  searchIcon: { fontSize: 15 },
   searchInput: {
     flex: 1,
     paddingVertical: 11,
@@ -268,7 +290,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   searchClear: { padding: 4 },
-  searchClearTxt: { color: '#6B7E99', fontSize: 14 },
 
   // Chips
   filterRow: {
@@ -327,7 +348,6 @@ const styles = StyleSheet.create({
   },
   cardPhoto: { height: 110, width: '100%' },
   cardPhotoFallback: { alignItems: 'center', justifyContent: 'center' },
-  cardPhotoEmoji: { fontSize: 44 },
   cardBody: { padding: 14 },
   cardRow: {
     flexDirection: 'row',
@@ -339,9 +359,9 @@ const styles = StyleSheet.create({
   cardName: { flex: 1, fontSize: 15, fontWeight: '700', color: '#F0F4F8', lineHeight: 20 },
   typeBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 5 },
   typeBadgeText: { fontSize: 9, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.5 },
-  cardCity: { fontSize: 12, color: '#8FA3BC', marginBottom: 4 },
+  cardCity: { fontSize: 12, color: '#8FA3BC' },
   cardDesc: { fontSize: 12, color: '#6B7E99', marginBottom: 10, lineHeight: 17 },
-  pendingBadge: { fontSize: 11, color: '#D4A017', fontWeight: '600', marginBottom: 8 },
+  pendingBadge: { fontSize: 11, color: '#D4A017', fontWeight: '600' },
 
   cardActions: { flexDirection: 'row', gap: 10 },
   verMasBtn: {
@@ -366,6 +386,5 @@ const styles = StyleSheet.create({
   chatBtnText: { fontSize: 20 },
 
   emptyWrap: { paddingVertical: 60, alignItems: 'center', gap: 10 },
-  emptyIcon: { fontSize: 48 },
   emptyText: { fontSize: 15, color: '#6B7E99', textAlign: 'center' },
 });
