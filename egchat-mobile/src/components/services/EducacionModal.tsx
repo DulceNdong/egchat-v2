@@ -28,6 +28,8 @@ const TYPE_LABEL: Record<School['type'], string> = {
   get publica() { return tr('xtPublica'); },
   get privada() { return tr('xtPrivada'); },
   get profesional() { return tr('xtProfesional'); },
+  get tecnica() { return tr('eduTypeFP'); },
+  get universidad() { return tr('eduTypeUni'); },
 };
 
 // ---------------------------------------------------------------------------
@@ -342,12 +344,17 @@ export const EducacionModal: React.FC<Props> = ({ visible, onClose }) => {
                 <TouchableOpacity
                   style={s.verCursosBtn}
                   activeOpacity={0.85}
-                  onPress={() =>
-                    router.push({
-                      pathname: `/servicios/escuela/${selected.id}/cursos` as any,
-                      params: { schoolId: selected.id, schoolName: selected.name },
-                    })
-                  }
+                  onPress={() => {
+                    const schoolId = selected.id;
+                    const schoolName = selected.name;
+                    onClose();
+                    setTimeout(() => {
+                      router.push({
+                        pathname: `/servicios/escuela/${schoolId}/cursos` as any,
+                        params: { schoolId, schoolName },
+                      });
+                    }, 350);
+                  }}
                 >
                   <Text style={s.verCursosBtnText}>{tr('escVerCursos')}</Text>
                   <Text style={{ fontSize: 16 }}>→</Text>

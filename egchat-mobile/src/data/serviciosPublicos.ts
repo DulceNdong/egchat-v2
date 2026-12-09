@@ -63,8 +63,11 @@ export interface Hospital {
 
 export interface School {
   id: string; name: string; city: string; level: string;
-  type: 'publica' | 'privada' | 'profesional';
+  type: 'publica' | 'privada' | 'profesional' | 'tecnica' | 'universidad';
   modality: string; plazas: number; phone: string;
+  description?: string;
+  /** Cuenta EGCHAT del centro para el botón Contactar */
+  chat_account_id?: string;
 }
 
 export const EDU_CITIES = ['Malabo', 'Bata', 'Ebebiyín', 'Mongomo', 'Añisoc', 'Evinayong'] as const;
@@ -76,11 +79,14 @@ export const EDU_TYPE_FILTERS = [
 ] as const;
 
 export const EDU_SCHOOLS: School[] = [
-  { id: 's1', name: 'Santo Thomas de Aquino', city: 'Malabo', level: 'Primaria/Secundaria', type: 'privada', modality: 'Presencial', plazas: 400, phone: '+240 333 09 60 01' },
-  { id: 's2', name: 'Santa Isabel', city: 'Malabo', level: 'Primaria/Secundaria', type: 'privada', modality: 'Presencial', plazas: 350, phone: '+240 333 09 60 02' },
-  { id: 's3', name: 'Colegio Nacional de Malabo', city: 'Malabo', level: 'Primaria/Secundaria', type: 'publica', modality: 'Presencial', plazas: 600, phone: '+240 333 09 60 03' },
-  { id: 's4', name: 'UNGE — Malabo', city: 'Malabo', level: 'Universitaria', type: 'publica', modality: 'Presencial', plazas: 1200, phone: '+240 333 09 61 00' },
-  { id: 's5', name: 'Instituto Técnico de Bata', city: 'Bata', level: 'Formación Profesional', type: 'profesional', modality: 'Presencial', plazas: 280, phone: '+240 333 09 64 01' },
+  { id: 'a1b2c3d4-0001-0001-0001-000000000001', name: 'Santo Thomas de Aquino', city: 'Malabo', level: 'Primaria/Secundaria', type: 'privada', modality: 'Presencial', plazas: 400, phone: '+240 333 09 60 01',
+    description: 'Centro bilingüe con primaria y secundaria, laboratorio de informática y comedor escolar.', },
+  { id: 'a1b2c3d4-0002-0002-0002-000000000002', name: 'La Salle Malabo', city: 'Malabo', level: 'Primaria/Secundaria', type: 'privada', modality: 'Presencial', plazas: 350, phone: '+240 333 09 60 02' },
+  { id: 'a1b2c3d4-0003-0003-0003-000000000003', name: 'IES Bioko Sur Bata', city: 'Bata', level: 'Secundaria/FP', type: 'publica', modality: 'Presencial', plazas: 600, phone: '+240 333 09 60 03' },
+  { id: 's4', name: 'UNGE — Malabo', city: 'Malabo', level: 'Universitaria', type: 'publica', modality: 'Presencial', plazas: 1200, phone: '+240 333 09 61 00',
+    description: 'Universidad nacional de Guinea Ecuatorial con campus en Malabo, facultades de ciencias, letras y economía.', },
+  { id: 's5', name: 'Instituto Técnico de Bata', city: 'Bata', level: 'Formación Profesional', type: 'profesional', modality: 'Presencial', plazas: 280, phone: '+240 333 09 64 01',
+    description: 'Formación profesional en electricidad, informática y administración para los jóvenes de Bata.', },
   { id: 's6', name: 'Colegio Español Bata', city: 'Bata', level: 'Primaria/Secundaria', type: 'privada', modality: 'Presencial', plazas: 320, phone: '+240 333 09 60 10' },
   { id: 's7', name: 'Centro Educativo Ebebiyín', city: 'Ebebiyín', level: 'Primaria/Secundaria', type: 'publica', modality: 'Presencial', plazas: 450, phone: '+240 333 09 60 20' },
   { id: 's8', name: 'Escuela Profesional Mongomo', city: 'Mongomo', level: 'Formación Profesional', type: 'profesional', modality: 'Presencial', plazas: 180, phone: '+240 333 09 64 02' },

@@ -389,7 +389,7 @@ function ServiciosScreenInner() {
   const MODAL_SERVICES = [
     'electricidad', 'agua', 'recarga', 'internet', 'tv',
     'bancos', 'seguros', 'facturas', 'inversion', 'tarjetas',
-    'salud', 'educacion', 'impuestos', 'correos',
+    'salud', 'impuestos', 'correos',
     'supermercado', 'comida', 'restaurantes', 'hotel', 'gasolineras', 'vuelos',
     'tienda', 'lavanderia', 'belleza', 'noticias',
     'id_digital', 'emergencias',
@@ -406,6 +406,7 @@ function ServiciosScreenInner() {
     ajustes: '/(tabs)/ajustes',
     historial: '/historial-completo',
     actividad: '/ajustes/actividad',
+    educacion: '/educacion',
   };
 
   const openService = (id: string) => {

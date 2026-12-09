@@ -1111,6 +1111,39 @@ export const escuelaAPI = {
       clearTimeout(timeoutId);
     }
   },
+  /** Mini-app /educacion — alta de centro educativo (multipart, min 4 fotos) */
+  registrarCentro: async (data: {
+    nombre: string;
+    tipo: 'publica' | 'privada' | 'tecnica' | 'universidad';
+    ciudad: string;
+    telefono: string;
+    email: string;
+    descripcion: string;
+    fotos: Array<{ label: string; uri: string }>;
+  }) => {
+    const token = await getToken();
+    const form = new FormData();
+    form.append('nombre', data.nombre);
+    form.append('tipo', data.tipo);
+    form.append('ciudad', data.ciudad);
+    form.append('telefono', data.telefono);
+    form.append('email', data.email);
+    form.append('descripcion', data.descripcion);
+    data.fotos.forEach((f, i) => {
+      form.append(`foto_${i}`, { uri: f.uri, name: `${f.label}.jpg`, type: 'image/jpeg' } as unknown as Blob);
+      form.append(`foto_label_${i}`, f.label);
+    });
+    const res = await fetch(`${BASE}/api/escuelas/registro`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.error || err?.message || `Error ${res.status}`);
+    }
+    return res.json();
+  },
 };
 
 // ══════════════════════════════════════════════════════════════════
