@@ -3020,7 +3020,11 @@ function LiveStreamModal({ visible, hostName, onClose }: LiveStreamModalProps) {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: tr('xtEnVivo') }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try { const body = await res.json(); msg = body?.message || body?.error || msg; } catch {}
+        throw new Error(msg);
+      }
       const creado = await res.json();
       const id = creado?.liveId;
       if (!id) throw new Error('respuesta sin liveId');
@@ -3055,8 +3059,8 @@ function LiveStreamModal({ visible, hostName, onClose }: LiveStreamModalProps) {
           setViewers(prev => prev.filter(v => v.userId !== payload.userId));
         })
         .subscribe();
-      channelRef2.current = ch;    } catch {
-      Alert.alert(tr('error'), tr('xtNoSePudoIniciarDirecto'));
+      channelRef2.current = ch;    } catch (err: any) {
+      Alert.alert(tr('error'), err?.message || tr('xtNoSePudoIniciarDirecto'));
     }
   }, [camPerm, micPerm, requestCamPerm, requestMicPerm, hostName]);
 
