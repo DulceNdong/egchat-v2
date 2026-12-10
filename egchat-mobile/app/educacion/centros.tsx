@@ -169,8 +169,8 @@ export default function CentrosLista() {
       map.get(city)!.push(c);
     });
     return Array.from(map.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([title, data]) => ({ title, data }));
+      .sort(([a], [b]) => a.localeCompare(b, 'es'))
+      .map(([title, data]) => ({ title, data: data.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) }));
   }, [filtered]);
 
   return (
