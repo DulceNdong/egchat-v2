@@ -87,6 +87,7 @@ export const EDU_SCHOOLS: School[] = [
   { id: 'edu-uned-bata', name: 'UNED — Centro de Apoyo Bata', city: 'Bata', level: 'Universitaria', type: 'universidad', modality: 'A distancia', plazas: 200, phone: '', description: 'Centro de apoyo de la UNED en Bata.' },
   { id: 'edu-insttic', name: 'INSTTIC', city: 'Ciudad de la Paz', level: 'Superior especializada', type: 'universidad', modality: 'Presencial', plazas: 400, phone: '', description: 'Instituto Superior de Telecomunicaciones y Tecnologías de la Información y la Comunicación.' },
   { id: 'edu-bange', name: 'BANGE Business School', city: 'Malabo', level: 'Formación Superior', type: 'universidad', modality: 'Presencial', plazas: 200, phone: '', description: 'Institución de formación superior y profesional vinculada al ámbito empresarial y financiero.' },
+  { id: 'edu-bange-fp', name: 'BANGE Business School', city: 'Malabo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 200, phone: '', description: 'Institución de formación superior y profesional vinculada al ámbito empresarial y financiero.' },
 
   // ── FORMACIÓN PROFESIONAL Y TÉCNICA — MALABO ─────────────────
   { id: 'edu-fp-maria-aux-malabo', name: 'Escuela Taller María Auxiliadora', city: 'Malabo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 200, phone: '', description: 'FP en administración, hostelería, sanidad, informática y corte y confección. Ela Nguema.' },
