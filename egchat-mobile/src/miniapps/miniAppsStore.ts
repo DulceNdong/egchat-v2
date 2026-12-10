@@ -10,7 +10,7 @@ import { getToken, getApiBase } from '../api';
 import { t as tr } from '../translations';
 
 export type MiniAppPermission = 'location' | 'payment' | 'share' | 'qr' | 'camera' | 'contacts' | 'storage';
-export type MiniAppCategory   = 'transport' | 'shopping' | 'finance' | 'services' | 'entertainment' | 'government' | 'utilities';
+export type MiniAppCategory   = 'transport' | 'shopping' | 'finance' | 'services' | 'entertainment' | 'government' | 'utilities' | 'business';
 
 export interface MiniApp {
   id: string;
@@ -119,6 +119,19 @@ export const MINI_APPS: MiniApp[] = [
     permissions: ['payment', 'location'],
     verified: true, developer: 'EGChat', installsCount: 540,
   },
+  {
+    id: 'business',
+    name: 'EGChat Business',
+    get description() { return tr('bizDescription'); },
+    icon: 'building',
+    accentColor: '#00C8A0',
+    url: '',
+    category: 'business' as MiniAppCategory,
+    permissions: ['payment'] as MiniAppPermission[],
+    verified: true,
+    developer: 'EGChat',
+    installsCount: 0,
+  },
 ];
 
 export const CATEGORIES: Record<MiniAppCategory, { label: string; emoji: string }> = {
@@ -129,6 +142,7 @@ export const CATEGORIES: Record<MiniAppCategory, { label: string; emoji: string 
   entertainment: { label: 'Ocio',           emoji: '🎉' },
   government:    { label: 'Gobierno',       emoji: '🏛️' },
   utilities:     { label: 'Utilidades',     emoji: '🔧' },
+  business:      { label: 'Empresas',       emoji: '🏢' },
 };
 
 // ── Historial y favoritos ──────────────────────────────────────────

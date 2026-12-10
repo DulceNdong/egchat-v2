@@ -16,6 +16,7 @@ import {
 } from '../src/miniapps/miniAppsStore';
 import { MiniAppIcon } from '../src/miniapps/MiniAppIcon';
 import { t as tr } from '../src/translations';
+import { guardMoneyOperation } from '../src/config/walletConfig';
 
 const NATIVE_MINI_APP_ROUTES: Record<string, any> = {
   djangue:      '/mi-djangue',
@@ -27,6 +28,7 @@ const NATIVE_MINI_APP_ROUTES: Record<string, any> = {
   apuestas:     '/apuestas',
   ocio:         '/ocio',
   barcos:       '/barcos',
+  business:     '/business',
 };
 
 export default function MiniAppsScreen() {
@@ -41,6 +43,7 @@ export default function MiniAppsScreen() {
   }, [search, category]);
 
   const openApp = (app: MiniApp) => {
+    if (!guardMoneyOperation()) return;
     void addRecentApp(app.id);
     const nativeRoute = NATIVE_MINI_APP_ROUTES[app.id];
     if (nativeRoute) {
