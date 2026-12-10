@@ -81,11 +81,15 @@ export const EDU_TYPE_FILTERS = [
 export const EDU_SCHOOLS: School[] = [
   // ── UNIVERSIDADES E INSTITUCIONES SUPERIORES ─────────────────
   { id: 'edu-unge-malabo', name: 'Universidad Nacional de Guinea Ecuatorial (UNGE) — Malabo', city: 'Malabo', level: 'Universitaria', type: 'universidad', modality: 'Presencial', plazas: 2000, phone: '', description: 'Sede principal de la UNGE con facultades de ciencias, letras, derecho y economía.' },
+  { id: 'edu-pub-unge-malabo', name: 'Universidad Nacional de Guinea Ecuatorial (UNGE) — Malabo', city: 'Malabo', level: 'Universitaria', type: 'publica', modality: 'Presencial', plazas: 2000, phone: '', description: 'Sede principal de la UNGE.' },
   { id: 'edu-unge-bata', name: 'Universidad Nacional de Guinea Ecuatorial (UNGE) — Bata', city: 'Bata', level: 'Universitaria', type: 'universidad', modality: 'Presencial', plazas: 1500, phone: '', description: 'Campus continental de la UNGE en Bata.' },
+  { id: 'edu-pub-unge-bata', name: 'Universidad Nacional de Guinea Ecuatorial (UNGE) — Bata', city: 'Bata', level: 'Universitaria', type: 'publica', modality: 'Presencial', plazas: 1500, phone: '', description: 'Campus continental de la UNGE en Bata.' },
   { id: 'edu-aauca', name: 'Universidad Afro-Americana de África Central (AAUCA)', city: 'Ciudad de la Paz', level: 'Universitaria', type: 'universidad', modality: 'Presencial', plazas: 800, phone: '', description: 'Institución pública estatal ubicada en Djibloho, Ciudad de la Paz.' },
+  { id: 'edu-pub-aauca', name: 'Universidad Afro-Americana de África Central (AAUCA)', city: 'Ciudad de la Paz', level: 'Universitaria', type: 'publica', modality: 'Presencial', plazas: 800, phone: '' },
   { id: 'edu-uned-malabo', name: 'UNED — Centro de Apoyo Malabo', city: 'Malabo', level: 'Universitaria', type: 'universidad', modality: 'A distancia', plazas: 300, phone: '', description: 'Centro de apoyo de la Universidad Nacional de Educación a Distancia de España.' },
   { id: 'edu-uned-bata', name: 'UNED — Centro de Apoyo Bata', city: 'Bata', level: 'Universitaria', type: 'universidad', modality: 'A distancia', plazas: 200, phone: '', description: 'Centro de apoyo de la UNED en Bata.' },
   { id: 'edu-insttic', name: 'INSTTIC', city: 'Ciudad de la Paz', level: 'Superior especializada', type: 'universidad', modality: 'Presencial', plazas: 400, phone: '', description: 'Instituto Superior de Telecomunicaciones y Tecnologías de la Información y la Comunicación.' },
+  { id: 'edu-pub-insttic', name: 'INSTTIC', city: 'Ciudad de la Paz', level: 'Superior especializada', type: 'publica', modality: 'Presencial', plazas: 400, phone: '' },
   { id: 'edu-bange', name: 'BANGE Business School', city: 'Malabo', level: 'Formación Superior', type: 'universidad', modality: 'Presencial', plazas: 200, phone: '', description: 'Institución de formación superior y profesional vinculada al ámbito empresarial y financiero.' },
   { id: 'edu-bange-fp', name: 'BANGE Business School', city: 'Malabo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 200, phone: '', description: 'Institución de formación superior y profesional vinculada al ámbito empresarial y financiero.' },
 
@@ -103,10 +107,13 @@ export const EDU_SCHOOLS: School[] = [
   { id: 'edu-fp-etic', name: 'E-tic Center', city: 'Malabo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 80, phone: '', description: 'Formación en competencias digitales.' },
   { id: 'edu-fp-alfonsa-sampaca', name: 'Escuela Taller María Alfonsa Cavín', city: 'Sampaca', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 100, phone: '', description: 'FP en corte y confección e informática.' },
   { id: 'edu-fp-12-octubre', name: 'Centro de Enseñanza 12 de Octubre', city: 'Malabo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 200, phone: '' },
+  { id: 'edu-pub-12-octubre', name: 'Centro de Enseñanza 12 de Octubre', city: 'Malabo', level: 'Formación Profesional', type: 'publica', modality: 'Presencial', plazas: 200, phone: '' },
   { id: 'edu-fp-nana-mangue', name: 'Promoción Social "Nana Mangue"', city: 'Malabo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 150, phone: '' },
+  { id: 'edu-pub-nana-mangue', name: 'Promoción Social "Nana Mangue"', city: 'Malabo', level: 'Formación Profesional', type: 'publica', modality: 'Presencial', plazas: 150, phone: '' },
 
   // ── FORMACIÓN PROFESIONAL — BATA ──────────────────────────────
   { id: 'edu-fp-politec-bata', name: 'Instituto Politécnico de Bata', city: 'Bata', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 300, phone: '', description: 'Centro público de formación técnica y profesional.' },
+  { id: 'edu-pub-politec-bata', name: 'Instituto Politécnico de Bata', city: 'Bata', level: 'Formación Profesional', type: 'publica', modality: 'Presencial', plazas: 300, phone: '', description: 'Centro público de formación técnica y profesional.' },
   { id: 'edu-fp-sta-monica-bata', name: 'Centro Santa Mónica', city: 'Bata', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 150, phone: '', description: 'Formación profesional y ocupacional. Congregación MIC.' },
   { id: 'edu-fp-maria-aux-bata', name: 'Centro de Promoción María Auxiliadora', city: 'Bata', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 120, phone: '', description: 'FP en administración, electricidad y carpintería.' },
   { id: 'edu-fp-alfonsa-bata', name: 'Escuela Taller Alfonsa Cavín', city: 'Bata', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 100, phone: '', description: 'FP en corte y confección.' },
@@ -119,7 +126,9 @@ export const EDU_SCHOOLS: School[] = [
   { id: 'edu-fp-nsa-micomeseng', name: 'Escuela Taller Nuestra Señora de África — Micomeseng', city: 'Micomeseng', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 80, phone: '', description: 'FP en administración, agricultura y carpintería.' },
   { id: 'edu-fp-sagrada-familia-nsork', name: 'Escuela Taller Sagrada Familia', city: 'Nsork', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 70, phone: '' },
   { id: 'edu-fp-etm-mongomo', name: 'Escuela Técnica de Minas (ETM)', city: 'Mongomo', level: 'Formación Técnica', type: 'tecnica', modality: 'Presencial', plazas: 150, phone: '', description: 'Formación técnica especializada en minería.' },
+  { id: 'edu-pub-etm-mongomo', name: 'Escuela Técnica de Minas (ETM)', city: 'Mongomo', level: 'Formación Técnica', type: 'publica', modality: 'Presencial', plazas: 150, phone: '', description: 'Formación técnica especializada en minería.' },
   { id: 'edu-fp-hosteleria-mongomo', name: 'Instituto Nacional de FP en Hostelería, Turismo, Artes y Oficios', city: 'Mongomo', level: 'Formación Profesional', type: 'tecnica', modality: 'Presencial', plazas: 120, phone: '' },
+  { id: 'edu-pub-hosteleria-mongomo', name: 'Instituto Nacional de FP en Hostelería, Turismo, Artes y Oficios', city: 'Mongomo', level: 'Formación Profesional', type: 'publica', modality: 'Presencial', plazas: 120, phone: '' },
 
   // ── COLEGIOS PRIVADOS/RELIGIOSOS — MALABO ────────────────────
   { id: 'edu-col-ewaiso', name: 'Colegio E\'Waiso Ipola', city: 'Malabo', level: 'Primaria/Secundaria', type: 'privada', modality: 'Presencial', plazas: 350, phone: '' },
