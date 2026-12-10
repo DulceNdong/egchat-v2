@@ -7,12 +7,14 @@ import {
   View, Text, FlatList, TouchableOpacity, StyleSheet, ScrollView, RefreshControl,
   Modal, Pressable, ActivityIndicator, Image, Dimensions,
   Animated, Alert, TextInput, Platform, StatusBar,
-  KeyboardAvoidingView,
+  KeyboardAvoidingView, useWindowDimensions, AppState, AccessibilityInfo,
 } from 'react-native';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { mediaSwipe } from '../src/utils/mediaNavigation';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { ResizeMode, Video } from 'expo-av';
+import { Audio, ResizeMode, Video } from 'expo-av';
 import { router } from 'expo-router';
 import { storiesAPI, authAPI, getToken, getApiBase } from '../src/api';
 import { notifyNewMoment, notifyNewStory, notifyLiveStarted } from '../src/notifications';
@@ -56,6 +58,25 @@ const MUTED   = 'rgba(255,255,255,0.45)';
 
 // ── Plataforma ────────────────────────────────────────────────────
 const IOS = Platform.OS === 'ios';
+
+// ── Paleta de fondos para estados de texto (estilo WhatsApp) ──────
+// Cada fondo es un par [inicio, fin] del degradado; se guarda en el
+// slide como `background_color` y viaja a todos los dispositivos.
+const TEXT_BG_PALETTE: Array<{ id: string; colors: [string, string]; label: string }> = [
+  { id: 'negro',       colors: ['#1a1a1a', '#2d2d2d'],   label: 'Negro' },
+  { id: 'morado',      colors: ['#4a148c', '#7b1fa2'],   label: 'Morado' },
+  { id: 'azul-marino', colors: ['#0d1b2a', '#1b3a5c'],  label: 'Azul marino' },
+  { id: 'verde',       colors: ['#1b4332', '#2d6a4f'],  label: 'Verde' },
+  { id: 'rojo',        colors: ['#7f1d1d', '#991b1b'],  label: 'Rojo' },
+  { id: 'naranja',     colors: ['#9a3412', '#c2410c'],  label: 'Naranja' },
+  { id: 'fucsia',      colors: ['#831843', '#be185d'],  label: 'Fucsia' },
+  { id: 'teal',        colors: ['#134e4a', '#0f766e'],  label: 'Teal' },
+];
+const TEXT_FONT_SIZES = [
+  { id: 'small',  size: 16, key: 'storiesTextSmall'  },
+  { id: 'medium', size: 22, key: 'storiesTextMedium' },
+  { id: 'large',  size: 30, key: 'storiesTextLarge'  },
+] as const;
 
 // ── Tiempo relativo ───────────────────────────────────────────────
 const timeAgo = (d: string) => {
@@ -118,10 +139,58 @@ const StoryViewer = ({
   const slideAnim = useRef(new Animated.Value(0)).current;
   const progress  = useRef(new Animated.Value(0)).current;
   const timerRef  = useRef<ReturnType<typeof Animated.timing> | null>(null);
-  const paused    = useRef(false);
+  const paused = useRef(false);
+  const [playbackPaused, setPlaybackPaused] = useState(false);
+  const musicSoundRef = useRef<Audio.Sound | null>(null);
+  const progressValue = useRef(0);
+  const held = useRef(false);
+  const navigating = useRef(false);
+  const swipeX = useRef(new Animated.Value(0)).current;
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion);
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
+    const listener = progress.addListener(({ value }) => { progressValue.current = value; });
+    return () => { sub.remove(); progress.removeListener(listener); };
+  }, [progress]);
 
   const group = groups[groupIdx];
   const story = group?.stories[storyIdx];
+
+  // La URL de vista previa se guarda con el estado, no en el teléfono que lo
+  // publicó. Así el mismo fragmento se oye al verlo desde cualquier cuenta.
+  useEffect(() => {
+    let disposed = false;
+    const playStoryMusic = async () => {
+      const music = story?.music;
+      if (!music?.previewUrl || playbackPaused) return;
+      try {
+        await Audio.setAudioModeAsync({ playsInSilentModeIOS: true });
+        const { sound } = await Audio.Sound.createAsync(
+          { uri: music.previewUrl },
+          { shouldPlay: true, positionMillis: Math.max(0, music.startSeconds || 0) * 1000 },
+        );
+        if (disposed) {
+          await sound.unloadAsync();
+          return;
+        }
+        musicSoundRef.current = sound;
+      } catch {
+        // El estado sigue siendo visible aunque una previsualización musical
+        // temporal no esté disponible en el proveedor.
+      }
+    };
+    playStoryMusic();
+    return () => {
+      disposed = true;
+      const sound = musicSoundRef.current;
+      musicSoundRef.current = null;
+      if (sound) sound.unloadAsync().catch(() => {});
+    };
+  }, [story?.id, story?.music?.previewUrl, story?.music?.startSeconds, playbackPaused]);
 
   const timeRemaining = (d: string) => {
     const rem = 24 * 3600000 - (Date.now() - new Date(d).getTime());
@@ -150,9 +219,9 @@ const StoryViewer = ({
       setStoryIdx(i => i - 1);
     } else if (groupIdx > 0) {
       setGroupIdx(gi => gi - 1);
-      setStoryIdx(0);
+      setStoryIdx(groups[groupIdx - 1].stories.length - 1);
     }
-  }, [groupIdx, storyIdx]);
+  }, [groupIdx, storyIdx, groups]);
 
   const startProgress = useCallback(() => {
     if (paused.current) return;
@@ -228,6 +297,10 @@ const StoryViewer = ({
 
   const isVideoStory = story.type === 'video' || /\.(mp4|mov|m4v|webm)(\?|#|$)/i.test(story.media_url || '');
 
+  const textBg = Array.isArray(story.background_color) && story.background_color.length >= 2
+    ? story.background_color
+    : ['#1a1a2e', '#16213e'];
+
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <StatusBar hidden />
@@ -246,9 +319,18 @@ const StoryViewer = ({
               }}
             />
           ) : story.media_url ? (
-            <Image source={{ uri: story.media_url }} style={sv.media} resizeMode="cover" />
+            <Image source={{ uri: story.media_url }} style={sv.media} resizeMode="contain" />
           ) : (
-            <LinearGradient colors={[BRAND, BRAND2]} style={sv.media} />
+            <View style={sv.media}>
+              <LinearGradient colors={textBg as [string, string]} style={StyleSheet.absoluteFillObject as any} />
+              {!!story.caption && (
+                <View style={sv.textSlideCenter}>
+                  <Text style={[sv.textSlide, { fontSize: story.font_size || 26, lineHeight: Math.round((story.font_size || 26) * 1.35) }]}>
+                    {story.caption}
+                  </Text>
+                </View>
+              )}
+            </View>
           )}
         </Animated.View>
 
@@ -270,11 +352,17 @@ const StoryViewer = ({
           </TouchableOpacity>
         </View>
 
-        {!!story.caption && (
+        {!!story.caption && !!story.media_url && (
           <View style={sv.captionWrap}>
             <BlurView intensity={30} tint="dark" style={sv.captionBlur}>
               <Text style={sv.caption}>{story.caption}</Text>
             </BlurView>
+          </View>
+        )}
+
+        {story.music && (
+          <View style={sv.musicWrap} pointerEvents="none">
+            <StoryMusicBadge music={story.music} />
           </View>
         )}
 
@@ -355,6 +443,7 @@ const sv = StyleSheet.create({
   captionWrap: { position: 'absolute', bottom: 110, left: 14, right: 14, zIndex: 3 },
   captionBlur: { borderRadius: 14, overflow: 'hidden', padding: 12 },
   caption:     { fontSize: 15, color: '#fff', fontWeight: '500', lineHeight: 22 },
+  musicWrap:   { position: 'absolute', left: 2, bottom: 154, zIndex: 4 },
   reactionSent:   { position: 'absolute', alignSelf: 'center', top: '40%', zIndex: 10 },
   reactionsPanel: {
     position: 'absolute', bottom: 88, left: 16, right: 16,
@@ -384,6 +473,8 @@ const sv = StyleSheet.create({
   touchZones: { ...StyleSheet.absoluteFillObject, flexDirection: 'row', zIndex: 2 },
   touchLeft:  { flex: 1 },
   touchRight: { flex: 2 },
+  textSlideCenter: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  textSlide:  { color: '#fff', fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.3)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
 });
 
 // ══════════════════════════════════════════════════════════════════
@@ -458,6 +549,8 @@ const makeScStyles = (C: typeof Colors) => StyleSheet.create({
   },
   previewWrap:  { width: 54, height: 54, borderRadius: 14, overflow: 'hidden' },
   preview:      { width: 54, height: 54 },
+  previewText:  { width: 54, height: 54, alignItems: 'center', justifyContent: 'center', padding: 4 },
+  previewTextInner: { color: '#fff', fontSize: 9, fontWeight: '800', textAlign: 'center' },
   seenOverlay:  { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.3)' },
   countBadge:   { position: 'absolute', bottom: 4, right: 4, backgroundColor: BRAND, borderRadius: 8, paddingHorizontal: 5, paddingVertical: 1 },
   countText:    { fontSize: 10, color: '#fff', fontWeight: '700' },
@@ -471,13 +564,21 @@ const makeScStyles = (C: typeof Colors) => StyleSheet.create({
 
 const StoryCard = React.memo(({ group, onPress, C }: { group: StoryGroup; onPress: () => void; C: typeof Colors }) => {
   const scStyles = makeScStyles(C);
-  const previewUri = group.stories[0]?.media_url;
+  const first = group.stories[0];
+  const previewUri = first?.media_url;
+  const firstBg = Array.isArray(first?.background_color) && first!.background_color!.length >= 2
+    ? (first!.background_color as [string, string])
+    : ([BRAND, BRAND2] as [string, string]);
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={scStyles.card} accessibilityRole="button" accessibilityLabel={`Estado de ${group.userName}`}>
       <View style={scStyles.previewWrap}>
         {previewUri
           ? <Image source={{ uri: previewUri }} style={scStyles.preview} resizeMode="cover" />
-          : <LinearGradient colors={[BRAND, BRAND2]} style={scStyles.preview} />}
+          : first?.type === 'text' && first.caption ? (
+            <LinearGradient colors={firstBg} style={scStyles.previewText}>
+              <Text style={scStyles.previewTextInner} numberOfLines={3}>{first.caption}</Text>
+            </LinearGradient>
+          ) : <LinearGradient colors={[BRAND, BRAND2]} style={scStyles.preview} />}
         {group.seen && <View style={scStyles.seenOverlay} />}
         {group.stories.length > 1 && (
           <View style={scStyles.countBadge}>
@@ -672,8 +773,6 @@ export default function StoriesScreen() {
   const [meId,         setMeId]         = useState('');
   const [loading,      setLoading]      = useState(true);
   const [uploading,    setUploading]    = useState(false);
-  const [storyMusic,   setStoryMusic]   = useState<StoryMusic | null>(null);
-  const [showMusicPicker, setShowMusicPicker] = useState(false);
   const [viewingGroup, setViewingGroup] = useState<number | null>(null);
   const [activeTab,    setActiveTab]    = useState<StoryTab>('estados');
   const [activeSubTab, setActiveSubTab] = useState<EstadoSubTab>('sub_estados');
@@ -681,6 +780,7 @@ export default function StoriesScreen() {
   const [myStoryMenu,  setMyStoryMenu]  = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showStoryCreator, setShowStoryCreator] = useState(false); // modal creador rico
+  const [showTextStatus, setShowTextStatus] = useState(false); // modal estado de texto
   const [showLive,     setShowLive]     = useState(false);
   const [showStoriesManager, setShowStoriesManager] = useState(false);
   // ── Momentos state ────────────────────────────────────────────
@@ -856,7 +956,7 @@ export default function StoriesScreen() {
     setShowMomentCreate(true);
   }, [meId]);
 
-  const uploadStory = useCallback(async (uri: string, type: 'image' | 'video' = 'image') => {
+  const uploadStory = useCallback(async (uri: string, type: 'image' | 'video' = 'image', music?: StoryMusic | null) => {
     setUploading(true);
     try {
       // Subir el archivo a Supabase Storage para obtener una URL pública
@@ -873,8 +973,7 @@ export default function StoriesScreen() {
           return;
         }
       }
-      await storiesAPI.create({ media: [{ url: mediaUrl, type }], music: storyMusic ?? undefined } as any);
-      setStoryMusic(null);
+      await storiesAPI.create({ media: [{ url: mediaUrl, type, ...(music ? { music } : {}) }] });
       await loadStories();
       // Notificar a contactos via push
       try {
@@ -892,12 +991,38 @@ export default function StoriesScreen() {
     } finally {
       setUploading(false);
     }
-  }, [meId, storyMusic, loadStories]);
+  }, [meId, loadStories]);
 
-  const createTextStatus = useCallback(async () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00c8a0"/><stop offset="100%" stop-color="#00B4E6"/></linearGradient></defs><rect width="1080" height="1920" fill="url(#g)"/><circle cx="200" cy="300" r="220" fill="rgba(255,255,255,0.1)"/><circle cx="900" cy="1600" r="300" fill="rgba(255,255,255,0.08)"/><text x="540" y="900" text-anchor="middle" font-family="Arial,sans-serif" font-size="96" font-weight="800" fill="#fff">{tr('xtNuevoEstado')}</text><text x="540" y="1020" text-anchor="middle" font-family="Arial,sans-serif" font-size="52" fill="rgba(255,255,255,0.85)">EGChat</text></svg>`;
-    await uploadStory(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, 'image');
-  }, [uploadStory]);
+  const createTextStatus = useCallback(async (text: string, bgColors: [string, string], fontSize: number, music?: StoryMusic | null) => {
+    setUploading(true);
+    try {
+      await storiesAPI.create({
+        media: [{
+          url: '',
+          type: 'text',
+          caption: text,
+          background_color: bgColors,
+          font_size: fontSize,
+          ...(music ? { music } : {}),
+        }] as any,
+      });
+      await loadStories();
+      try {
+        const me = await authAPI.me();
+        const stories = await storiesAPI.getAll();
+        const myLatest = Array.isArray(stories)
+          ? stories.find((s: any) => s.userId === me?.id || s.user_id === me?.id)
+          : null;
+        if (myLatest?.id && me?.full_name) {
+          notifyNewStory({ storyId: myLatest.id, authorName: me.full_name }).catch(() => {});
+        }
+      } catch {}
+    } catch {
+      Alert.alert(tr('error'), 'No se pudo publicar el estado de texto');
+    } finally {
+      setUploading(false);
+    }
+  }, [meId, loadStories]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickFromGallery = useCallback(async () => {
     try {
@@ -1589,7 +1714,7 @@ export default function StoriesScreen() {
               {liveStreams.length === 0 ? tr('xtSinDirectosActivos') : tr('xtIniciaTuDirecto')}
             </Text>
             <Text style={[st.emptySub, { color: C.textTertiary, textAlign: 'center' }]}>
-              Cuando alguien inicie un directo aparecerá aquí en tiempo real
+              {tr('xtLiveEmptySub')}
             </Text>
             <TouchableOpacity
               style={[st.emptyBtn, { marginTop: 24 }]}
@@ -1664,7 +1789,7 @@ export default function StoriesScreen() {
                     <Text style={[mps.time, { color: C.textTertiary }]}>{formatRelativeTime(item.created_at)}</Text>
                   </View>
                   {item.user_id === momentCurrentUid && (
-                    <TouchableOpacity onPress={() => Alert.alert('Opciones', '', [
+                    <TouchableOpacity hitSlop={12} onPress={() => Alert.alert('Opciones', '', [
                       { text: tr('edit'), onPress: () => setEditingMoment(item) },
                       { text: tr('delete'), style: 'destructive', onPress: () =>
                         Alert.alert(tr('xtEliminarMomento'), '¿Eliminar este momento permanentemente?', [
@@ -1767,6 +1892,7 @@ export default function StoriesScreen() {
             {([
               { icon: 'image'      as const, color: '#a855f7', label: tr('xtSubirFotoVideo'), onPress: () => { setShowStoryCreator(true); setMyStoryMenu(false); } },
               { icon: 'add-circle' as const, color: BRAND,     label: tr('xtAnadirEstado'),   onPress: () => { setShowStoryCreator(true); setMyStoryMenu(false); } },
+              { icon: 'title'      as const, color: '#f59e0b', label: tr('storiesAnadirTexto'), onPress: () => { setShowTextStatus(true); setMyStoryMenu(false); } },
               { icon: 'visibility' as const, color: BRAND2,    label: tr('xtVerMiEstado'),   onPress: () => { if (myStories.length) setViewingGroup(0); setMyStoryMenu(false); } },
             ] as const).map((item, idx, arr) => (
               <TouchableOpacity
@@ -1839,21 +1965,6 @@ export default function StoriesScreen() {
       )}
 
       {/* MUSIC PICKER */}
-      <StoryMusicPicker visible={showMusicPicker} selected={storyMusic} onSelect={setStoryMusic} onClose={() => setShowMusicPicker(false)} />
-      {storyMusic && (
-        <View style={[st.musicBar, { backgroundColor: C.bgSecondary, borderColor: C.borderLight }]}>
-          <StoryMusicBadge music={storyMusic} />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <TouchableOpacity style={st.musicPublishBtn} onPress={() => addStory()}>
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{tr('xtPublicarConMusica')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[st.musicCancelBtn, { backgroundColor: C.bgTertiary }]} onPress={() => setStoryMusic(null)}>
-              <MIcon name="close" size={16} color={C.textPrimary} />
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
       {/* MODAL CREAR MOMENTO */}
       <MomentCreateModal
         visible={showMomentCreate}
@@ -1889,7 +2000,7 @@ export default function StoriesScreen() {
       <StoryCreatorModal
         visible={showStoryCreator}
         onClose={() => setShowStoryCreator(false)}
-        onPublish={async (caption, images, videos) => {
+        onPublish={async (caption, images, videos, music) => {
           setShowStoryCreator(false);
           setUploading(true);
           try {
@@ -1905,10 +2016,12 @@ export default function StoriesScreen() {
             }
             // Si no hay medios, crear estado de texto con gradiente
             if (allMedia.length === 0 && caption.trim()) {
-              await createTextStatus();
+              await createTextStatus(caption, [BRAND, BRAND2], 24, music);
             } else if (allMedia.length > 0) {
-              await storiesAPI.create({ media: allMedia, caption, music: storyMusic ?? undefined } as any);
-              setStoryMusic(null);
+              await storiesAPI.create({
+                media: allMedia.map(item => ({ ...item, ...(music ? { music } : {}) })),
+                caption,
+              });
               await loadStories();
               try {
                 const me = await authAPI.me();
@@ -1954,6 +2067,16 @@ export default function StoriesScreen() {
         visible={showMomentCamera}
         onClose={() => setShowMomentCamera(false)}
         onDone={handleMomentCameraDone}
+      />
+
+      {/* ── Modal estado de texto ─────────────────────────────── */}
+      <TextStatusEditorModal
+        visible={showTextStatus}
+        onClose={() => setShowTextStatus(false)}
+        onPublish={async (text, bgColors, fontSize) => {
+          setShowTextStatus(false);
+          await createTextStatus(text, bgColors, fontSize, null);
+        }}
       />
 
       {/* ── Visor inmersivo de imágenes de momentos ───────────── */}
@@ -2531,18 +2654,20 @@ function StoryCreatorModal({
 }: {
   visible: boolean;
   onClose: () => void;
-  onPublish: (caption: string, images: string[], videos: string[]) => Promise<void>;
+  onPublish: (caption: string, images: string[], videos: string[], music: StoryMusic | null) => Promise<void>;
   C: typeof Colors;
   isDark: boolean;
 }) {
   const [caption,   setCaption]   = React.useState('');
   const [images,    setImages]    = React.useState<string[]>([]);
   const [videos,    setVideos]    = React.useState<string[]>([]);
+  const [music,     setMusic]     = React.useState<StoryMusic | null>(null);
+  const [showMusicPicker, setShowMusicPicker] = React.useState(false);
   const [publishing, setPublishing] = React.useState(false);
   const insets = useSafeAreaInsets();
 
   React.useEffect(() => {
-    if (!visible) { setCaption(''); setImages([]); setVideos([]); }
+    if (!visible) { setCaption(''); setImages([]); setVideos([]); setMusic(null); }
   }, [visible]);
 
   const pickImages = async () => {
@@ -2572,7 +2697,7 @@ function StoryCreatorModal({
       Alert.alert(tr('stoAddSomething'), tr('stoCaptionOrMedia')); return;
     }
     setPublishing(true);
-    try { await onPublish(caption.trim(), images, videos); }
+    try { await onPublish(caption.trim(), images, videos, music); }
     finally { setPublishing(false); }
   };
 
@@ -2629,6 +2754,26 @@ function StoryCreatorModal({
               <Text style={{ color: '#f97316', fontWeight: '700', fontSize: 13 }}>{tr('liaAttachVideo')}</Text>
             </TouchableOpacity>
           </View>
+
+          {/* La canción se adjunta a cada slide al publicar y queda disponible
+              para todos los que vean el estado. */}
+          <TouchableOpacity
+            onPress={() => setShowMusicPicker(true)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, padding: 12, marginBottom: 18, backgroundColor: music ? '#1db95418' : C.bgSecondary, borderWidth: 1.5, borderColor: music ? '#1db95466' : C.borderLight }}
+            accessibilityRole="button"
+            accessibilityLabel={tr('xtAnadirMusica')}
+          >
+            <MIcon name="music-note" size={23} color="#1db954" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: C.textPrimary, fontWeight: '700', fontSize: 14 }}>{music ? music.title : tr('xtAnadirMusica')}</Text>
+              <Text style={{ color: C.textTertiary, fontSize: 12, marginTop: 2 }}>{music ? music.artist : 'Elige un fragmento para tu estado'}</Text>
+            </View>
+            {music ? (
+              <TouchableOpacity onPress={() => setMusic(null)} hitSlop={8} accessibilityLabel="Quitar música">
+                <MIcon name="close" size={20} color={C.textSecondary} />
+              </TouchableOpacity>
+            ) : <MIcon name="chevron-right" size={20} color={C.textTertiary} />}
+          </TouchableOpacity>
 
           {/* Grid de imágenes */}
           {images.length > 0 && (
@@ -2690,6 +2835,12 @@ function StoryCreatorModal({
             </View>
           )}
         </ScrollView>
+        <StoryMusicPicker
+          visible={showMusicPicker}
+          selected={music}
+          onSelect={setMusic}
+          onClose={() => setShowMusicPicker(false)}
+        />
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -3765,3 +3916,136 @@ const chst = StyleSheet.create({
   channelBanner: { height: 72, alignItems: 'center', justifyContent: 'center', position: 'relative' },
 });
 
+
+// ══════════════════════════════════════════════════════════════════
+// MODAL ESTADO DE TEXTO — fondo de color + texto centrado
+// ══════════════════════════════════════════════════════════════════
+const TEXT_STATUS_GRADIENTS: Array<[string, string]> = [
+  ['#00C8A0', '#00B4E6'], // teal EGCHAT
+  ['#6366f1', '#8b5cf6'], // morado
+  ['#f59e0b', '#ef4444'], // naranja-rojo
+  ['#ec4899', '#f43f5e'], // rosa
+  ['#0ea5e9', '#6366f1'], // azul-morado
+  ['#10b981', '#059669'], // verde
+  ['#1e293b', '#0f172a'], // oscuro
+  ['#dc2626', '#b91c1c'], // rojo
+];
+
+const FONT_SIZES = [18, 24, 32];
+
+function TextStatusEditorModal({
+  visible, onClose, onPublish,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPublish: (text: string, bgColors: [string, string], fontSize: number) => Promise<void>;
+}) {
+  const [text, setText] = useState('');
+  const [bgIdx, setBgIdx] = useState(0);
+  const [fsIdx, setFsIdx] = useState(1);
+  const [publishing, setPublishing] = useState(false);
+  const insets = useSafeAreaInsets();
+
+  useEffect(() => {
+    if (!visible) { setText(''); setBgIdx(0); setFsIdx(1); }
+  }, [visible]);
+
+  const handlePublish = async () => {
+    if (!text.trim()) return;
+    setPublishing(true);
+    try {
+      await onPublish(text.trim(), TEXT_STATUS_GRADIENTS[bgIdx], FONT_SIZES[fsIdx]);
+    } catch {
+      Alert.alert('Error', 'No se pudo publicar el estado');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const fsLabels = ['A', 'A', 'A'];
+  const fsSizes  = [14, 17, 21];
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {/* Vista previa — fondo de color con texto */}
+        <LinearGradient
+          colors={TEXT_STATUS_GRADIENTS[bgIdx]}
+          style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}
+        >
+          {/* Botón cerrar */}
+          <TouchableOpacity
+            onPress={onClose}
+            style={{ position: 'absolute', top: insets.top + 12, left: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.5} strokeLinecap="round">
+              <Line x1="18" y1="6" x2="6" y2="18"/><Line x1="6" y1="6" x2="18" y2="18"/>
+            </Svg>
+          </TouchableOpacity>
+
+          {/* Botón publicar */}
+          <TouchableOpacity
+            onPress={handlePublish}
+            disabled={!text.trim() || publishing}
+            style={{ position: 'absolute', top: insets.top + 12, right: 16, paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20, backgroundColor: text.trim() ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.1)' }}
+          >
+            {publishing
+              ? <ActivityIndicator color="#fff" size="small" />
+              : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Publicar</Text>
+            }
+          </TouchableOpacity>
+
+          {/* Campo de texto centrado */}
+          <TextInput
+            style={{
+              color: '#fff',
+              fontSize: FONT_SIZES[fsIdx],
+              fontWeight: '700',
+              textAlign: 'center',
+              width: '100%',
+              textShadowColor: 'rgba(0,0,0,0.3)',
+              textShadowOffset: { width: 0, height: 1 },
+              textShadowRadius: 4,
+            }}
+            placeholder="Escribe un estado..."
+            placeholderTextColor="rgba(255,255,255,0.6)"
+            value={text}
+            onChangeText={setText}
+            multiline
+            maxLength={200}
+            autoFocus
+          />
+        </LinearGradient>
+
+        {/* Barra de herramientas */}
+        <View style={{ backgroundColor: '#111', paddingBottom: insets.bottom + 8, paddingTop: 12, paddingHorizontal: 16 }}>
+          {/* Selector de tamaño */}
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginBottom: 12 }}>
+            {fsLabels.map((_, i) => (
+              <TouchableOpacity
+                key={i}
+                onPress={() => setFsIdx(i)}
+                style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: fsIdx === i ? 'rgba(255,255,255,0.2)' : 'transparent', borderWidth: fsIdx === i ? 1.5 : 0, borderColor: '#fff' }}
+              >
+                <Text style={{ color: '#fff', fontSize: fsSizes[i], fontWeight: '700' }}>A</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Selector de fondo */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 4 }}>
+            {TEXT_STATUS_GRADIENTS.map((colors, i) => (
+              <TouchableOpacity
+                key={i}
+                onPress={() => setBgIdx(i)}
+                style={{ width: 36, height: 36, borderRadius: 18, overflow: 'hidden', borderWidth: bgIdx === i ? 2.5 : 0, borderColor: '#fff' }}
+              >
+                <LinearGradient colors={colors} style={{ flex: 1 }} />
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
