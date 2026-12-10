@@ -187,7 +187,7 @@ function schoolAVista(s: School): CentroVista {
   return {
     id: s.id,
     nombre: s.name,
-    tipo: s.type === 'profesional' ? 'tecnica' : s.type,
+    tipo: s.type === 'profesional' ? 'tecnica' : (s.type as 'publica' | 'privada' | 'tecnica' | 'universidad'),
     direccion: '',
     ciudad: s.city,
     telefono: s.phone,
@@ -205,7 +205,7 @@ function schoolAVista(s: School): CentroVista {
 export async function getTodosLosCentros(): Promise<CentroVista[]> {
   const [mios, servidores] = await Promise.all([
     getMisCentros(),
-    escuelaAPI.listarCentros(),
+    escuelaAPI.listarCentros().catch(() => [] as CentroServidor[]),
   ]);
   const vistas: CentroVista[] = [
     ...mios.map(centroLocalAVista),
