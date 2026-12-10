@@ -3024,8 +3024,7 @@ function LiveStreamModal({ visible, hostName, onClose }: LiveStreamModalProps) {
         let msg = `HTTP ${res.status}`;
         try { const body = await res.json(); msg = body?.message || body?.error || msg; } catch {}
         throw new Error(msg);
-      }
-      const creado = await res.json();
+      }      const creado = await res.json();
       const id = creado?.liveId;
       if (!id) throw new Error('respuesta sin liveId');
 
