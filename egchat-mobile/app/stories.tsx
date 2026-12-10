@@ -36,6 +36,8 @@ import Svg, { Path, Circle, Rect, G, Line, Polyline } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import { CameraView, useCameraPermissions, useMicrophonePermissions, type CameraType } from 'expo-camera';
 import { LiveCamera, useLiveCameraPermissions, type LiveEffectId } from '../src/components/live/LiveCamera';
+import { useHostLiveWebRTC, useViewerLiveWebRTC, HAS_WEBRTC } from '../src/hooks/useLiveWebRTC';
+import { RTCView } from '../src/hooks/useWebRTC';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import MomentCameraEditor, { type MomentMedia } from '../src/components/MomentCameraEditor';
 import { MomentImageViewer, type MomentViewerPost } from '../src/components/MomentImageViewer';
@@ -2966,6 +2968,9 @@ function LiveStreamModal({ visible, hostName, onClose }: LiveStreamModalProps) {
   const [comments,        setComments]        = useState<LiveComment[]>([]);
   const [commentDraft,    setCommentDraft]    = useState('');
   const [facing,          setFacing]          = useState<CameraType>('front');
+
+  // WebRTC: stream del anfitrión hacia los espectadores
+  const { localStream: rtcLocalStream } = useHostLiveWebRTC(liveId, isLive);
   const [flash,           setFlash]           = useState<'off' | 'on'>('off');
   const [duration,        setDuration]        = useState(0);
   const [showEffects,     setShowEffects]     = useState(false);
@@ -3389,6 +3394,16 @@ function LiveViewerModal({ visible, liveId, viewerName, viewerAvatar, onClose }:
   const scrollRef  = useRef<any>(null);
   const { isDark } = useThemeContext();
 
+  // ID único de este espectador para WebRTC
+  const viewerIdRef = useRef(`viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+  // WebRTC: recibir stream del anfitrión
+  const { remoteStream, connected: webrtcConnected } = useViewerLiveWebRTC(
+    visible ? liveId : null,
+    visible ? viewerIdRef.current : null,
+    visible,
+  );
+
   // Unirse al canal de Supabase al abrir
   useEffect(() => {
     if (!visible || !liveId) return;
@@ -3476,14 +3491,23 @@ function LiveViewerModal({ visible, liveId, viewerName, viewerAvatar, onClose }:
   return (
     <Modal visible={visible} animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
-        {/* Fondo de stream — placeholder mientras no hay WebRTC */}
-        <LinearGradient colors={['#0d0d1a', '#1a0533', '#0d1a33']} style={StyleSheet.absoluteFill} />
+        {/* Stream WebRTC del anfitrión — si está conectado muestra el vídeo real */}
+        {remoteStream && webrtcConnected ? (
+          <RTCView
+            streamURL={remoteStream.toURL ? remoteStream.toURL() : remoteStream}
+            style={StyleSheet.absoluteFill}
+            objectFit="cover"
+            mirror={false}
+          />
+        ) : (
+          <LinearGradient colors={['#0d0d1a', '#1a0533', '#0d1a33']} style={StyleSheet.absoluteFill} />
+        )}
 
         {/* Overlay sutil */}
         <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.1)' }} pointerEvents="none" />
 
-        {/* Mensaje "directo en curso" */}
-        {!liveEnded && (
+        {/* Mensaje "directo en curso" — solo cuando no hay vídeo todavía */}
+        {!liveEnded && !webrtcConnected && (
           <View style={{ position: 'absolute', alignSelf: 'center', top: '35%', alignItems: 'center' }}>
             <View style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center', marginBottom: 16 }}>
               <Svg width={40} height={40} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round">
@@ -3494,7 +3518,7 @@ function LiveViewerModal({ visible, liveId, viewerName, viewerAvatar, onClose }:
             </View>
             <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }}>{tr('xtDirectoEnCurso')}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, marginTop: 6 }}>
-              {joined ? `${viewers.length + 1} ${tr('xtEspectadores')}` : tr('xtConectando')}
+              {joined ? tr('xtConectando') : tr('xtConectando')}
             </Text>
           </View>
         )}
