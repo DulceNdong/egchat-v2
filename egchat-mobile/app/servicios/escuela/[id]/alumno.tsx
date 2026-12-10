@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  TextInput, Image, ActivityIndicator, Alert, Modal, Pressable, Platform,
+  TextInput, Image, ActivityIndicator, Alert, Modal, Pressable, Platform, StatusBar,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useThemeContext } from '../../../../src/theme/ThemeContext';
-import { Colors } from '../../../../src/theme';
-import { DarkColors } from '../../../../src/theme/darkMode';
 import { useTranslation } from '../../../../src/context/LanguageContext';
 import { toast } from '../../../../src/components/Toast';
 import { maxDigitos, nacionalLimpia } from '../../../../src/utils/phonePlan';
+
+const TYPE_COLORS: Record<string, string> = {
+  publica: '#2E9E6B', privada: '#6B5BD6', tecnica: '#C47D2A', universidad: '#1485EE',
+};
 
 const COUNTRIES = [
   { code: 'GQ', phone: '+240' }, { code: 'CM', phone: '+237' },
@@ -42,12 +42,12 @@ const validDob = (v: string) => {
 };
 
 export default function AlumnoScreen() {
-  const { id: schoolId } = useLocalSearchParams<{ id: string; courseId: string }>();
+  const { id: schoolId } = useLocalSearchParams<{ id: string; courseId: string; tipo?: string }>();
   const courseId = useLocalSearchParams<{ courseId: string }>().courseId;
-  const { isDark } = useThemeContext();
+  const tipo     = useLocalSearchParams<{ tipo?: string }>().tipo;
+  const accent   = TYPE_COLORS[tipo || ''] || '#D4A017';
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const C = isDark ? DarkColors as unknown as typeof Colors : Colors;
 
   const [photo, setPhoto] = useState<string>('');
   const [photoPicking, setPhotoPicking] = useState(false);
@@ -111,6 +111,7 @@ export default function AlumnoScreen() {
         documentNumber: docNumber.trim(),
         tutorName: tutorName.trim(),
         tutorPhone: tutorPrefix + tutorPhone.trim(),
+        tipo,
       },
     });
   };
@@ -118,16 +119,18 @@ export default function AlumnoScreen() {
   const inputStyle = { backgroundColor: 'rgba(255,255,255,0.96)', color: '#111827' };
 
   return (
-    <LinearGradient colors={['#6D28D9', '#A855F7']} style={{ flex: 1 }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'bottom']}>
-        <TouchableOpacity onPress={() => router.back()} style={[s.back, { paddingTop: insets.top + 12 }]}>
-          <Text style={{ color: '#fff', fontSize: 28, lineHeight: 32 }}>‹</Text>
-          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('escDatosAlumno')}</Text>
+    <SafeAreaView style={[s.safe, { backgroundColor: '#0d1520' }]} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d1520" />
+      <View style={[s.accentBar, { backgroundColor: accent }]} />
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Text style={s.backArrow}>‹</Text>
         </TouchableOpacity>
+        <Text style={s.headerTitle}>{t('escDatosAlumno')}</Text>
+        <View style={s.backBtn} />
+      </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: 110 }}>
-          <Text style={s.title}>{t('escDatosAlumno')}</Text>
-
+      <ScrollView contentContainerStyle={{ paddingBottom: 110, paddingTop: 8 }} showsVerticalScrollIndicator={false}>
           {/* Foto */}
           <View style={s.card}>
             <Text style={s.label}>{t('escFotoAlumno')} · {t('escObligatorio')}</Text>
@@ -192,13 +195,13 @@ export default function AlumnoScreen() {
           </View>
         </ScrollView>
 
-        <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-          <TouchableOpacity style={s.btn} onPress={siguiente}>
+        <View style={[s.footer, { paddingBottom: insets.bottom + 12, borderTopColor: accent + '33', backgroundColor: '#0d1520' }]}>
+          <TouchableOpacity style={[s.btn, { backgroundColor: accent }]} onPress={siguiente} activeOpacity={0.85}>
             <Text style={s.btnText}>Siguiente</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Selector de país (patrón de register) */}
+        {/* Selector de país */}
         <Modal visible={showCountryPicker} transparent animationType="slide" onRequestClose={() => setShowCountryPicker(false)}>
           <Pressable style={s.modalBackdrop} onPress={() => setShowCountryPicker(false)}>
             <View style={s.modalSheet}>
@@ -215,36 +218,43 @@ export default function AlumnoScreen() {
           </Pressable>
         </Modal>
       </SafeAreaView>
-    </LinearGradient>
   );
 }
 
 const s = StyleSheet.create({
-  back: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
-  title: { color: '#fff', fontSize: 22, fontWeight: '800', paddingHorizontal: 16, marginTop: 8, marginBottom: 12 },
-  card: { backgroundColor: 'rgba(255,255,255,0.97)', borderRadius: 16, padding: 16, marginHorizontal: 16, marginBottom: 12 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#7C3AED', marginBottom: 10 },
-  label: { fontSize: 13, fontWeight: '600', color: '#374151', marginTop: 10, marginBottom: 6 },
-  input: { borderRadius: 12, paddingHorizontal: 14, paddingVertical: Platform.OS === 'ios' ? 12 : 9, fontSize: 15, backgroundColor: '#F0F2F5', color: '#111827' },
+  safe:        { flex: 1 },
+  accentBar:   { height: 4 },
+  header: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 16, paddingVertical: 14,
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)',
+  },
+  backBtn:     { width: 36 },
+  backArrow:   { fontSize: 28, color: '#FFFFFF', lineHeight: 32 },
+  headerTitle: { fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+  card: { backgroundColor: '#131F2E', borderRadius: 14, padding: 16, marginHorizontal: 16, marginBottom: 12 },
+  cardTitle: { fontSize: 14, fontWeight: '700', color: '#F0F4F8', marginBottom: 10 },
+  label: { fontSize: 12, fontWeight: '700', color: '#8FA3BC', marginTop: 10, marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.4 },
+  input: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: Platform.OS === 'ios' ? 12 : 9, fontSize: 15, backgroundColor: 'rgba(255,255,255,0.07)', color: '#F0F4F8', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
   photoWrap: { alignSelf: 'center', marginTop: 12 },
-  photo: { width: 80, height: 80, borderRadius: 40 },
-  photoEmpty: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#F0F2F5', borderWidth: 2, borderColor: '#A855F7', alignItems: 'center', justifyContent: 'center' },
-  photoHint: { fontSize: 9, color: '#6B7280', marginTop: 2 },
+  photo: { width: 88, height: 88, borderRadius: 44 },
+  photoEmpty: { width: 88, height: 88, borderRadius: 44, backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 2, borderColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  photoHint: { fontSize: 9, color: '#6B7E99', marginTop: 2, textAlign: 'center' },
   genderRow: { flexDirection: 'row', gap: 10 },
-  genderBtn: { flex: 1, borderRadius: 12, padding: 10, backgroundColor: '#F0F2F5', alignItems: 'center', borderWidth: 2, borderColor: 'transparent' },
-  genderActive: { backgroundColor: '#7C3AED', borderColor: '#7C3AED' },
+  genderBtn: { flex: 1, borderRadius: 10, padding: 12, backgroundColor: 'rgba(255,255,255,0.07)', alignItems: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.10)' },
+  genderActive: { borderColor: 'transparent' },
   genderIcon: { fontSize: 22 },
-  genderTxt: { fontSize: 13, color: '#374151', marginTop: 2 },
+  genderTxt: { fontSize: 13, color: '#8FA3BC', marginTop: 4 },
   phoneRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  prefixBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, paddingHorizontal: 12, backgroundColor: '#F0F2F5', borderWidth: 1, borderColor: '#E5E7EB' },
+  prefixBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
   prefixFlag: { fontSize: 20 },
-  prefixTxt: { fontSize: 14, color: '#111827', fontWeight: '600' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: 400, paddingBottom: 20 },
-  countryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 20 },
+  prefixTxt: { fontSize: 14, color: '#F0F4F8', fontWeight: '600' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  modalSheet: { backgroundColor: '#1C2B3A', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: 400, paddingBottom: 20 },
+  countryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)' },
   countryFlag: { fontSize: 22 },
-  countryPhone: { fontSize: 15, color: '#111827', fontWeight: '600' },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, backgroundColor: 'rgba(109,40,217,0.92)' },
-  btn: { backgroundColor: '#FDE047', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  btnText: { color: '#4C1D95', fontSize: 16, fontWeight: '800' },
+  countryPhone: { fontSize: 15, color: '#F0F4F8', fontWeight: '600' },
+  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, borderTopWidth: 1 },
+  btn: { borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
+  btnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

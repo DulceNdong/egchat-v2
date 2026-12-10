@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  ActivityIndicator, Image, Animated, Share, Platform,
+  ActivityIndicator, Image, Animated, Share, StatusBar,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from '../../../../src/context/LanguageContext';
 import { escuelaAPI, type EnrollmentDetail } from '../../../../src/api';
@@ -15,19 +14,24 @@ const fmtXaf = (n: number | null | undefined) =>
 
 const DOC_LABELS: Record<string, string> = {
   birth_certificate: 'escPartidaNacimiento',
-  tutor_id: 'escDniTutor',
-  transcript: 'escBoletin',
-  vaccination: 'escVacunacion',
+  tutor_id:          'escDniTutor',
+  transcript:        'escBoletin',
+  vaccination:       'escVacunacion',
+};
+
+const TYPE_COLORS: Record<string, string> = {
+  publica: '#2E9E6B', privada: '#6B5BD6', tecnica: '#C47D2A', universidad: '#1485EE',
 };
 
 export default function ConfirmacionScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tipo } = useLocalSearchParams<{ id: string; tipo?: string }>();
+  const accent = TYPE_COLORS[tipo || ''] || '#D4A017';
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
 
   const [enrollment, setEnrollment] = useState<EnrollmentDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const scale = useRef(new Animated.Value(0.3)).current;
+  const [loading, setLoading]       = useState(true);
+  const scale   = useRef(new Animated.Value(0.3)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -39,13 +43,13 @@ export default function ConfirmacionScreen() {
 
   useEffect(() => {
     Animated.parallel([
-      Animated.spring(scale, { toValue: 1, friction: 4, useNativeDriver: true }),
+      Animated.spring(scale,   { toValue: 1, friction: 4, useNativeDriver: true }),
       Animated.timing(opacity, { toValue: 1, duration: 400, useNativeDriver: true }),
     ]).start();
   }, [loading]);
 
   const course = enrollment?.course || null;
-  const total = Number(course?.price_xaf || 0) + Number(course?.fee_xaf || 0);
+  const total  = Number(course?.price_xaf || 0) + Number(course?.fee_xaf || 0);
 
   const compartir = async () => {
     if (!enrollment) return;
@@ -53,118 +57,133 @@ export default function ConfirmacionScreen() {
       `🎓 ${t('escMatriculaConfirmada')} — EGCHAT`,
       `${t('escNumMatricula')}: ${enrollment.enrollment_ref || '—'}`,
       `${t('escFichaAlumno')}: ${enrollment.student_name || '—'}`,
-      `Centro: ${(enrollment.school_id || '').slice(0, 8).toUpperCase()}`,
       `Curso: ${course?.name || '—'}`,
       `${t('escAnoAcademico')}: ${course?.academic_year || '—'}`,
-      `Fecha: ${enrollment.confirmed_at ? new Date(enrollment.confirmed_at).toLocaleString('es-ES') : '—'}`,
-      `${t('escEstadoMatriculado')}: ✅ ${t('escEstadoMatriculado')}`,
       `${t('escTotalPagar')}: ${fmtXaf(total)}`,
     ];
-    try {
-      await Share.share({ message: lines.join('\n'), title: t('escMatriculaConfirmada') });
-    } catch { /* cancelado por el usuario */ }
+    try { await Share.share({ message: lines.join('\n'), title: t('escMatriculaConfirmada') }); }
+    catch {}
   };
 
   if (loading) {
     return (
-      <LinearGradient colors={['#6D28D9', '#A855F7']} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color="#fff" size="large" />
-      </LinearGradient>
+      <SafeAreaView style={[s.safe, { backgroundColor: '#0d1520' }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#0d1520" />
+        <View style={s.center}><ActivityIndicator color={accent} size="large" /></View>
+      </SafeAreaView>
     );
   }
 
   const docs = enrollment?.documents || [];
 
   return (
-    <LinearGradient colors={['#4C1D95', '#7C3AED', '#A855F7']} locations={[0, 0.5, 1]} style={{ flex: 1 }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'bottom']}>
-        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 40, paddingBottom: 40 }}>
-          <Animated.View style={{ alignItems: 'center', transform: [{ scale }], opacity }}>
-            <View style={s.checkCircle}>
-              <Text style={{ fontSize: 56 }}>✅</Text>
-            </View>
-            <Text style={s.title}>{t('escMatriculaConfirmada')}</Text>
-            <Text style={s.subtitle}>{t('escNumMatricula')}: {enrollment?.enrollment_ref || '—'}</Text>
-          </Animated.View>
+    <SafeAreaView style={[s.safe, { backgroundColor: '#0d1520' }]} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d1520" />
 
-          <View style={s.card}>
-            <Text style={s.cardTitle}>{t('escFichaAlumno')}</Text>
-            <View style={s.studentRow}>
-              {enrollment?.student_photo_url ? (
-                <Image source={{ uri: enrollment.student_photo_url }} style={s.photo} />
-              ) : (
-                <View style={[s.photo, s.photoEmpty]}><Text style={{ fontSize: 26 }}>👤</Text></View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={s.studentName}>{enrollment?.student_name || '—'}</Text>
-                <Text style={s.studentRef}>{enrollment?.enrollment_ref}</Text>
-              </View>
-            </View>
+      <ScrollView contentContainerStyle={{ paddingTop: 40, paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
 
-            <Row label="Centro" value={String(enrollment?.school_id || '').slice(0, 8).toUpperCase()} />
-            <Row label="Curso" value={course?.name || '—'} />
-            <Row label={t('escAnoAcademico')} value={course?.academic_year || '—'} />
-            <Row
-              label="Fecha"
-              value={enrollment?.confirmed_at ? new Date(enrollment.confirmed_at).toLocaleString('es-ES') : '—'}
-            />
-            <Row label="Estado" value={`✅ ${t('escEstadoMatriculado')}`} />
-            <Row label={t('escTotalPagar')} value={fmtXaf(total)} />
+        {/* Icono de éxito animado */}
+        <Animated.View style={[s.successWrap, { transform: [{ scale }], opacity }]}>
+          <View style={[s.checkCircle, { borderColor: accent, shadowColor: accent }]}>
+            <Text style={[s.checkMark, { color: accent }]}>✓</Text>
           </View>
+          <Text style={s.title}>{t('escMatriculaConfirmada')}</Text>
+          <Text style={[s.subtitle, { color: accent }]}>
+            {t('escNumMatricula')}: {enrollment?.enrollment_ref || '—'}
+          </Text>
+        </Animated.View>
 
+        {/* Ficha del alumno */}
+        <View style={s.card}>
+          <Text style={[s.cardTitle, { color: accent }]}>{t('escFichaAlumno')}</Text>
+          <View style={s.studentRow}>
+            {enrollment?.student_photo_url ? (
+              <Image source={{ uri: enrollment.student_photo_url }} style={s.photo} />
+            ) : (
+              <View style={[s.photo, s.photoEmpty, { borderColor: accent + '44' }]}>
+                <Text style={{ fontSize: 26 }}>👤</Text>
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={s.studentName}>{enrollment?.student_name || '—'}</Text>
+              <Text style={s.studentRef}>{enrollment?.enrollment_ref}</Text>
+            </View>
+          </View>
+          <Row label="Curso"                   value={course?.name || '—'} />
+          <Row label={t('escAnoAcademico')}    value={course?.academic_year || '—'} />
+          <Row label="Fecha"                   value={enrollment?.confirmed_at ? new Date(enrollment.confirmed_at).toLocaleString('es-ES') : '—'} />
+          <Row label="Estado"                  value={`✅ ${t('escEstadoMatriculado')}`} />
+          <Row label={t('escTotalPagar')}      value={fmtXaf(total)} accent={accent} />
+        </View>
+
+        {/* Documentos entregados */}
+        {docs.length > 0 && (
           <View style={s.card}>
-            <Text style={s.cardTitle}>{t('escDocumentos')}</Text>
-            {docs.length ? docs.map(d => (
+            <Text style={[s.cardTitle, { color: accent }]}>{t('escDocumentos')}</Text>
+            {docs.map((d: any) => (
               <View key={d.id} style={s.docRow}>
                 <Text style={s.docLabel}>{DOC_LABELS[d.doc_type] ? t(DOC_LABELS[d.doc_type]) : d.doc_type}</Text>
-                <Text>✅</Text>
+                <View style={[s.docBadge, { backgroundColor: accent + '22' }]}>
+                  <Text style={[s.docBadgeTxt, { color: accent }]}>✓</Text>
+                </View>
               </View>
-            )) : (
-              <Text style={s.docLabel}>—</Text>
-            )}
+            ))}
           </View>
+        )}
 
-          <TouchableOpacity style={[s.btn, { marginTop: 12 }]} onPress={compartir}>
-            <Text style={s.btnText}>📤 {t('escCompartirComprobante')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[s.btn, s.btnHome]}
-            onPress={() => router.replace('/(tabs)')}
-          >
-            <Text style={s.btnTextDark}>{t('escVolverInicio')}</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </SafeAreaView>
-    </LinearGradient>
+        {/* Acciones */}
+        <TouchableOpacity style={[s.btn, { backgroundColor: accent }]} onPress={compartir} activeOpacity={0.85}>
+          <Text style={s.btnText}>{t('escCompartirComprobante')}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[s.btn, s.btnHome]}
+          onPress={() => router.replace('/(tabs)')}
+          activeOpacity={0.85}
+        >
+          <Text style={[s.btnText, { color: '#F0F4F8' }]}>{t('escVolverInicio')}</Text>
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-const Row = ({ label, value }: { label: string; value: string }) => (
+const Row = ({ label, value, accent }: { label: string; value: string; accent?: string }) => (
   <View style={s.row}>
     <Text style={s.rowLabel}>{label}</Text>
-    <Text style={s.rowValue} numberOfLines={1}>{value}</Text>
+    <Text style={[s.rowValue, accent ? { color: accent } : {}]} numberOfLines={1}>{value}</Text>
   </View>
 );
 
 const s = StyleSheet.create({
-  checkCircle: { width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', shadowColor: '#FDE047', shadowOpacity: 0.5, shadowRadius: 16, elevation: 8 },
-  title: { color: '#fff', fontSize: 24, fontWeight: '800', marginTop: 18, textAlign: 'center' },
-  subtitle: { color: '#E9D5FF', fontSize: 14, marginTop: 4 },
-  card: { backgroundColor: 'rgba(255,255,255,0.97)', borderRadius: 16, padding: 16, marginHorizontal: 16, marginTop: 18 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#7C3AED', marginBottom: 10 },
-  studentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  photo: { width: 72, height: 72, borderRadius: 36 },
-  photoEmpty: { backgroundColor: '#F0F2F5', alignItems: 'center', justifyContent: 'center' },
-  studentName: { fontSize: 18, fontWeight: '800', color: '#111827' },
-  studentRef: { fontSize: 13, color: '#6B7280', marginTop: 2 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 5 },
-  rowLabel: { fontSize: 14, color: '#6B7280', flexShrink: 1 },
-  rowValue: { fontSize: 14, color: '#111827', fontWeight: '600', textAlign: 'right', flexShrink: 1 },
-  docRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
-  docLabel: { fontSize: 14, color: '#374151' },
-  btn: { backgroundColor: '#FDE047', borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginHorizontal: 16, marginTop: 18 },
-  btnHome: { backgroundColor: 'rgba(255,255,255,0.9)' },
-  btnText: { color: '#4C1D95', fontSize: 16, fontWeight: '800' },
-  btnTextDark: { color: '#4C1D95', fontSize: 16, fontWeight: '800' },
+  safe:        { flex: 1 },
+  center:      { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  successWrap: { alignItems: 'center', paddingHorizontal: 24, marginBottom: 8 },
+  checkCircle: {
+    width: 100, height: 100, borderRadius: 50,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 3,
+    alignItems: 'center', justifyContent: 'center',
+    shadowOpacity: 0.4, shadowRadius: 20, shadowOffset: { width: 0, height: 0 },
+    elevation: 8, marginBottom: 16,
+  },
+  checkMark:   { fontSize: 48, fontWeight: '800' },
+  title:       { color: '#F0F4F8', fontSize: 22, fontWeight: '800', textAlign: 'center', marginBottom: 6 },
+  subtitle:    { fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  card: { backgroundColor: '#131F2E', borderRadius: 14, padding: 16, marginHorizontal: 16, marginTop: 16 },
+  cardTitle:   { fontSize: 14, fontWeight: '700', marginBottom: 12, letterSpacing: 0.3 },
+  studentRow:  { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
+  photo:       { width: 64, height: 64, borderRadius: 32 },
+  photoEmpty:  { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  studentName: { fontSize: 16, fontWeight: '800', color: '#F0F4F8' },
+  studentRef:  { fontSize: 12, color: '#8FA3BC', marginTop: 2 },
+  row:         { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
+  rowLabel:    { fontSize: 13, color: '#8FA3BC', flexShrink: 1 },
+  rowValue:    { fontSize: 13, color: '#F0F4F8', fontWeight: '600', textAlign: 'right', flexShrink: 1 },
+  docRow:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 7 },
+  docLabel:    { fontSize: 13, color: '#8FA3BC' },
+  docBadge:    { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 },
+  docBadgeTxt: { fontSize: 12, fontWeight: '700' },
+  btn:         { borderRadius: 12, paddingVertical: 15, alignItems: 'center', marginHorizontal: 16, marginTop: 14 },
+  btnHome:     { backgroundColor: 'rgba(255,255,255,0.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  btnText:     { color: '#fff', fontSize: 15, fontWeight: '700' },
 });

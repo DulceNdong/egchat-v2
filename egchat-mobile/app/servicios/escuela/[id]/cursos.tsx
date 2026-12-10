@@ -1,43 +1,45 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  ActivityIndicator, RefreshControl,
+  ActivityIndicator, RefreshControl, StatusBar,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useThemeContext } from '../../../../src/theme/ThemeContext';
-import { Colors } from '../../../../src/theme';
-import { DarkColors } from '../../../../src/theme/darkMode';
 import { escuelaAPI, type SchoolCourse } from '../../../../src/api';
 import { useTranslation } from '../../../../src/context/LanguageContext';
 import { toast } from '../../../../src/components/Toast';
 
 const LEVELS: Array<{ key: string; label: string; match: RegExp }> = [
-  { key: 'primaria', label: 'Primaria', match: /primar|primary/i },
-  { key: 'secundaria', label: 'Secundaria', match: /secund|second|high\s*school|college/i },
-  { key: 'universidad', label: 'Universidad', match: /univers|university/i },
-  { key: 'fp', label: 'Formación Profesional', match: /formac|profes|fp|vocational/i },
+  { key: 'primaria',    label: 'Primaria',              match: /primar|primary/i },
+  { key: 'secundaria',  label: 'Secundaria',            match: /secund|second|high\s*school|college/i },
+  { key: 'universidad', label: 'Universidad',           match: /univers|university/i },
+  { key: 'fp',          label: 'Formación Profesional', match: /formac|profes|fp|vocational/i },
 ];
+
+const TYPE_COLORS: Record<string, string> = {
+  publica:     '#2E9E6B',
+  privada:     '#6B5BD6',
+  tecnica:     '#C47D2A',
+  universidad: '#1485EE',
+};
 
 const levelOf = (level?: string | null) => {
   const l = String(level || '');
-  const hit = LEVELS.find(x => x.match.test(l));
-  return hit ? hit.key : 'otros';
+  return LEVELS.find(x => x.match.test(l))?.key || 'otros';
 };
 
 const fmtXaf = (n: number | null | undefined) =>
   `${Number(n || 0).toLocaleString('es-ES')} XAF`;
 
 export default function CursosScreen() {
-  const { id: schoolId } = useLocalSearchParams<{ id: string }>();
-  const { isDark } = useThemeContext();
+  const params   = useLocalSearchParams<{ id: string; schoolId?: string; tipo?: string }>();
+  const schoolId = params.schoolId || params.id;
+  const accent   = TYPE_COLORS[params.tipo || ''] || '#D4A017';
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const C = isDark ? DarkColors as unknown as typeof Colors : Colors;
 
-  const [courses, setCourses] = useState<SchoolCourse[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [courses, setCourses]     = useState<SchoolCourse[]>([]);
+  const [loading, setLoading]     = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -65,114 +67,182 @@ export default function CursosScreen() {
 
   const selected = courses.find(c => c.id === selectedId) || null;
 
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  };
-
   const continuar = () => {
     if (!selected) return;
     router.push({
       pathname: `/servicios/escuela/${schoolId}/alumno`,
-      params: { schoolId, courseId: selected.id },
+      params: { schoolId, courseId: selected.id, tipo: params.tipo },
     });
   };
 
   return (
-    <LinearGradient colors={['#6D28D9', '#A855F7']} locations={[0, 1]} style={{ flex: 1 }}>
-      <SafeAreaView style={{ flex: 1 }} edges={['left', 'right', 'bottom']}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={[s.back, { paddingTop: insets.top + 12 }]}
-        >
-          <Text style={{ color: '#fff', fontSize: 28, lineHeight: 32 }}>‹</Text>
-          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '600' }}>{t('escMatriculaTitle')}</Text>
+    <SafeAreaView style={[s.safe, { backgroundColor: '#0d1520' }]} edges={['top', 'left', 'right']}>
+      <StatusBar barStyle="light-content" backgroundColor="#0d1520" />
+
+      {/* Barra de acento */}
+      <View style={[s.accentBar, { backgroundColor: accent }]} />
+
+      {/* Header */}
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Text style={s.backArrow}>‹</Text>
         </TouchableOpacity>
+        <Text style={s.headerTitle}>{t('escMatriculaTitle')}</Text>
+        <View style={s.backBtn} />
+      </View>
 
-        {loading ? (
-          <View style={s.center}>
-            <ActivityIndicator color="#fff" size="large" />
-          </View>
-        ) : (
-          <ScrollView
-            contentContainerStyle={{ paddingBottom: 120 }}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
-          >
-            <Text style={s.sectionTitle}>{t('escSeleccionarCurso')}</Text>
-
-            {Object.entries(groups).map(([key, list]) => (
-              <View key={key} style={s.group}>
-                <Text style={s.groupLabel}>{LEVELS.find(l => l.key === key)?.label || 'Otros'}</Text>
-                {list.map(c => {
-                  const seats = Number(c.available_seats ?? 0);
-                  const full = seats === 0;
-                  const active = selectedId === c.id;
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      style={[s.card, active && s.cardActive, full && s.cardDisabled]}
-                      disabled={full}
-                      activeOpacity={0.85}
-                      onPress={() => setSelectedId(c.id)}
-                    >
-                      <View style={s.cardTop}>
-                        <Text style={[s.cardName, full && s.textMuted]} numberOfLines={2}>{c.name}</Text>
-                        {full && <Text style={s.lock}>🔒</Text>}
-                      </View>
-                      <Text style={[s.cardMeta, full && s.textMuted]}>
-                        {c.academic_year ? `${c.academic_year} · ` : ''}
-                        {full ? t('escSinPlazas') : `${seats} ${t('escPlazasDisponibles')}`}
-                      </Text>
-                      <Text style={[s.cardPrice, full && s.textMuted]}>{fmtXaf(c.price_xaf)}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ))}
-
-            {courses.length === 0 && (
-              <View style={s.center}>
-                <Text style={{ color: '#fff', fontSize: 15 }}>{t('escSinPlazas')}</Text>
-              </View>
-            )}
-
-            <Text style={s.hint}>{t('escPlazaReservada')}</Text>
-          </ScrollView>
-        )}
-
-        <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-          <TouchableOpacity
-            style={[s.btn, !selected && s.btnDisabled]}
-            disabled={!selected}
-            onPress={continuar}
-          >
-            <Text style={s.btnText}>Continuar</Text>
-          </TouchableOpacity>
+      {loading ? (
+        <View style={s.center}>
+          <ActivityIndicator color={accent} size="large" />
+          <Text style={s.loadingTxt}>Cargando cursos...</Text>
         </View>
-      </SafeAreaView>
-    </LinearGradient>
+      ) : (
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: 110, paddingTop: 8 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={accent} />}
+        >
+          <Text style={s.sectionTitle}>{t('escSeleccionarCurso')}</Text>
+
+          {Object.entries(groups).map(([key, list]) => (
+            <View key={key} style={s.group}>
+              <Text style={[s.groupLabel, { color: accent }]}>
+                {LEVELS.find(l => l.key === key)?.label || 'Otros'}
+              </Text>
+              {list.map(c => {
+                const seats  = Number(c.available_seats ?? 0);
+                const full   = seats === 0;
+                const active = selectedId === c.id;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[
+                      s.card,
+                      active && [s.cardActive, { borderColor: accent }],
+                      full && s.cardDisabled,
+                    ]}
+                    disabled={full}
+                    activeOpacity={0.85}
+                    onPress={() => setSelectedId(c.id)}
+                  >
+                    <View style={s.cardTop}>
+                      <Text style={[s.cardName, full && s.textMuted]} numberOfLines={2}>{c.name}</Text>
+                      {full
+                        ? <View style={s.lockBadge}><Text style={s.lockTxt}>Sin plazas</Text></View>
+                        : active && <View style={[s.checkBadge, { backgroundColor: accent }]}><Text style={s.checkTxt}>✓</Text></View>
+                      }
+                    </View>
+                    <Text style={[s.cardMeta, full && s.textMuted]}>
+                      {c.academic_year ? `${c.academic_year} · ` : ''}
+                      {full ? t('escSinPlazas') : `${seats} ${t('escPlazasDisponibles')}`}
+                    </Text>
+                    <Text style={[s.cardPrice, { color: accent }, full && s.textMuted]}>
+                      {fmtXaf(c.price_xaf)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
+
+          {courses.length === 0 && (
+            <View style={s.center}>
+              <Text style={s.emptyTxt}>No hay cursos disponibles</Text>
+            </View>
+          )}
+
+          <Text style={s.hint}>{t('escPlazaReservada')}</Text>
+        </ScrollView>
+      )}
+
+      {/* Botón continuar */}
+      <View style={[s.footer, { paddingBottom: insets.bottom + 12, borderTopColor: accent + '33' }]}>
+        <TouchableOpacity
+          style={[s.btn, { backgroundColor: selected ? accent : 'rgba(255,255,255,0.08)' }, !selected && s.btnDisabled]}
+          disabled={!selected}
+          onPress={continuar}
+          activeOpacity={0.85}
+        >
+          <Text style={[s.btnText, !selected && { color: '#4A6080' }]}>
+            {selected ? 'Continuar' : 'Selecciona un curso'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
-  back: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  sectionTitle: { color: '#fff', fontSize: 22, fontWeight: '800', paddingHorizontal: 16, marginTop: 8, marginBottom: 12 },
-  group: { marginBottom: 20 },
-  groupLabel: { color: '#E9D5FF', fontSize: 13, fontWeight: '700', textTransform: 'uppercase', paddingHorizontal: 16, marginBottom: 8, letterSpacing: 0.5 },
-  card: { backgroundColor: 'rgba(255,255,255,0.97)', borderRadius: 16, padding: 16, marginHorizontal: 16, marginBottom: 10, borderWidth: 2, borderColor: 'transparent' },
-  cardActive: { borderColor: '#FDE047', shadowColor: '#FDE047', shadowOpacity: 0.4, shadowRadius: 8, elevation: 4 },
-  cardDisabled: { opacity: 0.55 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardName: { fontSize: 16, fontWeight: '700', color: '#111827', flex: 1 },
-  cardMeta: { fontSize: 13, color: '#6B7280', marginTop: 4 },
-  cardPrice: { fontSize: 15, fontWeight: '800', color: '#7C3AED', marginTop: 6 },
-  lock: { fontSize: 18, marginLeft: 8 },
-  textMuted: { color: '#9CA3AF' },
-  hint: { color: '#E9D5FF', fontSize: 12, textAlign: 'center', paddingHorizontal: 24, marginTop: 8 },
-  footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 10, backgroundColor: 'rgba(109,40,217,0.92)' },
-  btn: { backgroundColor: '#FDE047', borderRadius: 14, paddingVertical: 14, alignItems: 'center' },
-  btnDisabled: { opacity: 0.4 },
-  btnText: { color: '#4C1D95', fontSize: 16, fontWeight: '800' },
+  safe:       { flex: 1 },
+  accentBar:  { height: 4 },
+
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.07)',
+  },
+  backBtn:    { width: 36 },
+  backArrow:  { fontSize: 28, color: '#FFFFFF', lineHeight: 32 },
+  headerTitle:{ fontSize: 17, fontWeight: '700', color: '#FFFFFF' },
+
+  center:     { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
+  loadingTxt: { color: '#6B7E99', fontSize: 14 },
+  emptyTxt:   { color: '#6B7E99', fontSize: 15 },
+
+  sectionTitle: {
+    color: '#F0F4F8',
+    fontSize: 20,
+    fontWeight: '800',
+    paddingHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+
+  group:      { marginBottom: 20 },
+  groupLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+
+  card: {
+    backgroundColor: '#131F2E',
+    borderRadius: 14,
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 10,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  cardActive:   { borderWidth: 1.5 },
+  cardDisabled: { opacity: 0.45 },
+  cardTop:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  cardName:     { fontSize: 15, fontWeight: '700', color: '#F0F4F8', flex: 1 },
+  cardMeta:     { fontSize: 12, color: '#8FA3BC', marginTop: 2 },
+  cardPrice:    { fontSize: 15, fontWeight: '800', marginTop: 6 },
+  textMuted:    { color: '#4A6080' },
+
+  lockBadge:  { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  lockTxt:    { fontSize: 11, color: '#6B7E99', fontWeight: '600' },
+  checkBadge: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  checkTxt:   { color: '#fff', fontSize: 13, fontWeight: '800' },
+
+  hint: { color: '#4A6080', fontSize: 11, textAlign: 'center', paddingHorizontal: 24, marginTop: 4, marginBottom: 8 },
+
+  footer: {
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    paddingHorizontal: 16, paddingTop: 12,
+    backgroundColor: '#0d1520',
+    borderTopWidth: 1,
+  },
+  btn:        { borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
+  btnDisabled:{ },
+  btnText:    { color: '#fff', fontSize: 15, fontWeight: '700' },
 });
