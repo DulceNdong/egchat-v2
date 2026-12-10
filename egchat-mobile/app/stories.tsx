@@ -318,7 +318,7 @@ const StoryViewer = ({
               }}
             />
           ) : story.media_url ? (
-            <Image source={{ uri: story.media_url }} style={sv.media} resizeMode="cover" />
+            <Image source={{ uri: story.media_url }} style={sv.media} resizeMode="contain" />
           ) : (
             <View style={sv.media}>
               <LinearGradient colors={textBg as [string, string]} style={StyleSheet.absoluteFillObject as any} />
