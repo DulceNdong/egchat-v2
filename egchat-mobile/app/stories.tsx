@@ -2970,7 +2970,7 @@ function LiveStreamModal({ visible, hostName, onClose }: LiveStreamModalProps) {
   const [facing,          setFacing]          = useState<CameraType>('front');
 
   // WebRTC: stream del anfitrión hacia los espectadores
-  const { localStream: rtcLocalStream } = useHostLiveWebRTC(liveId, isLive);
+  const { viewerCount: rtcViewerCount } = useHostLiveWebRTC(liveId, isLive);
   const [flash,           setFlash]           = useState<'off' | 'on'>('off');
   const [duration,        setDuration]        = useState(0);
   const [showEffects,     setShowEffects]     = useState(false);
