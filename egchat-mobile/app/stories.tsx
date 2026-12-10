@@ -242,8 +242,7 @@ const StoryViewer = ({
     setShowReply(false);
     setReplyText('');
     paused.current = false;
-    slideAnim.setValue(30);
-    Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, speed: 20 }).start();
+    slideAnim.setValue(0); // sin animación de entrada — evita el parpadeo entre estados
     startProgress();
     if (group && onStoryView) onStoryView(group);
     return () => { timerRef.current?.stop(); };
@@ -319,7 +318,7 @@ const StoryViewer = ({
               }}
             />
           ) : story.media_url ? (
-            <Image source={{ uri: story.media_url }} style={sv.media} resizeMode="contain" />
+            <Image source={{ uri: story.media_url }} style={sv.media} resizeMode="cover" />
           ) : (
             <View style={sv.media}>
               <LinearGradient colors={textBg as [string, string]} style={StyleSheet.absoluteFillObject as any} />
