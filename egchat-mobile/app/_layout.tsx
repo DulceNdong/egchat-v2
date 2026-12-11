@@ -429,6 +429,37 @@ export default function RootLayout() {
   // quiere un Alert por cada reconexion ni dos seguidos de la misma sala.
   const grupoInvitadoRef = useRef<Record<string, number>>({});
 
+  // ── Android: registrar listener de llamadas FCM INMEDIATAMENTE ──────────
+  // No esperar a globalUserId ni a los delays de inicio. Si FCM llega antes
+  // de que el usuario esté autenticado en JS, el overlay igualmente se muestra.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let callSub: any = null;
+    try {
+      const { NativeModules, NativeEventEmitter } = require('react-native');
+      if (NativeModules.EGChatCallModule) {
+        const callEmitter = new NativeEventEmitter(NativeModules.EGChatCallModule);
+        callSub = callEmitter.addListener('EGChatIncomingCall', (callData: any) => {
+          const rawOffer = callData?.offer;
+          let parsedOffer = rawOffer;
+          if (typeof rawOffer === 'string' && rawOffer.length > 0) {
+            try { parsedOffer = JSON.parse(rawOffer); } catch { parsedOffer = undefined; }
+          }
+          handleIncomingCall({
+            callId:       callData.callId,
+            callerName:   callData.callerName || 'EGCHAT',
+            callerAvatar: callData.callerAvatar || '',
+            callType:     callData.callType || 'audio',
+            offer:        parsedOffer,
+          });
+        });
+      }
+    } catch (e) {
+      console.warn('[Android] Error registrando listener de llamadas FCM early:', e);
+    }
+    return () => { try { callSub?.remove(); } catch {} };
+  }, [handleIncomingCall]);
+
   // ── Modo inmersivo Android — oculta barra de navegación ──────────
   useEffect(() => {
     if (Platform.OS !== 'android') return;
@@ -996,36 +1027,8 @@ export default function RootLayout() {
           // teléfono se va con él: nadie sigue entrando con el PIN viejo.
           walletPIN.syncWithServer().catch(() => {});
 
-          // ── Android: escuchar llamadas entrantes via broadcast FCM ────────
-          // Cuando el FCM llega con la app abierta, el FirebaseMessagingService
-          // nativo emite un broadcast que capturamos aquí para mostrar el overlay.
-          if (Platform.OS === 'android') {
-            try {
-              const { NativeModules, NativeEventEmitter } = require('react-native');
-              if (NativeModules.EGChatCallModule) {
-                const callEmitter = new NativeEventEmitter(NativeModules.EGChatCallModule);
-                const callSub = callEmitter.addListener('EGChatIncomingCall', (callData: any) => {
-                  const rawOffer = callData?.offer;
-                  let parsedOffer = rawOffer;
-                  if (typeof rawOffer === 'string' && rawOffer.length > 0) {
-                    try { parsedOffer = JSON.parse(rawOffer); } catch { parsedOffer = undefined; }
-                  }
-                  handleIncomingCall({
-                    callId:       callData.callId,
-                    callerName:   callData.callerName || 'EGCHAT',
-                    callerAvatar: callData.callerAvatar || '',
-                    callType:     callData.callType || 'audio',
-                    offer:        parsedOffer,
-                  });
-                });
-                // Guardar cleanup
-                const prevCleanup = presenceCleanup.current;
-                presenceCleanup.current = () => { prevCleanup?.(); callSub.remove(); };
-              }
-            } catch (e) {
-              console.warn('[Android] Error registrando listener de llamadas:', e);
-            }
-          }
+          // ── Android: listener de llamadas FCM ya registrado en useEffect dedicado (early) ──
+          // No re-registrar aquí para evitar duplicados
 
           // ── iOS VoIP PushKit — registrar listener INMEDIATAMENTE ──────────
           if (Platform.OS === 'ios') {

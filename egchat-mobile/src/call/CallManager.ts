@@ -125,15 +125,20 @@ const ICE_DISCONNECTED_BASE_MS  =  2_000;  // base backoff (×2^intento, jitter 
 const ICE_RESTART_TIMEOUT_MS    = 20_000;  // 20s para que el restart tenga éxito (cubre 4G lento)
 const RECONNECT_MAX             = 4;       // 4 intentos antes de declarar failed
 const POLL_FAST_IOS             =  900;    // ms
-const POLL_FAST_ANDROID         = 1_400;
+const POLL_FAST_ANDROID         =  800;    // ms — reducido para detectar answer más rápido
 const POLL_SLOW_IOS             = 2_000;
-const POLL_SLOW_ANDROID         = 3_000;
+const POLL_SLOW_ANDROID         = 2_500;
 
 // El answer es lo que apaga el timbre del llamante. Si el POST no llega (sin
 // red, iOS suspende la app justo al contestar), el otro teléfono sigue
 // sonando minutos aunque aquí la llamada ya esté aceptada.
 const PENDING_ANSWER_KEY        = 'egchat:pending-answer:v1';
 const PENDING_ANSWER_TTL_MS     = 5 * 60_000;
+
+// 409 zombie heal: si el caller tiene una sesión previa no cerrada
+// (zombie de una llamada anterior no terminada), el servidor rechaza
+// la nueva oferta con 409. Cancelamos la sesión previa y reintentamos.
+const LAST_CALL_KEY = 'egchat:last-call-id:v1';
 
 // ── Estado de la PeerConnection (espejo del W3C) ───────────────────
 type PCState = 'none' | 'new' | 'connecting' | 'connected' | 'disconnected' | 'failed' | 'closed';
@@ -304,7 +309,12 @@ export class CallManager {
     if (!HAS_NATIVE_MEDIA) {
       this._isSignalingOnly = true;
       this._setCommState('calling');
-      await callAPI.offer({ callId, offer: { type: 'offer', sdp: 'egchat-expo-go-signaling-only' }, targetUserId, type: callType });
+      const offered = await this._offerWithZombieHeal(callId, { callId, offer: { type: 'offer', sdp: 'egchat-expo-go-signaling-only' }, targetUserId, type: callType });
+      if (!offered) {
+        this._reset();
+        this._setCommState('idle');
+        throw new Error(tr('xtErrorDeConexionVerificaTuInternet'));
+      }
       this._startPoll('caller', 'fast');
       return;
     }
@@ -371,7 +381,13 @@ export class CallManager {
     } catch { /* no bloquear startCall si la detección glare falla */ }
     // ── fin glare detection ───────────────────────────────────────────
 
-    await callAPI.offer({ callId, offer: pc.localDescription, targetUserId, type: callType });
+    const payload = { callId, offer: pc.localDescription, targetUserId, type: callType };
+    const offered = await this._offerWithZombieHeal(callId, payload);
+    if (!offered) {
+      this._reset();
+      this._setCommState('idle');
+      throw new Error(tr('xtErrorDeConexionVerificaTuInternet'));
+    }
 
     // /api/call/offer persiste la oferta y entrega la llamada una sola vez.
     // Reenviarla desde aquí creaba dos avisos y dos timbres en el receptor.
@@ -1231,6 +1247,52 @@ export class CallManager {
     }
     console.warn('[CallManager] _fetchOfferWithRetry: offer no disponible tras 18s — abortando');
     return null;
+  }
+
+  // ══════════════════════════════════════════════════════════════
+  // PRIVADO: Heal zombie call — resuelve 409 caller_already_in_call
+  // ══════════════════════════════════════════════════════════════
+  private async _offerWithZombieHeal(
+    callId: string,
+    payload: { callId: string; offer: any; targetUserId: string; type: string; chatId?: string },
+  ): Promise<boolean> {
+    try {
+      await callAPI.offer(payload);
+      await AsyncStorage.setItem(LAST_CALL_KEY, callId);
+      return true;
+    } catch (e: any) {
+      const conflict = e?.status === 409 || String(e?.message || '').includes('caller_already_in_call');
+      if (!conflict) {
+        console.warn('[CallManager] _offerWithZombieHeal oferta falló:', e?.message);
+        return false;
+      }
+    }
+
+    const previousCallId = await AsyncStorage.getItem(LAST_CALL_KEY);
+    if (!previousCallId || previousCallId === callId) return false;
+
+    try {
+      const previous = await callAPI.get(previousCallId);
+      const status = String(previous?.status || '').toLowerCase();
+      const ended = previous?.ended === true || ['ended', 'cancelled', 'rejected', 'missed', 'expired'].includes(status);
+      if (!ended) await callAPI.end(previousCallId, 'cancelled');
+      await AsyncStorage.removeItem(LAST_CALL_KEY);
+    } catch (e: any) {
+      if (e?.status !== 404) {
+        console.warn('[CallManager] No se pudo curar la llamada anterior:', e?.message);
+        return false;
+      }
+      await AsyncStorage.removeItem(LAST_CALL_KEY);
+    }
+
+    try {
+      await callAPI.offer(payload);
+      await AsyncStorage.setItem(LAST_CALL_KEY, callId);
+      return true;
+    } catch (e: any) {
+      console.warn('[CallManager] Reintento de oferta falló:', e?.message);
+      return false;
+    }
   }
 
   // ══════════════════════════════════════════════════════════════
