@@ -54,6 +54,7 @@ import { PaymentPinProvider } from '../src/context/PaymentPinContext';
 import { walletPIN } from '../src/services/walletPin';
 import { MONEY_OPERATIONS_ENABLED, showMoneyUnavailableAlert } from '../src/config/walletConfig';
 import { FloatingCallBar } from '../src/components/call/FloatingCallBar';
+import { LiveNotificationBanner } from '../src/components/LiveNotificationBanner';
 import { FloatingLiaButton } from '../src/components/FloatingLiaButton';
 import { FloatingHomeButton } from '../src/components/FloatingHomeButton';
 import { LegalConsentGate } from '../src/components/legal/LegalConsentGate';
@@ -199,11 +200,32 @@ function IncomingCallOverlay({
     >
       <View style={ic.backdrop}>
         <View style={ic.card}>
-          {/* Tipo de llamada */}
-          <Text style={ic.callType}>{isVideo ? 'Videollamada entrante' : tr('chtVoiceCall')}</Text>
+          {/* Handle pill */}
+          <View style={ic.handle} />
 
-          {/* Avatar + nombre */}
-          <EGAvatar src={callData.callerAvatar} name={callData.callerName} size={72} />
+          {/* Tipo de llamada */}
+          <View style={ic.callTypeRow}>
+            <Text style={ic.callType}>
+              {isVideo ? 'Videollamada entrante' : tr('chtVoiceCall')}
+            </Text>
+            {isVideo && (
+              <View style={ic.videoTag}>
+                <Text style={ic.videoTagText}>VIDEO</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Avatar con indicador de video */}
+          <View>
+            <EGAvatar src={callData.callerAvatar} name={callData.callerName} size={72} />
+            {isVideo && (
+              <View style={ic.videoIndicator}>
+                <Text style={ic.videoIndicatorIcon}>▶</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Nombre */}
           <Text style={ic.name}>{callData.callerName}</Text>
 
           {/* Acciones */}
@@ -231,29 +253,80 @@ function IncomingCallOverlay({
 
 const ic = StyleSheet.create({
   backdrop: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'flex-end',
   },
   card: {
-    backgroundColor: '#1a1a1a', borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    paddingHorizontal: 32, paddingVertical: 32, paddingBottom: 44,
-    alignItems: 'center', gap: 12,
+    backgroundColor: '#1a1a1f',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 32,
+    paddingTop: 12,
+    paddingBottom: 44,
+    alignItems: 'center',
+    gap: 12,
   },
-  callType: { fontSize: 13, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.4, marginBottom: 4 },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    marginBottom: 8,
+  },
+  callTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  callType: { fontSize: 13, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.4 },
+  videoTag: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  videoTagText: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.6)',
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  videoIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#3b82f6',
+    borderWidth: 2,
+    borderColor: '#1a1a1f',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoIndicatorIcon: { fontSize: 9, color: '#fff' },
   name:     { fontSize: 22, fontWeight: '700', color: '#fff', marginTop: 4 },
   actions:  { flexDirection: 'row', gap: 52, marginTop: 20 },
   actionCol:{ alignItems: 'center', gap: 8 },
   actionLabel: { fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
   rejectBtn: {
-    width: 68, height: 68, borderRadius: 34,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: '#ef4444',
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rejectIcon: { fontSize: 22, color: '#fff' },
   acceptBtn: {
-    width: 68, height: 68, borderRadius: 34,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: '#22c55e',
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   acceptIcon: { fontSize: 22, color: '#fff' },
 });
@@ -759,6 +832,19 @@ export default function RootLayout() {
           },
         ],
       );
+    }
+
+    // Directo iniciado por un contacto → notificación en campanita + banner
+    if (event.type === 'new_live' && event.liveId) {
+      const hostName = event.hostName || event.name || tr('xtTuContacto');
+      // Añadir a la campanita
+      addNotification({
+        type: 'live',
+        title: `🔴 ${hostName} está en directo`,
+        body: 'Toca para unirte al directo',
+        targetUserId: event.userId || event.hostId,
+        liveId: event.liveId,
+      });
     }
   }, [globalUserId, pathname]));
 
@@ -1353,6 +1439,15 @@ export default function RootLayout() {
                       router.push((destination || { pathname: '/djangue-detail', params: { id: data.groupId } }) as any);
                     } else if (data?.type === 'reaction' && data?.chatId) {
                       await openChatFromNotification(data.chatId);
+                    } else if (data?.notificationType === 'live_new' && data?.liveId) {
+                      // Push de directo — añadir a notificaciones y navegar a stories
+                      addNotification({
+                        type: 'live',
+                        title: data.title || `🔴 ${data.senderName || 'Un contacto'} está en directo`,
+                        body: data.body || 'Toca para unirte',
+                        liveId: data.liveId,
+                        targetUserId: data.userId || data.hostId,
+                      });
                     }
                   };
                   // Intentar varias veces para asegurar que el router esté listo
@@ -1521,6 +1616,7 @@ export default function RootLayout() {
             <OfflineBanner />
             {!isQrRoute && <UpdateBanner />}
             <FloatingCallBar />
+            <LiveNotificationBanner />
             {!isQrRoute && <FloatingLiaButton />}
             {!isQrRoute && <FloatingHomeButton />}
             {/* ── Overlay llamada entrante (app abierta) ── */}
