@@ -182,6 +182,19 @@ export default function BusinessIndex() {
               <Ionicons name="globe-outline" size={18} color={P.sub} />
               <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
             </TouchableOpacity>
+
+            {/* Admin Panel — solo visible para super_admin */}
+            {isSuperAdmin && (
+              <TouchableOpacity
+                style={[s.secondaryBtn, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
+                onPress={() => router.push('/business/admin-panel')}
+              >
+                <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
+                <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>
+                  {t('bizAdminPanel')}
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -189,7 +202,7 @@ export default function BusinessIndex() {
   }
 
   // ── Pendiente de revisión ─────────────────────────────────────
-  if (company && company.status !== 'approved') {
+  if (company && (company.status as string) !== 'approved') {
     const statusConfig: Record<string, { icon: string; color: string; bg: string; msg: string }> = {
       pending_review: { icon: 'time-outline',          color: P.amber,  bg: P.amberSoft,  msg: 'Tu solicitud está en cola de revisión.' },
       in_review:      { icon: 'eye-outline',           color: P.blue,   bg: P.blueSoft,   msg: 'Un administrador está revisando tu solicitud.' },
@@ -235,6 +248,17 @@ export default function BusinessIndex() {
             <Ionicons name="globe-outline" size={18} color={P.sub} />
             <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
           </TouchableOpacity>
+
+          {/* Admin Panel — estado pendiente, solo super_admin */}
+          {isSuperAdmin && (
+            <TouchableOpacity
+              style={[s.secondaryBtn, { marginTop: 12, width: '90%', borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
+              onPress={() => router.push('/business/admin-panel')}
+            >
+              <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
+              <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </SafeAreaView>
     );
@@ -269,18 +293,15 @@ export default function BusinessIndex() {
         {/* Features */}
         <View style={s.featuresWrap}>
           <Text style={s.featuresTitle}>Todo lo que necesitas</Text>
-          <Text style={[s.featuresTitle, { fontSize: 14, fontWeight: '400', color: P.sub, marginTop: 4 }]}>
-            Una plataforma completa para gestionar tu negocio en Guinea Ecuatorial y la región CEMAC
-          </Text>
           <View style={s.featuresGrid}>
             {FEATURES.map((f) => (
               <View key={f.label} style={[s.featureItem, { backgroundColor: f.bg }]}>
                 <View style={[s.featureIcon, { backgroundColor: f.color + '22' }]}>
-                  <Ionicons name={f.icon as any} size={22} color={f.color} />
+                  <Ionicons name={f.icon as any} size={20} color={f.color} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
-                  {'desc' in f ? <Text style={{ fontSize: 11, color: P.sub, marginTop: 2, lineHeight: 15 }}>{(f as any).desc}</Text> : null}
+                  {'desc' in f ? <Text style={{ fontSize: 11, color: P.sub, marginTop: 1 }}>{(f as any).desc}</Text> : null}
                 </View>
               </View>
             ))}
@@ -303,6 +324,17 @@ export default function BusinessIndex() {
             <Ionicons name="globe-outline" size={18} color={P.brand} />
             <Text style={s.ctaSecondaryText}>{t('bizDirectory')}</Text>
           </TouchableOpacity>
+
+          {/* Admin Panel — landing, solo super_admin */}
+          {isSuperAdmin && (
+            <TouchableOpacity
+              style={[s.ctaSecondary, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
+              onPress={() => router.push('/business/admin-panel')}
+            >
+              <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
+              <Text style={[s.ctaSecondaryText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -356,10 +388,10 @@ const s = StyleSheet.create({
   // Features
   featuresWrap:  { padding: 20, gap: 16 },
   featuresTitle: { fontSize: 18, fontWeight: '800', color: P.text },
-  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  featureItem:   { width: '47%', flex: 1, minWidth: 140, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  featureLabel:  { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  featuresGrid:  { flexDirection: 'column', gap: 8 },
+  featureItem:   { borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  featureLabel:  { fontSize: 14, fontWeight: '700', flex: 1 },
 
   // CTA
   ctaWrap:       { padding: 20, paddingBottom: 32, gap: 12 },
