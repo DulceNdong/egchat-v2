@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { apiFetch } from '../../src/api';
-import { useTranslation } from '../../src/hooks/useTranslation';
+import { useTranslation } from '../../src/context/LanguageContext';
 import { useAuthStore } from '../../src/stores/authStore';
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -52,8 +52,16 @@ const NAV_ITEMS: Array<{ key: Section; icon: string; labelKey: string }> = [
 // ─── Main component ───────────────────────────────────────────────
 export default function WebDashboard() {
   const { t } = useTranslation();
-  const { token, user } = useAuthStore();
+  const { token } = useAuthStore();
   const router = useRouter();
+
+  // Extraer initial del token JWT para el avatar
+  const getUserInitial = () => {
+    try {
+      const payload = JSON.parse(atob(token?.split('.')[1] || ''));
+      return (payload?.user_metadata?.full_name || payload?.email || 'U').charAt(0).toUpperCase();
+    } catch { return 'U'; }
+  };
 
   const [section, setSection] = useState<Section>('overview');
   const [company, setCompany] = useState<Company | null>(null);
@@ -223,7 +231,7 @@ export default function WebDashboard() {
             </View>
             <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#f97316', alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 13 }}>
-                {(user as any)?.full_name?.charAt(0)?.toUpperCase() || 'U'}
+                {getUserInitial()}
               </Text>
             </View>
           </View>

@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { apiFetch } from '../../src/api';
-import { useTranslation } from '../../src/hooks/useTranslation';
+import { useTranslation } from '../../src/context/LanguageContext';
 import { useAuthStore } from '../../src/stores/authStore';
 
 interface PaymentRequest {
