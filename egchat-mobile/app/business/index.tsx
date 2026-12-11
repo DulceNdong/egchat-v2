@@ -13,6 +13,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getToken, getApiBase } from '../../src/api';
 import { useTranslation } from '../../src/context/LanguageContext';
+import SessionManager from '../../src/sessionManager';
 
 // ── Paleta ───────────────────────────────────────────────────────
 const P = {
@@ -46,18 +47,21 @@ interface Company {
 
 // ── Feature list ─────────────────────────────────────────────────
 const FEATURES = [
-  { icon: 'cube-outline',       label: 'Catálogo de productos',   color: P.amber,  bg: P.amberSoft  },
-  { icon: 'people-outline',     label: 'Gestión de empleados',    color: P.blue,   bg: P.blueSoft   },
-  { icon: 'business-outline',   label: 'Red de sucursales',       color: P.purple, bg: P.purpleSoft },
-  { icon: 'cash-outline',       label: 'Cobros con EGPay',        color: P.green,  bg: P.greenSoft  },
-  { icon: 'stats-chart-outline',label: 'Reportes de operaciones', color: P.brand,  bg: P.brandSoft  },
-  { icon: 'globe-outline',      label: 'Directorio público',      color: '#0ea5e9', bg: '#e0f2fe'   },
+  { icon: 'cube-outline',           label: 'Catálogo de productos',     desc: 'Productos y servicios con precios', color: P.amber,   bg: P.amberSoft  },
+  { icon: 'people-outline',         label: 'Gestión de empleados',       desc: 'Roles, permisos e invitaciones',    color: P.blue,    bg: P.blueSoft   },
+  { icon: 'business-outline',       label: 'Red de sucursales',          desc: 'Ubicaciones con horarios propios',  color: P.purple,  bg: P.purpleSoft },
+  { icon: 'cash-outline',           label: 'Cobros con EGPay',           desc: 'Solicitudes de pago al instante',   color: P.green,   bg: P.greenSoft  },
+  { icon: 'stats-chart-outline',    label: 'Reportes financieros',       desc: 'Ventas y finanzas en tiempo real',  color: P.brand,   bg: P.brandSoft  },
+  { icon: 'globe-outline',          label: 'Directorio público',         desc: 'Aparece en la guía de EGChat',      color: '#0ea5e9', bg: '#e0f2fe'    },
+  { icon: 'qr-code-outline',        label: 'QR de empresa',              desc: 'Comparte tu empresa con un QR',     color: '#d946ef', bg: '#fdf4ff'    },
+  { icon: 'desktop-outline',        label: 'Panel web',                  desc: 'Gestiona desde cualquier PC',       color: '#14b8a6', bg: '#f0fdfa'    },
 ];
 
 export default function BusinessIndex() {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [company, setCompany] = useState<Company | null>(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   // Logo spinning
   const spin = useRef(new Animated.Value(0)).current;
@@ -76,13 +80,15 @@ export default function BusinessIndex() {
         const tk = await getToken();
         if (!tk) { setLoading(false); return; }
         const base = getApiBase();
-        const res = await fetch(`${base}/api/business/my-company`, {
-          headers: { Authorization: `Bearer ${tk}` },
-        });
+        const [res, user] = await Promise.all([
+          fetch(`${base}/api/business/my-company`, { headers: { Authorization: `Bearer ${tk}` } }),
+          SessionManager.getInstance().getUser(),
+        ]);
         if (res.ok) {
           const json = await res.json();
           setCompany(json.company || null);
         }
+        if (user?.role === 'super_admin') setIsSuperAdmin(true);
       } catch { /* silent */ }
       finally { setLoading(false); }
     };
@@ -263,13 +269,19 @@ export default function BusinessIndex() {
         {/* Features */}
         <View style={s.featuresWrap}>
           <Text style={s.featuresTitle}>Todo lo que necesitas</Text>
+          <Text style={[s.featuresTitle, { fontSize: 14, fontWeight: '400', color: P.sub, marginTop: 4 }]}>
+            Una plataforma completa para gestionar tu negocio en Guinea Ecuatorial y la región CEMAC
+          </Text>
           <View style={s.featuresGrid}>
             {FEATURES.map((f) => (
               <View key={f.label} style={[s.featureItem, { backgroundColor: f.bg }]}>
-                <View style={[s.featureIcon, { backgroundColor: f.color + '20' }]}>
+                <View style={[s.featureIcon, { backgroundColor: f.color + '22' }]}>
                   <Ionicons name={f.icon as any} size={22} color={f.color} />
                 </View>
-                <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
+                  {'desc' in f ? <Text style={{ fontSize: 11, color: P.sub, marginTop: 2, lineHeight: 15 }}>{(f as any).desc}</Text> : null}
+                </View>
               </View>
             ))}
           </View>
@@ -345,7 +357,7 @@ const s = StyleSheet.create({
   featuresWrap:  { padding: 20, gap: 16 },
   featuresTitle: { fontSize: 18, fontWeight: '800', color: P.text },
   featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  featureItem:   { width: '47%', flex: 1, minWidth: 140, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  featureItem:   { width: '47%', flex: 1, minWidth: 140, borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   featureLabel:  { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
 

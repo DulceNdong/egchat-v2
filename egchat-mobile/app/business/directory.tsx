@@ -32,7 +32,9 @@ const P = {
 
 interface Category { id: string; name: string; icon: string; color: string }
 interface Company {
-  id: string; trade_name: string; category_id: string; category_name?: string;
+  id: string; trade_name: string; category_id: string;
+  category_name?: string;
+  business_categories?: { name: string; icon: string; color: string };
   city?: string; description?: string; logo_url?: string; cover_url?: string;
   verified: boolean; employee_count?: number;
 }
@@ -70,8 +72,9 @@ export default function DirectoryScreen() {
       const params = new URLSearchParams({ page: String(p), limit: '12' });
       if (q) params.set('search', q);
       if (cat) params.set('category', cat);
-      const res = await apiFetch<{ companies: Company[]; total: number }>(`/api/business/directory?${params}`);
-      const list = res.companies || [];
+      const res = await apiFetch<{ companies: Company[]; total: number } | Company[]>(`/api/business/directory?${params}`);
+      // API puede devolver array directo o { companies: [...] }
+      const list: Company[] = Array.isArray(res) ? res : (res as any).companies || [];
       if (p === 1) setCompanies(list);
       else setCompanies(prev => [...prev, ...list]);
       setHasMore(list.length === 12);
@@ -114,6 +117,9 @@ export default function DirectoryScreen() {
   const renderCompany = ({ item, index }: { item: Company; index: number }) => {
     const color = hashColor(item.id);
     const initials = getInitials(item.trade_name);
+    const catName = item.category_name || item.business_categories?.name || '';
+    const catIcon = item.business_categories?.icon || '🏢';
+    const catColor = item.business_categories?.color || color;
 
     return (
       <TouchableOpacity
@@ -121,15 +127,14 @@ export default function DirectoryScreen() {
         onPress={() => router.push({ pathname: '/business/company', params: { id: item.id } })}
         activeOpacity={0.92}
       >
-        {/* Cover / color band */}
-        <View style={[s.cardCover, { backgroundColor: color + '15' }]}>
-          {/* Category badge */}
-          {item.category_name ? (
-            <View style={[s.catBadge, { backgroundColor: color + '20' }]}>
-              <Text style={[s.catBadgeText, { color }]}>{item.category_name}</Text>
+        {/* Cover band */}
+        <View style={[s.cardCover, { backgroundColor: color + '12' }]}>
+          {catName ? (
+            <View style={[s.catBadge, { backgroundColor: catColor + '20' }]}>
+              <Text style={s.catBadgeEmoji}>{catIcon}</Text>
+              <Text style={[s.catBadgeText, { color: catColor }]}>{catName}</Text>
             </View>
           ) : null}
-          {/* Verified badge */}
           {item.verified && (
             <View style={s.verifiedBadge}>
               <Ionicons name="shield-checkmark" size={11} color={P.green} />
@@ -139,7 +144,7 @@ export default function DirectoryScreen() {
         </View>
 
         <View style={s.cardBody}>
-          {/* Logo / initials */}
+          {/* Logo initials — elevated over cover */}
           <View style={[s.logoWrap, { backgroundColor: color }]}>
             <Text style={s.logoText}>{initials}</Text>
           </View>
@@ -163,10 +168,12 @@ export default function DirectoryScreen() {
               style={s.contactBtn}
               onPress={() => router.push({ pathname: '/business/company', params: { id: item.id } })}
             >
-              <Ionicons name="chatbubble-outline" size={14} color={P.brand} />
+              <Ionicons name="chatbubble-ellipses-outline" size={14} color={P.brand} />
               <Text style={s.contactBtnText}>Contactar</Text>
             </TouchableOpacity>
-            <Ionicons name="chevron-forward" size={16} color={P.border} />
+            <View style={s.arrowBtn}>
+              <Ionicons name="arrow-forward" size={14} color={color} />
+            </View>
           </View>
         </View>
       </TouchableOpacity>
@@ -294,7 +301,8 @@ const s = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 4,
   },
   cardCover:   { height: 70, position: 'relative', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: 10 },
-  catBadge:    { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  catBadge:    { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  catBadgeEmoji: { fontSize: 12 },
   catBadgeText:{ fontSize: 11, fontWeight: '600' },
   verifiedBadge:{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: P.greenSoft, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
   verifiedText: { fontSize: 11, fontWeight: '600', color: P.green },
@@ -312,6 +320,7 @@ const s = StyleSheet.create({
   cardFooter:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: P.divider },
   contactBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: P.brandSoft, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
   contactBtnText: { fontSize: 13, fontWeight: '600', color: P.brand },
+  arrowBtn:    { width: 32, height: 32, borderRadius: 10, backgroundColor: P.divider, alignItems: 'center', justifyContent: 'center' },
 
   // Empty
   emptyWrap:   { alignItems: 'center', paddingVertical: 60, gap: 12 },
