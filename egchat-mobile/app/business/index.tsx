@@ -1,411 +1,358 @@
-import React, { useState, useEffect } from 'react';
+/**
+ * EGCHAT BUSINESS — Pantalla de entrada
+ * Diseño profesional con logo giratorio y colores suaves.
+ */
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
+  View, Text, TouchableOpacity, StyleSheet, Animated,
+  ActivityIndicator, ScrollView, Image,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import Svg, { Path, Circle, Rect, Line } from 'react-native-svg';
-import { useThemeContext } from '../../src/theme/ThemeContext';
-import { Colors } from '../../src/theme/colors';
-import { DarkColors } from '../../src/theme/darkMode';
+import { Ionicons } from '@expo/vector-icons';
 import { getToken, getApiBase } from '../../src/api';
-import { t as tr } from '../../src/translations';
+import { useTranslation } from '../../src/context/LanguageContext';
 
-type CompanyStatus =
-  | 'pending_review'
-  | 'in_review'
-  | 'submitted'
-  | 'approved'
-  | 'rejected'
-  | 'needs_info'
-  | 'pending_docs';
+// ── Paleta ───────────────────────────────────────────────────────
+const P = {
+  bg:          '#f5f7fa',
+  card:        '#ffffff',
+  brand:       '#FF6B2C',
+  brandDark:   '#E05520',
+  brandSoft:   '#FFF3EE',
+  blue:        '#4F7FFF',
+  blueSoft:    '#EEF3FF',
+  green:       '#27AE60',
+  greenSoft:   '#E8F8F0',
+  purple:      '#7C5CFC',
+  purpleSoft:  '#F0ECFF',
+  amber:       '#F59E0B',
+  amberSoft:   '#FFF8E6',
+  text:        '#1A1D2E',
+  sub:         '#6B7280',
+  border:      '#E8ECF0',
+};
+
+type Status = 'pending_review' | 'in_review' | 'submitted' | 'approved' | 'rejected' | 'needs_info' | 'pending_docs' | null;
 
 interface Company {
   id: string;
   trade_name: string;
-  legal_name?: string;
-  status: CompanyStatus;
-  logo_url?: string;
+  status: Status;
   rejection_reason?: string;
   admin_notes?: string;
 }
 
-function BuildingIcon({ size = 64, color = '#fff' }: { size?: number; color?: string }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x="3" y="3" width="18" height="18" rx="2" stroke={color} strokeWidth={1.5} />
-      <Rect x="7" y="7" width="3" height="3" fill={color} />
-      <Rect x="14" y="7" width="3" height="3" fill={color} />
-      <Rect x="7" y="13" width="3" height="3" fill={color} />
-      <Rect x="14" y="13" width="3" height="3" fill={color} />
-      <Path d="M10 21v-4h4v4" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
+// ── Feature list ─────────────────────────────────────────────────
+const FEATURES = [
+  { icon: 'cube-outline',       label: 'Catálogo de productos',   color: P.amber,  bg: P.amberSoft  },
+  { icon: 'people-outline',     label: 'Gestión de empleados',    color: P.blue,   bg: P.blueSoft   },
+  { icon: 'business-outline',   label: 'Red de sucursales',       color: P.purple, bg: P.purpleSoft },
+  { icon: 'cash-outline',       label: 'Cobros con EGPay',        color: P.green,  bg: P.greenSoft  },
+  { icon: 'stats-chart-outline',label: 'Reportes de operaciones', color: P.brand,  bg: P.brandSoft  },
+  { icon: 'globe-outline',      label: 'Directorio público',      color: '#0ea5e9', bg: '#e0f2fe'   },
+];
 
-function ChartIcon({ color = '#00C8A0' }: { color?: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path d="M18 20V10M12 20V4M6 20v-6" stroke={color} strokeWidth={2} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function TeamIcon({ color = '#00C8A0' }: { color?: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx="9" cy="7" r="3" stroke={color} strokeWidth={2} />
-      <Path d="M3 20c0-3.314 2.686-6 6-6s6 2.686 6 6" stroke={color} strokeWidth={2} strokeLinecap="round" />
-      <Circle cx="17" cy="8" r="2" stroke={color} strokeWidth={2} />
-      <Path d="M21 20c0-2.21-1.79-4-4-4" stroke={color} strokeWidth={2} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function MoneyIcon({ color = '#00C8A0' }: { color?: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
-      <Path d="M12 7v10M9 10h4.5a1.5 1.5 0 0 1 0 3H10a1.5 1.5 0 0 0 0 3H15" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function GlobeIcon({ color = '#00C8A0' }: { color?: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
-      <Path d="M12 3c-2 3-2 6 0 9s2 6 0 9M3 12h18" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function AlertIcon({ color = '#F59E0B' }: { color?: string }) {
-  return (
-    <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 2L2 20h20L12 2z" stroke={color} strokeWidth={2} strokeLinejoin="round" />
-      <Line x1="12" y1="10" x2="12" y2="14" stroke={color} strokeWidth={2} strokeLinecap="round" />
-      <Circle cx="12" cy="17" r="1" fill={color} />
-    </Svg>
-  );
-}
-
-function CheckCircleIcon({ color = '#00C8A0' }: { color?: string }) {
-  return (
-    <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={2} />
-      <Path d="M8 12l3 3 5-5" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function ClockIcon({ color = '#00B4E6' }: { color?: string }) {
-  return (
-    <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={2} />
-      <Path d="M12 7v5l3 3" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-export default function BusinessIndexScreen() {
-  const { isDark } = useThemeContext();
-  const C = isDark ? (DarkColors as unknown as typeof Colors) : Colors;
-  const insets = useSafeAreaInsets();
-
+export default function BusinessIndex() {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [company, setCompany] = useState<Company | null>(null);
-  const [notFound, setNotFound] = useState(false);
+
+  // Logo spinning
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(
+      Animated.timing(spin, { toValue: 1, duration: 8000, useNativeDriver: true })
+    );
+    a.start();
+    return () => a.stop();
+  }, [spin]);
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
 
   useEffect(() => {
-    fetchCompany();
+    const load = async () => {
+      try {
+        const tk = await getToken();
+        if (!tk) { setLoading(false); return; }
+        const base = getApiBase();
+        const res = await fetch(`${base}/api/business/my-company`, {
+          headers: { Authorization: `Bearer ${tk}` },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setCompany(json.company || null);
+        }
+      } catch { /* silent */ }
+      finally { setLoading(false); }
+    };
+    load();
   }, []);
-
-  const fetchCompany = async () => {
-    setLoading(true);
-    try {
-      const token = await getToken();
-      const res = await fetch(`${getApiBase()}/api/business/my-company`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.status === 404) {
-        setNotFound(true);
-      } else if (res.ok) {
-        const data = await res.json();
-        setCompany(data);
-      }
-    } catch {
-      setNotFound(true);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   if (loading) {
     return (
-      <View style={[s.center, { backgroundColor: C.bgPrimary }]}>
-        <ActivityIndicator size="large" color={Colors.brand} />
+      <View style={s.loadWrap}>
+        <Animated.Image
+          source={require('../../assets/icon.png')}
+          style={[s.loadLogo, { transform: [{ rotate }] }]}
+        />
+        <ActivityIndicator color={P.brand} style={{ marginTop: 16 }} />
       </View>
     );
   }
 
-  // ── Pantalla de bienvenida (sin empresa) ─────────────────────────
-  if (notFound || !company) {
+  // ── Aprobada ─────────────────────────────────────────────────
+  if (company?.status === 'approved') {
     return (
-      <View style={[s.root, { backgroundColor: C.bgPrimary }]}>
-        <LinearGradient colors={['#00C8A0', '#00B4E6']} style={s.header}>
-          <SafeAreaView edges={['top']}>
-            <View style={s.headerContent}>
-              <Text style={s.headerTitle}>EGChat Business</Text>
-              <Text style={s.headerSubtitle}>Haz crecer tu negocio</Text>
+      <SafeAreaView style={s.safe}>
+        <ScrollView contentContainerStyle={s.scroll}>
+          {/* Header */}
+          <LinearGradient colors={[P.brand, P.brandDark]} style={s.approvedHeader}>
+            <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+              <Ionicons name="chevron-back" size={20} color="white" />
+            </TouchableOpacity>
+            <Animated.Image
+              source={require('../../assets/icon.png')}
+              style={[s.approvedLogo, { transform: [{ rotate }] }]}
+            />
+            <View style={s.approvedBadge}>
+              <Ionicons name="shield-checkmark" size={14} color={P.green} />
+              <Text style={s.approvedBadgeText}>Verificada</Text>
             </View>
-          </SafeAreaView>
-        </LinearGradient>
+            <Text style={s.approvedName}>{company.trade_name}</Text>
+            <Text style={s.approvedSub}>Panel de gestión empresarial</Text>
+          </LinearGradient>
 
-        <ScrollView contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
-          <View style={s.iconWrap}>
-            <View style={[s.bigIconCircle, { backgroundColor: C.accentLight }]}>
-              <BuildingIcon size={64} color={Colors.brand} />
+          <View style={s.approvedActions}>
+            {/* Primary */}
+            <TouchableOpacity
+              style={s.primaryBtn}
+              onPress={() => router.push('/business/dashboard')}
+            >
+              <LinearGradient colors={[P.brand, P.brandDark]} style={s.primaryBtnGrad}>
+                <Ionicons name="grid" size={20} color="white" />
+                <Text style={s.primaryBtnText}>{t('bizDashboard')}</Text>
+                <Ionicons name="chevron-forward" size={18} color="white" />
+              </LinearGradient>
+            </TouchableOpacity>
+
+            {/* Web dashboard */}
+            <TouchableOpacity
+              style={[s.secondaryBtn, { borderColor: P.purple }]}
+              onPress={() => router.push('/business/web-dashboard')}
+            >
+              <Ionicons name="desktop-outline" size={18} color={P.purple} />
+              <Text style={[s.secondaryBtnText, { color: P.purple }]}>🖥️ Panel Web</Text>
+            </TouchableOpacity>
+
+            {/* Quick grid */}
+            <View style={s.quickGrid}>
+              {[
+                { icon: 'cash',        label: t('bizPayment'),    color: P.green,  bg: P.greenSoft,  route: '/business/payment'    },
+                { icon: 'cube',        label: t('bizCatalog'),    color: P.amber,  bg: P.amberSoft,  route: '/business/catalog'    },
+                { icon: 'people',      label: t('bizEmployeesTab'), color: P.blue, bg: P.blueSoft,   route: '/business/employees'  },
+                { icon: 'business',    label: t('bizBranchesTab'), color: P.purple,bg: P.purpleSoft, route: '/business/branches'   },
+                { icon: 'stats-chart', label: t('bizOperations'), color: P.brand,  bg: P.brandSoft,  route: '/business/operations' },
+                { icon: 'qr-code',     label: 'QR',               color: '#0ea5e9',bg: '#e0f2fe',    route: '/business/qr'         },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.label}
+                  style={[s.quickItem, { backgroundColor: item.bg }]}
+                  onPress={() => router.push(item.route as any)}
+                >
+                  <View style={[s.quickIconWrap, { backgroundColor: item.color + '25' }]}>
+                    <Ionicons name={item.icon as any} size={22} color={item.color} />
+                  </View>
+                  <Text style={[s.quickItemLabel, { color: item.color }]}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
+
+            {/* Directory */}
+            <TouchableOpacity
+              style={[s.secondaryBtn, { borderColor: P.border }]}
+              onPress={() => router.push('/business/directory')}
+            >
+              <Ionicons name="globe-outline" size={18} color={P.sub} />
+              <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Pendiente de revisión ─────────────────────────────────────
+  if (company && company.status !== 'approved') {
+    const statusConfig: Record<string, { icon: string; color: string; bg: string; msg: string }> = {
+      pending_review: { icon: 'time-outline',          color: P.amber,  bg: P.amberSoft,  msg: 'Tu solicitud está en cola de revisión.' },
+      in_review:      { icon: 'eye-outline',           color: P.blue,   bg: P.blueSoft,   msg: 'Un administrador está revisando tu solicitud.' },
+      submitted:      { icon: 'paper-plane-outline',   color: P.blue,   bg: P.blueSoft,   msg: 'Solicitud enviada. Pronto recibirás respuesta.' },
+      pending_docs:   { icon: 'document-outline',      color: P.amber,  bg: P.amberSoft,  msg: 'Faltan documentos. Revisa tu solicitud.' },
+      needs_info:     { icon: 'information-circle-outline', color: P.amber, bg: P.amberSoft, msg: company.admin_notes || 'Se necesita información adicional.' },
+      rejected:       { icon: 'close-circle-outline',  color: '#ef4444', bg: '#fef2f2',   msg: company.rejection_reason || 'Tu solicitud fue rechazada.' },
+    };
+    const cfg = statusConfig[company.status || ''] || statusConfig.pending_review;
+
+    return (
+      <SafeAreaView style={s.safe}>
+        <ScrollView contentContainerStyle={[s.scroll, { alignItems: 'center', paddingTop: 32 }]}>
+          <TouchableOpacity onPress={() => router.back()} style={[s.backBtn, { alignSelf: 'flex-start', marginLeft: 16, marginBottom: 24, backgroundColor: P.border }]}>
+            <Ionicons name="chevron-back" size={20} color={P.text} />
+          </TouchableOpacity>
+
+          <Animated.Image
+            source={require('../../assets/icon.png')}
+            style={[s.loadLogo, { transform: [{ rotate }], marginBottom: 24 }]}
+          />
+
+          <View style={[s.statusCard, { backgroundColor: cfg.bg, borderColor: cfg.color + '40' }]}>
+            <Ionicons name={cfg.icon as any} size={48} color={cfg.color} />
+            <Text style={[s.statusTitle, { color: cfg.color }]}>{company.trade_name}</Text>
+            <Text style={s.statusMsg}>{cfg.msg}</Text>
           </View>
 
-          <Text style={[s.welcomeTitle, { color: C.textPrimary }]}>Tu negocio en EGChat</Text>
-          <Text style={[s.welcomeSubtitle, { color: C.textSecondary }]}>
-            Registra tu empresa y llega a miles de clientes en Guinea Ecuatorial y la región CEMAC.
-          </Text>
+          <TouchableOpacity
+            style={[s.primaryBtn, { marginTop: 24, width: '90%' }]}
+            onPress={() => router.push('/business/status')}
+          >
+            <LinearGradient colors={[P.brand, P.brandDark]} style={s.primaryBtnGrad}>
+              <Ionicons name="document-text-outline" size={18} color="white" />
+              <Text style={s.primaryBtnText}>{t('bizViewStatus')}</Text>
+            </LinearGradient>
+          </TouchableOpacity>
 
-          <View style={[s.benefitsCard, { backgroundColor: C.bgSecondary, borderColor: C.border }]}>
-            {[
-              { Icon: ChartIcon, text: 'Gestión completa de tu negocio' },
-              { Icon: TeamIcon, text: 'Gestiona tu equipo fácilmente' },
-              { Icon: MoneyIcon, text: 'Control financiero integrado' },
-              { Icon: GlobeIcon, text: 'Visibilidad online en la región' },
-            ].map(({ Icon, text }, i) => (
-              <View key={i} style={[s.benefitRow, i < 3 && { borderBottomWidth: 1, borderBottomColor: C.border }]}>
-                <View style={[s.benefitIconWrap, { backgroundColor: C.accentLight }]}>
-                  <Icon color={Colors.brand} />
-                </View>
-                <Text style={[s.benefitText, { color: C.textPrimary }]}>{text}</Text>
+          <TouchableOpacity
+            style={[s.secondaryBtn, { marginTop: 12, width: '90%', borderColor: P.border }]}
+            onPress={() => router.push('/business/directory')}
+          >
+            <Ionicons name="globe-outline" size={18} color={P.sub} />
+            <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  // ── Sin empresa — landing ─────────────────────────────────────
+  return (
+    <SafeAreaView style={s.safe}>
+      <ScrollView contentContainerStyle={s.scroll}>
+        {/* Hero */}
+        <LinearGradient colors={['#1A1D2E', '#2D3561']} style={s.hero}>
+          <TouchableOpacity onPress={() => router.back()} style={[s.backBtn, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
+            <Ionicons name="chevron-back" size={20} color="white" />
+          </TouchableOpacity>
+
+          <Animated.Image
+            source={require('../../assets/icon.png')}
+            style={[s.heroLogo, { transform: [{ rotate }] }]}
+          />
+          <Text style={s.heroTitle}>EGChat Business</Text>
+          <Text style={s.heroSub}>Gestiona tu empresa desde cualquier lugar</Text>
+
+          <View style={s.heroBadgeRow}>
+            {['Gratis', 'Sin comisiones', 'Móvil + Web'].map((b) => (
+              <View key={b} style={s.heroBadge}>
+                <Text style={s.heroBadgeText}>{b}</Text>
               </View>
             ))}
           </View>
-
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: Colors.brand, marginBottom: 12 }]}
-            onPress={() => router.push('/business/register')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.mainBtnText}>{tr('bizRegisterBtn')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.brand }]}
-            onPress={() => router.push('/business/directory')}
-            activeOpacity={0.85}
-          >
-            <Text style={[s.mainBtnText, { color: Colors.brand }]}>{tr('bizDirectory')}</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  const { status } = company;
-
-  // ── Estado de revisión ───────────────────────────────────────────
-  if (status === 'pending_review' || status === 'in_review' || status === 'submitted') {
-    return (
-      <View style={[s.root, { backgroundColor: C.bgPrimary }]}>
-        <LinearGradient colors={['#00C8A0', '#00B4E6']} style={s.header}>
-          <SafeAreaView edges={['top']}>
-            <View style={s.headerContent}>
-              <Text style={s.headerTitle}>EGChat Business</Text>
-              <Text style={s.headerSubtitle}>{company.trade_name}</Text>
-            </View>
-          </SafeAreaView>
         </LinearGradient>
-        <ScrollView contentContainerStyle={s.scrollContent}>
-          <View style={s.iconWrap}>
-            <ClockIcon color="#00B4E6" />
+
+        {/* Features */}
+        <View style={s.featuresWrap}>
+          <Text style={s.featuresTitle}>Todo lo que necesitas</Text>
+          <View style={s.featuresGrid}>
+            {FEATURES.map((f) => (
+              <View key={f.label} style={[s.featureItem, { backgroundColor: f.bg }]}>
+                <View style={[s.featureIcon, { backgroundColor: f.color + '20' }]}>
+                  <Ionicons name={f.icon as any} size={22} color={f.color} />
+                </View>
+                <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
+              </View>
+            ))}
           </View>
-          <View style={[s.statusCard, { backgroundColor: '#EFF8FF', borderColor: '#BAE6FD' }]}>
-            <Text style={[s.statusTitle, { color: '#0369A1' }]}>Solicitud en revisión</Text>
-            <Text style={[s.statusMsg, { color: '#0284C7' }]}>
-              Tu solicitud está siendo revisada. Te notificaremos por chat cuando haya novedades.
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: Colors.brand }]}
-            onPress={() => router.push('/business/status')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.mainBtnText}>Ver estado</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
+        </View>
 
-  // ── Empresa aprobada ─────────────────────────────────────────────
-  if (status === 'approved') {
-    return (
-      <View style={[s.root, { backgroundColor: C.bgPrimary }]}>
-        <LinearGradient colors={['#00C8A0', '#00B4E6']} style={s.header}>
-          <SafeAreaView edges={['top']}>
-            <View style={s.headerContent}>
-              <Text style={s.headerTitle}>{company.trade_name}</Text>
-              <Text style={s.headerSubtitle}>EGChat Business</Text>
-            </View>
-          </SafeAreaView>
-        </LinearGradient>
-        <ScrollView contentContainerStyle={s.scrollContent}>
-          <View style={s.iconWrap}>
-            <View style={[s.bigIconCircle, { backgroundColor: '#D1FAE5' }]}>
-              <BuildingIcon size={48} color="#059669" />
-            </View>
-          </View>
-          <View style={[s.statusCard, { backgroundColor: '#D1FAE5', borderColor: '#6EE7B7' }]}>
-            <CheckCircleIcon color="#059669" />
-            <Text style={[s.statusTitle, { color: '#065F46', marginTop: 8 }]}>¡Tu empresa está activa!</Text>
-            <Text style={[s.statusMsg, { color: '#047857' }]}>
-              {company.trade_name} ya aparece en el directorio de negocios de EGChat.
-            </Text>
-          </View>
-
-          {/* Botones principales — Phase 3 */}
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: Colors.brand, marginBottom: 12 }]}
-            onPress={() => router.push('/business/dashboard')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.mainBtnText}>{tr('bizDashboard')}</Text>
+        {/* CTA */}
+        <View style={s.ctaWrap}>
+          <TouchableOpacity onPress={() => router.push('/business/register')}>
+            <LinearGradient colors={[P.brand, P.brandDark]} style={s.ctaBtn}>
+              <Ionicons name="add-circle-outline" size={20} color="white" />
+              <Text style={s.ctaBtnText}>{t('bizApply')}</Text>
+            </LinearGradient>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#6366f1', marginBottom: 12 }]}
-            onPress={() => router.push('/business/web-dashboard')}
-            activeOpacity={0.85}
-          >
-            <Text style={[s.mainBtnText, { color: '#6366f1' }]}>🖥️ Panel Web</Text>
-          </TouchableOpacity>
-            <Text style={s.mainBtnText}>{tr('bizMyPanel')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: '#8B5CF6', marginBottom: 12 }]}
-            onPress={() => router.push('/business/admin-panel')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.mainBtnText}>{tr('bizAdminPanel')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: '#6B7280', marginBottom: 12 }]}
-            onPress={() => router.push('/business/status')}
-            activeOpacity={0.85}
-          >
-            <Text style={s.mainBtnText}>{tr('bizViewStatus')}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.brand }]}
+            style={s.ctaSecondary}
             onPress={() => router.push('/business/directory')}
-            activeOpacity={0.85}
           >
-            <Text style={[s.mainBtnText, { color: Colors.brand }]}>{tr('bizDirectory')}</Text>
+            <Ionicons name="globe-outline" size={18} color={P.brand} />
+            <Text style={s.ctaSecondaryText}>{t('bizDirectory')}</Text>
           </TouchableOpacity>
-        </ScrollView>
-      </View>
-    );
-  }
-
-  // ── Rechazada / necesita info / docs pendientes ──────────────────
-  const isRejected = status === 'rejected';
-  const isNeedsInfo = status === 'needs_info';
-
-  return (
-    <View style={[s.root, { backgroundColor: C.bgPrimary }]}>
-      <LinearGradient colors={['#00C8A0', '#00B4E6']} style={s.header}>
-        <SafeAreaView edges={['top']}>
-          <View style={s.headerContent}>
-            <Text style={s.headerTitle}>EGChat Business</Text>
-            <Text style={s.headerSubtitle}>{company.trade_name}</Text>
-          </View>
-        </SafeAreaView>
-      </LinearGradient>
-      <ScrollView contentContainerStyle={s.scrollContent}>
-        <View style={s.iconWrap}>
-          <AlertIcon color={isRejected ? '#EF4444' : '#F59E0B'} />
         </View>
-        <View style={[
-          s.statusCard,
-          isRejected
-            ? { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }
-            : { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
-        ]}>
-          <Text style={[s.statusTitle, { color: isRejected ? '#DC2626' : '#92400E' }]}>
-            {isRejected
-              ? 'Solicitud rechazada'
-              : isNeedsInfo
-              ? 'Se requiere más información'
-              : 'Documentos pendientes'}
-          </Text>
-          <Text style={[s.statusMsg, { color: isRejected ? '#B91C1C' : '#78350F' }]}>
-            {isRejected
-              ? (company.rejection_reason || 'Tu solicitud no fue aprobada. Puedes volver a intentarlo.')
-              : isNeedsInfo
-              ? (company.admin_notes || 'El equipo de revisión necesita información adicional.')
-              : 'Hay documentos pendientes de enviar para completar tu solicitud.'}
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={[s.mainBtn, { backgroundColor: Colors.brand }]}
-          onPress={() => router.push('/business/status')}
-          activeOpacity={0.85}
-        >
-          <Text style={s.mainBtnText}>Ver detalles</Text>
-        </TouchableOpacity>
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }
 
+// ── Styles ────────────────────────────────────────────────────────
 const s = StyleSheet.create({
-  root: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: { paddingBottom: 20 },
-  headerContent: { paddingHorizontal: 20, paddingTop: 12 },
-  headerTitle: { fontSize: 22, fontWeight: '700', color: '#fff' },
-  headerSubtitle: { fontSize: 14, color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  scrollContent: { paddingHorizontal: 20, paddingBottom: 40, paddingTop: 24 },
-  iconWrap: { alignItems: 'center', marginBottom: 20 },
-  bigIconCircle: {
-    width: 100, height: 100, borderRadius: 50,
-    justifyContent: 'center', alignItems: 'center',
-  },
-  welcomeTitle: { fontSize: 24, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-  welcomeSubtitle: { fontSize: 15, textAlign: 'center', lineHeight: 22, marginBottom: 24 },
-  benefitsCard: {
-    borderRadius: 16, borderWidth: 1, marginBottom: 24, overflow: 'hidden',
-  },
-  benefitRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 12 },
-  benefitIconWrap: { width: 36, height: 36, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  benefitText: { flex: 1, fontSize: 15, fontWeight: '500' },
-  mainBtn: {
-    borderRadius: 14, paddingVertical: 16, alignItems: 'center',
-    marginTop: 4,
-  },
-  mainBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  statusCard: {
-    borderRadius: 16, borderWidth: 1, padding: 20,
-    alignItems: 'center', marginBottom: 24,
-  },
-  statusTitle: { fontSize: 18, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
-  statusMsg: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  safe:      { flex: 1, backgroundColor: P.bg },
+  scroll:    { flexGrow: 1 },
+  loadWrap:  { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: P.bg },
+  loadLogo:  { width: 72, height: 72, borderRadius: 18 },
+  backBtn:   { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', margin: 4 },
+
+  // Approved header
+  approvedHeader: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 32, alignItems: 'center', gap: 8 },
+  approvedLogo:   { width: 64, height: 64, borderRadius: 16, marginTop: 8 },
+  approvedBadge:  { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  approvedBadgeText: { color: '#d1fae5', fontSize: 12, fontWeight: '600' },
+  approvedName:   { fontSize: 22, fontWeight: '800', color: 'white', textAlign: 'center' },
+  approvedSub:    { fontSize: 13, color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
+  approvedActions:{ padding: 20, gap: 12 },
+
+  // Buttons
+  primaryBtn:     { borderRadius: 16, overflow: 'hidden' },
+  primaryBtnGrad: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16, gap: 10 },
+  primaryBtnText: { color: 'white', fontWeight: '700', fontSize: 16, flex: 1, textAlign: 'center' },
+  secondaryBtn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 14, paddingVertical: 13 },
+  secondaryBtnText: { fontWeight: '600', fontSize: 15 },
+
+  // Quick grid
+  quickGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 4 },
+  quickItem:  { width: '30%', flex: 1, minWidth: 90, borderRadius: 14, padding: 12, alignItems: 'center', gap: 8 },
+  quickIconWrap: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  quickItemLabel: { fontSize: 11, fontWeight: '600', textAlign: 'center' },
+
+  // Status card
+  statusCard:  { width: '90%', borderRadius: 20, padding: 28, alignItems: 'center', borderWidth: 1, gap: 10 },
+  statusTitle: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
+  statusMsg:   { fontSize: 14, color: P.sub, textAlign: 'center', lineHeight: 20 },
+
+  // Hero
+  hero:       { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 40, alignItems: 'center', gap: 10 },
+  heroLogo:   { width: 80, height: 80, borderRadius: 20, marginTop: 8, marginBottom: 4 },
+  heroTitle:  { fontSize: 28, fontWeight: '900', color: 'white', letterSpacing: -0.5 },
+  heroSub:    { fontSize: 15, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+  heroBadgeRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  heroBadge:  { backgroundColor: 'rgba(255,255,255,0.15)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
+  heroBadgeText: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' },
+
+  // Features
+  featuresWrap:  { padding: 20, gap: 16 },
+  featuresTitle: { fontSize: 18, fontWeight: '800', color: P.text },
+  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  featureItem:   { width: '47%', flex: 1, minWidth: 140, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  featureLabel:  { flex: 1, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+
+  // CTA
+  ctaWrap:       { padding: 20, paddingBottom: 32, gap: 12 },
+  ctaBtn:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, borderRadius: 16 },
+  ctaBtnText:    { color: 'white', fontWeight: '700', fontSize: 16 },
+  ctaSecondary:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, borderWidth: 1.5, borderColor: P.brand },
+  ctaSecondaryText: { color: P.brand, fontWeight: '600', fontSize: 15 },
 });
