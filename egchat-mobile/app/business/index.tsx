@@ -284,6 +284,16 @@ export default function BusinessIndexScreen() {
             onPress={() => router.push('/business/dashboard')}
             activeOpacity={0.85}
           >
+            <Text style={s.mainBtnText}>{tr('bizDashboard')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.mainBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#6366f1', marginBottom: 12 }]}
+            onPress={() => router.push('/business/web-dashboard')}
+            activeOpacity={0.85}
+          >
+            <Text style={[s.mainBtnText, { color: '#6366f1' }]}>🖥️ Panel Web</Text>
+          </TouchableOpacity>
             <Text style={s.mainBtnText}>{tr('bizMyPanel')}</Text>
           </TouchableOpacity>
 
