@@ -12681,4 +12681,220 @@ app.get('/api/business/directory/:companyId/branches/:branchId', async (req, res
   }
 });
 
+// ─────────────────────────────────────────────
+// BUSINESS PHASE 7 — EGPAY INTEGRACIÓN
+// ─────────────────────────────────────────────
+
+// POST /api/business/my-company/payment-request
+// El dueño genera una solicitud de cobro (un link/código que el cliente paga)
+app.post('/api/business/my-company/payment-request', auth, async (req, res) => {
+  try {
+    const { amount, currency = 'XAF', concept, reference } = req.body;
+    if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
+      return res.status(400).json({ error: 'INVALID_AMOUNT', message: 'Importe inválido' });
+    }
+
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name, owner_user_id, status')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+    if (company.status !== 'approved') {
+      return res.status(403).json({ error: 'NOT_APPROVED', message: 'Tu empresa no está aprobada aún' });
+    }
+
+    const requestId = require('crypto').randomUUID();
+    const { data, error } = await supabase
+      .from('business_payment_requests')
+      .insert({
+        id: requestId,
+        company_id: company.id,
+        owner_user_id: req.user.id,
+        amount: parseFloat(amount),
+        currency,
+        concept: concept?.trim() || `Pago a ${company.trade_name}`,
+        reference: reference?.trim() || null,
+        status: 'pending',
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    res.status(201).json({
+      request: data,
+      deepLink: `egchat://business/pay/${requestId}`,
+      webLink: `https://egchat-v2.vercel.app/business/pay/${requestId}`,
+    });
+  } catch (err) {
+    console.error('[BUSINESS] payment request error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/pay/:requestId
+// Obtener detalles de una solicitud de pago (pública, para el cliente que va a pagar)
+app.get('/api/business/pay/:requestId', auth, async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const { data, error } = await supabase
+      .from('business_payment_requests')
+      .select(`
+        id, amount, currency, concept, reference, status, expires_at, created_at,
+        business_companies(id, trade_name, logo_url, verified)
+      `)
+      .eq('id', requestId)
+      .single();
+
+    if (error || !data) return res.status(404).json({ error: 'NOT_FOUND', message: 'Solicitud no encontrada' });
+    if (data.status !== 'pending') return res.status(410).json({ error: 'ALREADY_PAID', message: 'Esta solicitud ya fue pagada o expiró', status: data.status });
+    if (new Date(data.expires_at) < new Date()) {
+      await supabase.from('business_payment_requests').update({ status: 'expired' }).eq('id', requestId);
+      return res.status(410).json({ error: 'EXPIRED', message: 'Esta solicitud de pago ha expirado' });
+    }
+
+    res.json({ paymentRequest: data });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// POST /api/business/pay/:requestId
+// El cliente ejecuta el pago desde su monedero al dueño de la empresa
+app.post('/api/business/pay/:requestId', auth, async (req, res) => {
+  try {
+    const { requestId } = req.params;
+
+    // Leer la solicitud
+    const { data: pr } = await supabase
+      .from('business_payment_requests')
+      .select('id, company_id, owner_user_id, amount, currency, concept, reference, status, expires_at')
+      .eq('id', requestId)
+      .single();
+
+    if (!pr) return res.status(404).json({ error: 'NOT_FOUND', message: 'Solicitud no encontrada' });
+    if (pr.status !== 'pending') return res.status(410).json({ error: 'ALREADY_PAID', message: 'Esta solicitud ya fue procesada', status: pr.status });
+    if (new Date(pr.expires_at) < new Date()) {
+      await supabase.from('business_payment_requests').update({ status: 'expired' }).eq('id', requestId);
+      return res.status(410).json({ error: 'EXPIRED', message: 'Esta solicitud de pago ha expirado' });
+    }
+    if (pr.owner_user_id === req.user.id) {
+      return res.status(400).json({ error: 'SELF_PAYMENT', message: 'No puedes pagarte a ti mismo' });
+    }
+
+    // Idempotency key: una sola vez por solicitud
+    const idempotencyKey = `biz-pay-${requestId}-${req.user.id}`;
+
+    // Ejecutar el p2p_send del cliente al dueño de la empresa
+    const result = await ledgerPostKind({
+      kind: 'p2p_send',
+      userId: req.user.id,
+      amount: pr.amount,
+      fee: 0,
+      counterpartyUserId: pr.owner_user_id,
+      key: idempotencyKey,
+      concept: pr.concept,
+      reference: pr.reference || `BIZ-${requestId.slice(0, 8)}`,
+    });
+
+    if (!result.ok) {
+      return res.status(result.code === 'INSUFFICIENT_BALANCE' ? 402 : 400).json({
+        error: result.code,
+        message: result.message,
+      });
+    }
+
+    // Marcar la solicitud como pagada
+    await supabase
+      .from('business_payment_requests')
+      .update({
+        status: 'paid',
+        paid_by_user_id: req.user.id,
+        paid_at: new Date().toISOString(),
+        journal_id: result.journal_id,
+      })
+      .eq('id', requestId);
+
+    // Registrar en business_operations
+    await supabase.from('business_operations').insert({
+      company_id: pr.company_id,
+      operation_type: 'sale',
+      amount: pr.amount,
+      currency: pr.currency,
+      description: pr.concept,
+      status: 'completed',
+      created_by: pr.owner_user_id,
+      notes: `Pago EGPay - journal ${result.journal_id}`,
+    }).then(() => {}).catch(() => {});
+
+    logAudit && logAudit({ action: 'business_payment', userId: req.user.id, companyId: pr.company_id, amount: pr.amount, journalId: result.journal_id, ip: req.ip });
+
+    res.json({
+      success: true,
+      journal_id: result.journal_id,
+      already_posted: result.already_posted,
+      amount: pr.amount,
+      currency: pr.currency,
+    });
+  } catch (err) {
+    console.error('[BUSINESS] pay error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/my-company/payments
+// Historial de pagos recibidos por la empresa
+app.get('/api/business/my-company/payments', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { page = 1, limit = 20 } = req.query;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    const { data, count, error } = await supabase
+      .from('business_payment_requests')
+      .select(`
+        id, amount, currency, concept, reference, status, expires_at, created_at, paid_at,
+        users!paid_by_user_id(id, full_name, avatar_url)
+      `, { count: 'exact' })
+      .eq('company_id', company.id)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + parseInt(limit) - 1);
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    const totalPaid = (data || [])
+      .filter(p => p.status === 'paid')
+      .reduce((acc, p) => acc + p.amount, 0);
+
+    res.json({
+      payments: data || [],
+      total: count || 0,
+      totalPaid,
+      page: parseInt(page),
+      limit: parseInt(limit),
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/my-company/wallet
+// Saldo del monedero EGPay del dueño de la empresa
+app.get('/api/business/my-company/wallet', auth, async (req, res) => {
+  try {
+    const balance = await readWalletBalance(req.user.id);
+    res.json({ balance, currency: 'XAF' });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
 module.exports = app;

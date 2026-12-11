@@ -98,6 +98,9 @@ export default function BusinessDashboard() {
         <TouchableOpacity onPress={() => router.push('/business/qr')} className="mr-3">
           <Ionicons name="qr-code-outline" size={24} color="#00B4E6" />
         </TouchableOpacity>
+        <TouchableOpacity onPress={() => router.push('/business/payment')} className="mr-3">
+          <Ionicons name="cash-outline" size={24} color="#22c55e" />
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => router.push('/business/settings')}>
           <Ionicons name="settings-outline" size={24} color="#00B4E6" />
         </TouchableOpacity>
