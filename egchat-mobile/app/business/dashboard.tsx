@@ -250,14 +250,11 @@ export default function BusinessDashboard() {
           <View className="p-4">
             <TouchableOpacity
               onPress={() => router.push('/business/employees')}
-              className="bg-[#00B4E6] p-4 rounded-xl flex-row items-center justify-center mb-4"
+              className="bg-[#00B4E6] p-4 rounded-xl flex-row items-center justify-center"
             >
-              <Ionicons name="person-add-outline" size={20} color="#fff" />
-              <Text className="text-white font-semibold ml-2">{t('bizInviteEmployee')}</Text>
+              <Ionicons name="people-outline" size={20} color="#fff" />
+              <Text className="text-white font-semibold ml-2">{t('bizEmployeesTab')}</Text>
             </TouchableOpacity>
-            <Text className="text-center text-neutral-500 dark:text-neutral-400 py-8">
-              Ver lista completa en /business/employees
-            </Text>
           </View>
         )}
 
@@ -265,14 +262,11 @@ export default function BusinessDashboard() {
           <View className="p-4">
             <TouchableOpacity
               onPress={() => router.push('/business/branches')}
-              className="bg-[#00B4E6] p-4 rounded-xl flex-row items-center justify-center mb-4"
+              className="bg-[#00B4E6] p-4 rounded-xl flex-row items-center justify-center"
             >
-              <Ionicons name="add-circle-outline" size={20} color="#fff" />
-              <Text className="text-white font-semibold ml-2">{t('bizAddBranch')}</Text>
+              <Ionicons name="business-outline" size={20} color="#fff" />
+              <Text className="text-white font-semibold ml-2">{t('bizBranchesTab')}</Text>
             </TouchableOpacity>
-            <Text className="text-center text-neutral-500 dark:text-neutral-400 py-8">
-              Ver lista completa en /business/branches
-            </Text>
           </View>
         )}
       </ScrollView>

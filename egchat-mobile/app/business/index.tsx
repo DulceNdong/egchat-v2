@@ -197,11 +197,19 @@ export default function BusinessIndexScreen() {
           </View>
 
           <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: Colors.brand }]}
+            style={[s.mainBtn, { backgroundColor: Colors.brand, marginBottom: 12 }]}
             onPress={() => router.push('/business/register')}
             activeOpacity={0.85}
           >
-            <Text style={s.mainBtnText}>Registrar mi empresa</Text>
+            <Text style={s.mainBtnText}>{tr('bizRegisterBtn')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.mainBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.brand }]}
+            onPress={() => router.push('/business/directory')}
+            activeOpacity={0.85}
+          >
+            <Text style={[s.mainBtnText, { color: Colors.brand }]}>{tr('bizDirectory')}</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
@@ -288,11 +296,19 @@ export default function BusinessIndexScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: '#6B7280' }]}
+            style={[s.mainBtn, { backgroundColor: '#6B7280', marginBottom: 12 }]}
             onPress={() => router.push('/business/status')}
             activeOpacity={0.85}
           >
             <Text style={s.mainBtnText}>{tr('bizViewStatus')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.mainBtn, { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.brand }]}
+            onPress={() => router.push('/business/directory')}
+            activeOpacity={0.85}
+          >
+            <Text style={[s.mainBtnText, { color: Colors.brand }]}>{tr('bizDirectory')}</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
