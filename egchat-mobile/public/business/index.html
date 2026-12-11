@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGChat Business — Panel de gestión</title>
+  <meta name="description" content="Gestiona tu empresa desde cualquier navegador con EGChat Business" />
+  <link rel="icon" href="/favicon.ico" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #F5F7FA; color: #1A1D2E; }
+
+    /* ── Layout ── */
+    #app { display: flex; min-height: 100vh; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 260px; min-height: 100vh; background: #1A1D2E;
+      display: flex; flex-direction: column; position: fixed; left: 0; top: 0; bottom: 0;
+      transition: transform 0.3s; z-index: 100;
+    }
+    #sidebar.hidden { transform: translateX(-260px); }
+    .sidebar-brand { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; gap: 12px; }
+    .sidebar-logo { width: 40px; height: 40px; border-radius: 10px; animation: spin 8s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .sidebar-brand-text h2 { color: white; font-size: 15px; font-weight: 800; }
+    .sidebar-brand-text p { color: rgba(255,255,255,0.4); font-size: 11px; }
+    .sidebar-nav { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+    .nav-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 10px; cursor: pointer; color: rgba(255,255,255,0.5); font-size: 14px; font-weight: 500; transition: all 0.15s; border: none; background: none; width: 100%; text-align: left; }
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.8); }
+    .nav-item.active { background: rgba(255,107,44,0.15); color: white; font-weight: 600; }
+    .nav-item.active svg { color: #FF6B2C; }
+    .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .sidebar-footer { padding: 16px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .wallet-badge { background: rgba(39,174,96,0.15); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .wallet-badge span { color: #27AE60; font-weight: 700; font-size: 14px; }
+    .logout-btn { display: flex; align-items: center; gap: 8px; padding: 10px 14px; color: rgba(255,255,255,0.3); font-size: 13px; cursor: pointer; border: none; background: none; border-radius: 10px; width: 100%; }
+    .logout-btn:hover { color: rgba(255,255,255,0.6); }
+
+    /* ── Main ── */
+    #main { margin-left: 260px; flex: 1; display: flex; flex-direction: column; transition: margin-left 0.3s; }
+    #main.full { margin-left: 0; }
+    #topbar { background: white; border-bottom: 1px solid #E8ECF0; padding: 14px 24px; display: flex; align-items: center; gap: 16px; position: sticky; top: 0; z-index: 50; }
+    #topbar h1 { flex: 1; font-size: 18px; font-weight: 700; }
+    .menu-btn { width: 36px; height: 36px; border-radius: 10px; background: #F3F4F6; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .company-pill { background: #FFF3EE; color: #FF6B2C; font-weight: 700; font-size: 13px; padding: 6px 14px; border-radius: 20px; }
+
+    /* ── Content ── */
+    #content { padding: 24px; flex: 1; }
+
+    /* ── Login ── */
+    #login-screen {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; background: #F5F7FA;
+    }
+    .login-card {
+      background: white; border-radius: 24px; padding: 48px 40px; width: 100%; max-width: 440px;
+      box-shadow: 0 8px 48px rgba(0,0,0,0.12);
+    }
+    .login-logo-wrap { text-align: center; margin-bottom: 32px; }
+    .login-logo { width: 72px; height: 72px; border-radius: 18px; animation: spin 8s linear infinite; margin-bottom: 16px; }
+    .login-title { font-size: 26px; font-weight: 900; color: #1A1D2E; }
+    .login-sub { color: #6B7280; font-size: 14px; margin-top: 4px; }
+    .form-group { margin-bottom: 16px; }
+    .form-label { font-size: 13px; font-weight: 600; color: #1A1D2E; display: block; margin-bottom: 6px; }
+    .form-input { width: 100%; border: 1.5px solid #E8ECF0; border-radius: 12px; padding: 13px 16px; font-size: 16px; color: #1A1D2E; background: #F5F7FA; outline: none; transition: border-color 0.15s; font-family: inherit; }
+    .form-input:focus { border-color: #FF6B2C; }
+    .login-btn { width: 100%; background: #FF6B2C; color: white; border: none; border-radius: 14px; padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 8px; font-family: inherit; transition: background 0.15s; }
+    .login-btn:hover { background: #E05520; }
+    .login-btn:disabled { background: #FECBA1; cursor: not-allowed; }
+    .login-error { color: #ef4444; font-size: 13px; text-align: center; margin: 8px 0; }
+    .login-hint { color: #9CA3AF; font-size: 12px; text-align: center; margin-top: 20px; }
+
+    /* ── KPI Grid ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .kpi-card { background: white; border-radius: 20px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .kpi-icon { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+    .kpi-icon svg { width: 22px; height: 22px; }
+    .kpi-value { font-size: 28px; font-weight: 900; color: #1A1D2E; line-height: 1; }
+    .kpi-label { font-size: 12px; color: #6B7280; margin-top: 6px; }
+
+    /* ── Cards ── */
+    .panel-card { background: white; border-radius: 20px; padding: 0; box-shadow: 0 2px 12px rgba(0,0,0,0.06); overflow: hidden; margin-bottom: 20px; }
+    .panel-card-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #F3F4F6; }
+    .panel-card-header h3 { font-size: 16px; font-weight: 700; }
+    .panel-card-header a { color: #FF6B2C; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .table-row { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid #F3F4F6; gap: 14px; }
+    .table-row:last-child { border-bottom: none; }
+    .row-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .row-info { flex: 1; min-width: 0; }
+    .row-info strong { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .row-info span { font-size: 12px; color: #6B7280; }
+    .row-amount { font-size: 15px; font-weight: 800; white-space: nowrap; }
+    .empty-state { padding: 48px 20px; text-align: center; color: #9CA3AF; }
+    .empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.4; }
+
+    /* ── Status badge ── */
+    .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+    .badge-green { background: #E8F8F0; color: #27AE60; }
+    .badge-amber { background: #FFF8E6; color: #F59E0B; }
+    .badge-gray  { background: #F3F4F6; color: #6B7280; }
+
+    /* ── Payment modal ── */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal-box { background: white; border-radius: 24px; padding: 32px; width: 440px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .modal-header h3 { font-size: 18px; font-weight: 800; }
+    .close-btn { background: none; border: none; cursor: pointer; padding: 4px; }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      #sidebar { transform: translateX(-260px); }
+      #sidebar.open { transform: translateX(0); }
+      #main { margin-left: 0; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo-wrap">
+      <img src="/assets/icon.png" class="login-logo" alt="EGCHAT" onerror="this.style.display='none'" /><br/>
+      <span class="login-title">EGChat Business</span>
+      <p class="login-sub">Panel de gestión web</p>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Teléfono</label>
+      <input id="phone-input" class="form-input" type="tel" value="+240" placeholder="+240 XXX XXX XXX" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input id="password-input" class="form-input" type="password" placeholder="••••••••" />
+    </div>
+    <div id="login-error" class="login-error" style="display:none"></div>
+    <button id="login-btn" class="login-btn" onclick="doLogin()">Entrar al panel</button>
+    <p class="login-hint">Usa las mismas credenciales de tu app EGChat</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="app" style="display:none">
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-brand">
+      <img src="/assets/icon.png" class="sidebar-logo" style="width:36px;height:36px;border-radius:10px" alt="" onerror="this.style.display='none'" />
+      <div class="sidebar-brand-text">
+        <h2 id="company-name-sidebar">Mi empresa</h2>
+        <p>EGChat Business</p>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-item active" onclick="showSection('overview',this)">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+        Resumen
+      </button>
+      <button class="nav-item" onclick="showSection('catalog',this)">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        Catálogo
+      </button>
+      <button class="nav-item" onclick="showSection('operations',this)">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        Operaciones
+      </button>
+      <button class="nav-item" onclick="showSection('payments',this)">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+        Cobros EGPay
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="wallet-badge">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#27AE60" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+        <span id="wallet-display">0 XAF</span>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        Cerrar sesión
+      </button>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div id="main">
+    <div id="topbar">
+      <button class="menu-btn" onclick="toggleSidebar()">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <h1 id="section-title">Resumen</h1>
+      <span class="company-pill" id="company-pill">Mi empresa</span>
+    </div>
+    <div id="content">
+      <div id="loading-dash" style="text-align:center;padding:80px 0;color:#6B7280">Cargando datos...</div>
+      <div id="section-overview" style="display:none"></div>
+      <div id="section-catalog" style="display:none"></div>
+      <div id="section-operations" style="display:none"></div>
+      <div id="section-payments" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Payment modal -->
+<div class="modal-overlay" id="payment-modal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Nueva solicitud de cobro</h3>
+      <button class="close-btn" onclick="closePayModal()">
+        <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="#6B7280" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="pay-form">
+      <div class="form-group"><label class="form-label">Importe *</label><input id="pay-amount" class="form-input" type="number" placeholder="0 XAF" /></div>
+      <div class="form-group"><label class="form-label">Concepto</label><input id="pay-concept" class="form-input" placeholder="Ej: Servicio de consultoría" /></div>
+      <div class="form-group"><label class="form-label">Referencia (opcional)</label><input id="pay-ref" class="form-input" placeholder="REF-001" /></div>
+      <button class="login-btn" onclick="generatePayment()">Generar solicitud</button>
+    </div>
+    <div id="pay-result" style="display:none;text-align:center;">
+      <div style="font-size:48px;margin-bottom:16px">✅</div>
+      <p style="font-weight:700;margin-bottom:12px;color:#1A1D2E">Solicitud generada</p>
+      <div style="background:#F5F7FA;border-radius:12px;padding:14px;word-break:break-all;font-family:monospace;font-size:12px;color:#374151;margin-bottom:16px" id="pay-link"></div>
+      <button class="login-btn" onclick="copyLink()">📋 Copiar enlace</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const API = 'https://egchat-api-xlxj.onrender.com';
+  let TOKEN = localStorage.getItem('egchat_token') || '';
+  let DATA = { company: null, dash: null, catalog: [], operations: [], payments: [], wallet: 0 };
+
+  // ── Auto-login if token saved ──────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    if (TOKEN) loadDashboard();
+  });
+
+  async function doLogin() {
+    const phone = document.getElementById('phone-input').value.trim();
+    const password = document.getElementById('password-input').value;
+    const btn = document.getElementById('login-btn');
+    const err = document.getElementById('login-error');
+    if (!phone || !password) { showError('Rellena teléfono y contraseña'); return; }
+    btn.disabled = true; btn.textContent = 'Entrando...';
+    err.style.display = 'none';
+    try {
+      const res = await fetch(`${API}/api/auth/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, password })
+      });
+      const data = await res.json();
+      if (data.token) {
+        TOKEN = data.token;
+        localStorage.setItem('egchat_token', TOKEN);
+        loadDashboard();
+      } else {
+        showError(data.message || 'Credenciales incorrectas');
+      }
+    } catch { showError('No se pudo conectar al servidor'); }
+    finally { btn.disabled = false; btn.textContent = 'Entrar al panel'; }
+  }
+
+  document.getElementById('password-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') doLogin();
+  });
+
+  function showError(msg) {
+    const el = document.getElementById('login-error');
+    el.textContent = msg; el.style.display = 'block';
+  }
+
+  function doLogout() {
+    localStorage.removeItem('egchat_token');
+    TOKEN = ''; location.reload();
+  }
+
+  async function loadDashboard() {
+    try {
+      const h = { 'Authorization': `Bearer ${TOKEN}` };
+      const [co, cat, ops, pays, w] = await Promise.all([
+        fetch(`${API}/api/business/my-company`, { headers: h }).then(r => r.json()),
+        fetch(`${API}/api/business/my-company/catalog`, { headers: h }).then(r => r.json()).catch(() => ({ items: [] })),
+        fetch(`${API}/api/business/my-company/operations`, { headers: h }).then(r => r.json()).catch(() => ({ operations: [] })),
+        fetch(`${API}/api/business/my-company/payments`, { headers: h }).then(r => r.json()).catch(() => ({ payments: [] })),
+        fetch(`${API}/api/business/my-company/wallet`, { headers: h }).then(r => r.json()).catch(() => ({ balance: 0 })),
+      ]);
+
+      if (!co.company) { doLogout(); return; }
+
+      DATA.company = co.company;
+      DATA.catalog = cat.items || [];
+      DATA.operations = ops.operations || [];
+      DATA.payments = pays.payments || [];
+      DATA.wallet = w.balance || 0;
+
+      // Also load dashboard stats
+      const dash = await fetch(`${API}/api/business/my-company/dashboard`, { headers: h }).then(r => r.json()).catch(() => ({}));
+      DATA.dash = dash;
+
+      // Show dashboard
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      document.getElementById('loading-dash').style.display = 'none';
+
+      // Update UI
+      const name = co.company.trade_name;
+      document.getElementById('company-name-sidebar').textContent = name;
+      document.getElementById('company-pill').textContent = name;
+      document.getElementById('wallet-display').textContent = DATA.wallet.toLocaleString('es') + ' XAF';
+
+      renderOverview();
+      renderCatalog();
+      renderOperations();
+      renderPayments();
+
+      showSection('overview', document.querySelector('.nav-item.active'));
+    } catch (e) {
+      doLogout();
+    }
+  }
+
+  function showSection(name, btn) {
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    ['overview','catalog','operations','payments'].forEach(s => {
+      document.getElementById('section-' + s).style.display = s === name ? 'block' : 'none';
+    });
+    const titles = { overview: 'Resumen', catalog: 'Catálogo', operations: 'Operaciones', payments: 'Cobros EGPay' };
+    document.getElementById('section-title').textContent = titles[name] || name;
+  }
+
+  function toggleSidebar() {
+    const sb = document.getElementById('sidebar');
+    const main = document.getElementById('main');
+    sb.classList.toggle('hidden');
+    main.classList.toggle('full');
+  }
+
+  function col(str) {
+    const cols = ['#FF6B2C','#4F7FFF','#27AE60','#7C5CFC','#F59E0B','#0ea5e9'];
+    let h = 0; for (let c of str) h = c.charCodeAt(0) + ((h << 5) - h);
+    return cols[Math.abs(h) % cols.length];
+  }
+
+  // ── Overview ──────────────────────────────────────────────────
+  function renderOverview() {
+    const d = DATA.dash || {};
+    const kpis = [
+      { label: 'Ingresos del mes', value: `${(d.monthlyRevenue||0).toLocaleString()} XAF`, color: '#27AE60', bg: '#E8F8F0', icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>` },
+      { label: 'Empleados',        value: d.employees||0,  color: '#4F7FFF', bg: '#EEF3FF', icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>` },
+      { label: 'Sucursales',       value: d.branches||0,   color: '#7C5CFC', bg: '#F0ECFF', icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>` },
+      { label: 'Productos',        value: d.products||0,   color: '#F59E0B', bg: '#FFF8E6', icon: `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>` },
+    ];
+    const kpiHtml = kpis.map(k => `
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:${k.bg}">
+          <svg fill="none" viewBox="0 0 24 24" stroke="${k.color}">${k.icon}</svg>
+        </div>
+        <div class="kpi-value" style="color:${k.color}">${k.value}</div>
+        <div class="kpi-label">${k.label}</div>
+      </div>`).join('');
+
+    const ops = (d.recentOperations || []).slice(0, 5);
+    const opsHtml = ops.length ? ops.map(op => `
+      <div class="table-row">
+        <div class="row-icon" style="background:#E8F8F0"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="#27AE60" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg></div>
+        <div class="row-info"><strong>${op.description || 'Venta'}</strong><span>${new Date(op.created_at).toLocaleDateString('es')}</span></div>
+        <div class="row-amount" style="color:#27AE60">+${Number(op.amount).toLocaleString()} ${op.currency}</div>
+      </div>`).join('') : `<div class="empty-state"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><p>Sin operaciones este mes</p></div>`;
+
+    document.getElementById('section-overview').innerHTML = `
+      <div class="kpi-grid">${kpiHtml}</div>
+      <div class="panel-card">
+        <div class="panel-card-header"><h3>Operaciones recientes</h3><a onclick="showSection('operations',null)">Ver todo →</a></div>
+        ${opsHtml}
+      </div>`;
+  }
+
+  // ── Catalog ───────────────────────────────────────────────────
+  function renderCatalog() {
+    const items = DATA.catalog;
+    const rows = items.length ? items.map(item => `
+      <div class="table-row">
+        <div class="row-icon" style="background:#FFF8E6"><svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="#F59E0B" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg></div>
+        <div class="row-info"><strong>${item.name}</strong><span>${item.category || ''} ${item.unit ? '· por '+item.unit : ''}</span></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="badge ${item.available ? 'badge-green' : 'badge-gray'}">${item.available ? 'Disponible' : 'No disponible'}</span>
+          <div class="row-amount" style="color:#F59E0B">${item.price.toLocaleString()} ${item.currency}</div>
+        </div>
+      </div>`).join('') : `<div class="empty-state"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg><p>Sin productos. Añade desde la app móvil.</p></div>`;
+    document.getElementById('section-catalog').innerHTML = `<div class="panel-card"><div class="panel-card-header"><h3>Catálogo <span style="color:#6B7280;font-weight:400">(${items.length})</span></h3></div>${rows}</div>`;
+  }
+
+  // ── Operations ────────────────────────────────────────────────
+  function renderOperations() {
+    const items = DATA.operations;
+    const COLOR = { sale: '#27AE60', refund: '#F59E0B', expense: '#ef4444', other: '#6B7280' };
+    const rows = items.length ? items.map(op => `
+      <div class="table-row">
+        <div class="row-icon" style="background:${(COLOR[op.operation_type]||'#6B7280')}18">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="${COLOR[op.operation_type]||'#6B7280'}" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="${op.operation_type==='sale'?'M7 11l5-5m0 0l5 5m-5-5v12':'M17 13l-5 5m0 0l-5-5m5 5V6'}"/></svg>
+        </div>
+        <div class="row-info"><strong>${op.description||op.operation_type}</strong><span>${op.customer_name||''} ${new Date(op.created_at).toLocaleDateString('es')}</span></div>
+        <div class="row-amount" style="color:${COLOR[op.operation_type]||'#6B7280'}">${op.operation_type==='sale'?'+':'-'}${op.amount.toLocaleString()} ${op.currency}</div>
+      </div>`).join('') : `<div class="empty-state"><p>Sin operaciones registradas</p></div>`;
+    document.getElementById('section-operations').innerHTML = `<div class="panel-card"><div class="panel-card-header"><h3>Operaciones</h3></div>${rows}</div>`;
+  }
+
+  // ── Payments ──────────────────────────────────────────────────
+  function renderPayments() {
+    const items = DATA.payments;
+    const STATUS = { pending: ['badge-amber','Pendiente'], paid: ['badge-green','Pagado'], expired: ['badge-gray','Expirado'] };
+    const rows = items.length ? items.map(p => `
+      <div class="table-row">
+        <div class="row-info"><strong>${p.concept}</strong><span>${new Date(p.created_at).toLocaleDateString('es')}</span></div>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="badge ${(STATUS[p.status]||['badge-gray'])[0]}">${(STATUS[p.status]||['','?'])[1]}</span>
+          <div class="row-amount">${p.amount.toLocaleString()} ${p.currency}</div>
+        </div>
+      </div>`).join('') : `<div class="empty-state"><p>Sin cobros aún</p></div>`;
+
+    document.getElementById('section-payments').innerHTML = `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
+        <div class="panel-card" style="padding:20px">
+          <div style="color:#6B7280;font-size:12px;margin-bottom:8px">Saldo EGPay</div>
+          <div style="font-size:28px;font-weight:900;color:#27AE60">${DATA.wallet.toLocaleString()} XAF</div>
+        </div>
+        <div class="panel-card" style="padding:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#FF6B2C" onclick="openPayModal()">
+          <div style="text-align:center;color:white">
+            <div style="font-size:28px;margin-bottom:4px">+</div>
+            <div style="font-weight:700;font-size:15px">Nueva solicitud</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel-card"><div class="panel-card-header"><h3>Historial de cobros</h3></div>${rows}</div>`;
+  }
+
+  // ── Payment modal ─────────────────────────────────────────────
+  function openPayModal() {
+    document.getElementById('payment-modal').classList.add('open');
+    document.getElementById('pay-form').style.display = 'block';
+    document.getElementById('pay-result').style.display = 'none';
+  }
+  function closePayModal() { document.getElementById('payment-modal').classList.remove('open'); }
+
+  async function generatePayment() {
+    const amount = document.getElementById('pay-amount').value;
+    const concept = document.getElementById('pay-concept').value;
+    const reference = document.getElementById('pay-ref').value;
+    if (!amount) return;
+    try {
+      const res = await fetch(`${API}/api/business/my-company/payment-request`, {
+        method: 'POST', headers: { 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: parseFloat(amount), concept: concept||undefined, reference: reference||undefined })
+      });
+      const data = await res.json();
+      if (data.webLink) {
+        document.getElementById('pay-link').textContent = data.webLink;
+        document.getElementById('pay-form').style.display = 'none';
+        document.getElementById('pay-result').style.display = 'block';
+        loadDashboard();
+      }
+    } catch {}
+  }
+
+  function copyLink() {
+    const link = document.getElementById('pay-link').textContent;
+    navigator.clipboard?.writeText(link);
+  }
+</script>
+</body>
+</html>
