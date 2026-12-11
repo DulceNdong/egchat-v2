@@ -1568,6 +1568,7 @@ export default function RootLayout() {
               <Stack.Screen name="index" />
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="(web)" options={{ headerShown: false }} />
               <Stack.Screen name="chat/[id]" />
               <Stack.Screen name="contacts" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="stories" options={{ presentation: 'fullScreenModal' }} />
