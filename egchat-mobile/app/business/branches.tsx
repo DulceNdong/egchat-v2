@@ -199,6 +199,14 @@ export default function BusinessBranches() {
                 {!branch.active && (
                   <Text className="text-xs text-red-500 mt-1">Inactiva</Text>
                 )}
+                {/* Phase 6: botón detalle/horarios */}
+                <TouchableOpacity
+                  className="mt-3 flex-row items-center gap-1 self-start"
+                  onPress={() => router.push({ pathname: '/business/branch-detail', params: { branchId: branch.id } })}
+                >
+                  <Ionicons name="time-outline" size={15} color="#f97316" />
+                  <Text className="text-sm text-orange-500 font-medium">{t('bizSchedule')}</Text>
+                </TouchableOpacity>
               </View>
             ))
           )}

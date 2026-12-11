@@ -12538,4 +12538,147 @@ app.get('/api/business/directory/:id/qr', async (req, res) => {
   }
 });
 
+// ─────────────────────────────────────────────
+// BUSINESS PHASE 6 — SUCURSALES AVANZADAS
+// ─────────────────────────────────────────────
+
+// GET /api/business/my-company/branches
+// Lista sucursales de la propia empresa (ya existía en Phase 3; complementado aquí con horarios)
+// PUT /api/business/my-company/branches/:branchId/schedule
+// Guarda el horario semanal de una sucursal
+app.put('/api/business/my-company/branches/:branchId/schedule', auth, async (req, res) => {
+  try {
+    const { branchId } = req.params;
+    const { schedule } = req.body; // objeto: { mon: {open,close,closed}, ..., sun: ... }
+    if (!schedule || typeof schedule !== 'object') {
+      return res.status(400).json({ error: 'MISSING_FIELDS', message: 'schedule es obligatorio' });
+    }
+
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { data: branch } = await supabase
+      .from('business_branches')
+      .select('id')
+      .eq('id', branchId)
+      .eq('company_id', company.id)
+      .single();
+    if (!branch) return res.status(404).json({ error: 'NOT_FOUND', message: 'Sucursal no encontrada' });
+
+    // Upsert in business_branch_schedules
+    const days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    const rows = days.map((day) => ({
+      branch_id: branchId,
+      day_of_week: day,
+      open_time: schedule[day]?.open || null,
+      close_time: schedule[day]?.close || null,
+      is_closed: schedule[day]?.closed ?? false,
+    }));
+
+    const { error } = await supabase
+      .from('business_branch_schedules')
+      .upsert(rows, { onConflict: 'branch_id,day_of_week' });
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[BUSINESS] schedule update error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/my-company/branches/:branchId/schedule
+// Obtiene el horario de una sucursal propia
+app.get('/api/business/my-company/branches/:branchId/schedule', auth, async (req, res) => {
+  try {
+    const { branchId } = req.params;
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { data, error } = await supabase
+      .from('business_branch_schedules')
+      .select('*')
+      .eq('branch_id', branchId);
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.json({ schedule: data || [] });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/directory/:companyId/branches
+// Sucursales públicas de una empresa del directorio
+app.get('/api/business/directory/:companyId/branches', async (req, res) => {
+  try {
+    const { companyId } = req.params;
+
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name')
+      .eq('id', companyId)
+      .eq('status', 'approved')
+      .eq('is_public', true)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'Empresa no encontrada' });
+
+    const { data: branches, error } = await supabase
+      .from('business_branches')
+      .select(`
+        id, name, city, address, phone, is_main, active,
+        business_branch_schedules(day_of_week, open_time, close_time, is_closed)
+      `)
+      .eq('company_id', companyId)
+      .eq('active', true)
+      .order('is_main', { ascending: false })
+      .order('name', { ascending: true });
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.json({ tradeName: company.trade_name, branches: branches || [] });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/directory/:companyId/branches/:branchId
+// Detalle de una sucursal pública
+app.get('/api/business/directory/:companyId/branches/:branchId', async (req, res) => {
+  try {
+    const { companyId, branchId } = req.params;
+
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name')
+      .eq('id', companyId)
+      .eq('status', 'approved')
+      .eq('is_public', true)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND' });
+
+    const { data: branch, error } = await supabase
+      .from('business_branches')
+      .select(`
+        id, name, city, address, phone, is_main, active,
+        business_branch_schedules(day_of_week, open_time, close_time, is_closed)
+      `)
+      .eq('id', branchId)
+      .eq('company_id', companyId)
+      .eq('active', true)
+      .single();
+
+    if (error || !branch) return res.status(404).json({ error: 'NOT_FOUND', message: 'Sucursal no encontrada' });
+    res.json({ tradeName: company.trade_name, branch });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
 module.exports = app;
