@@ -95,6 +95,9 @@ export default function BusinessDashboard() {
           <Ionicons name="arrow-back" size={24} color="#00B4E6" />
         </TouchableOpacity>
         <Text className="text-xl font-bold text-neutral-900 dark:text-white flex-1">{t('bizDashboard')}</Text>
+        <TouchableOpacity onPress={() => router.push('/business/qr')} className="mr-3">
+          <Ionicons name="qr-code-outline" size={24} color="#00B4E6" />
+        </TouchableOpacity>
         <TouchableOpacity onPress={() => router.push('/business/settings')}>
           <Ionicons name="settings-outline" size={24} color="#00B4E6" />
         </TouchableOpacity>
@@ -198,7 +201,7 @@ export default function BusinessDashboard() {
                 <Text className="text-lg font-bold text-neutral-900 dark:text-white">
                   {t('bizRecentOps')}
                 </Text>
-                <TouchableOpacity>
+                <TouchableOpacity onPress={() => router.push('/business/operations')}>
                   <Text className="text-sm text-[#00B4E6]">{t('bizViewAll')}</Text>
                 </TouchableOpacity>
               </View>
@@ -232,17 +235,25 @@ export default function BusinessDashboard() {
 
         {activeTab === 'ventas' && (
           <View className="p-4">
-            <Text className="text-center text-neutral-500 dark:text-neutral-400 py-20">
-              🚧 Próximamente: Gestión de ventas
-            </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/business/catalog')}
+              className="bg-orange-500 p-4 rounded-xl flex-row items-center justify-center mb-3"
+            >
+              <Ionicons name="cube-outline" size={20} color="#fff" />
+              <Text className="text-white font-semibold ml-2">{t('bizCatalog')}</Text>
+            </TouchableOpacity>
           </View>
         )}
 
         {activeTab === 'finanzas' && (
           <View className="p-4">
-            <Text className="text-center text-neutral-500 dark:text-neutral-400 py-20">
-              🚧 Próximamente: Reportes financieros
-            </Text>
+            <TouchableOpacity
+              onPress={() => router.push('/business/operations')}
+              className="bg-green-600 p-4 rounded-xl flex-row items-center justify-center"
+            >
+              <Ionicons name="stats-chart-outline" size={20} color="#fff" />
+              <Text className="text-white font-semibold ml-2">{t('bizOperations')}</Text>
+            </TouchableOpacity>
           </View>
         )}
 

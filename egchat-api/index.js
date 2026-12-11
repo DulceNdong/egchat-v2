@@ -12197,4 +12197,345 @@ app.get('/api/admin/business/applications/count', requireAdmin, async (req, res)
   }
 });
 
+// ─────────────────────────────────────────────
+// BUSINESS PHASE 5 — CATÁLOGO, OPERACIONES, QR
+// ─────────────────────────────────────────────
+
+// GET /api/business/my-company/catalog
+// Lista los productos/servicios del catálogo de la empresa
+app.get('/api/business/my-company/catalog', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { page = 1, limit = 20, category } = req.query;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    let q = supabase
+      .from('business_catalog_items')
+      .select('*', { count: 'exact' })
+      .eq('company_id', company.id)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + parseInt(limit) - 1);
+
+    if (category) q = q.eq('category', category);
+
+    const { data, count, error } = await q;
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    res.json({ items: data || [], total: count || 0, page: parseInt(page), limit: parseInt(limit) });
+  } catch (err) {
+    console.error('[BUSINESS] catalog list error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// POST /api/business/my-company/catalog
+// Crear item del catálogo
+app.post('/api/business/my-company/catalog', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { name, description, price, currency = 'XAF', category, image_url, available = true, unit } = req.body;
+    if (!name || !price) return res.status(400).json({ error: 'MISSING_FIELDS', message: 'Nombre y precio son obligatorios' });
+
+    const { data, error } = await supabase
+      .from('business_catalog_items')
+      .insert({
+        company_id: company.id,
+        name: name.trim(),
+        description: description?.trim() || null,
+        price: parseFloat(price),
+        currency,
+        category: category?.trim() || null,
+        image_url: image_url || null,
+        available,
+        unit: unit?.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    logAudit && logAudit({ action: 'catalog_create', userId: req.user.id, companyId: company.id, itemId: data.id, ip: req.ip });
+    res.status(201).json({ item: data });
+  } catch (err) {
+    console.error('[BUSINESS] catalog create error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// PUT /api/business/my-company/catalog/:itemId
+// Actualizar item del catálogo
+app.put('/api/business/my-company/catalog/:itemId', auth, async (req, res) => {
+  try {
+    const { itemId } = req.params;
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { data: existing } = await supabase
+      .from('business_catalog_items')
+      .select('id')
+      .eq('id', itemId)
+      .eq('company_id', company.id)
+      .single();
+    if (!existing) return res.status(404).json({ error: 'NOT_FOUND', message: 'Item no encontrado' });
+
+    const { name, description, price, currency, category, image_url, available, unit } = req.body;
+    const updates = { updated_at: new Date().toISOString() };
+    if (name !== undefined) updates.name = name.trim();
+    if (description !== undefined) updates.description = description?.trim() || null;
+    if (price !== undefined) updates.price = parseFloat(price);
+    if (currency !== undefined) updates.currency = currency;
+    if (category !== undefined) updates.category = category?.trim() || null;
+    if (image_url !== undefined) updates.image_url = image_url || null;
+    if (available !== undefined) updates.available = available;
+    if (unit !== undefined) updates.unit = unit?.trim() || null;
+
+    const { data, error } = await supabase
+      .from('business_catalog_items')
+      .update(updates)
+      .eq('id', itemId)
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.json({ item: data });
+  } catch (err) {
+    console.error('[BUSINESS] catalog update error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// DELETE /api/business/my-company/catalog/:itemId
+// Eliminar item del catálogo
+app.delete('/api/business/my-company/catalog/:itemId', auth, async (req, res) => {
+  try {
+    const { itemId } = req.params;
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { error } = await supabase
+      .from('business_catalog_items')
+      .delete()
+      .eq('id', itemId)
+      .eq('company_id', company.id);
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[BUSINESS] catalog delete error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/directory/:id/catalog
+// Catálogo público de una empresa (para clientes)
+app.get('/api/business/directory/:id/catalog', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { category } = req.query;
+
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name')
+      .eq('id', id)
+      .eq('status', 'approved')
+      .eq('is_public', true)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'Empresa no encontrada' });
+
+    let q = supabase
+      .from('business_catalog_items')
+      .select('id, name, description, price, currency, category, image_url, available, unit')
+      .eq('company_id', company.id)
+      .eq('available', true)
+      .order('category', { ascending: true })
+      .order('name', { ascending: true });
+
+    if (category) q = q.eq('category', category);
+
+    const { data, error } = await q;
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    res.json({ tradeName: company.trade_name, items: data || [] });
+  } catch (err) {
+    console.error('[BUSINESS] public catalog error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/my-company/operations
+// Historial de operaciones de la empresa
+app.get('/api/business/my-company/operations', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { page = 1, limit = 20, type, status, start_date, end_date } = req.query;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    let q = supabase
+      .from('business_operations')
+      .select('*', { count: 'exact' })
+      .eq('company_id', company.id)
+      .order('created_at', { ascending: false })
+      .range(offset, offset + parseInt(limit) - 1);
+
+    if (type) q = q.eq('operation_type', type);
+    if (status) q = q.eq('status', status);
+    if (start_date) q = q.gte('created_at', start_date);
+    if (end_date) q = q.lte('created_at', end_date);
+
+    const { data, count, error } = await q;
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    // Calcular totales del periodo
+    const { data: totals } = await supabase.rpc('business_operations_summary', {
+      p_company_id: company.id,
+      p_start: start_date || null,
+      p_end: end_date || null,
+    }).catch(() => ({ data: null }));
+
+    res.json({
+      operations: data || [],
+      total: count || 0,
+      page: parseInt(page),
+      limit: parseInt(limit),
+      summary: totals || { total_revenue: 0, total_count: 0 },
+    });
+  } catch (err) {
+    console.error('[BUSINESS] operations list error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// POST /api/business/my-company/operations
+// Registrar nueva operación manual
+app.post('/api/business/my-company/operations', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { operation_type = 'sale', amount, currency = 'XAF', description, catalog_item_id, quantity = 1, customer_name, notes } = req.body;
+    if (!amount) return res.status(400).json({ error: 'MISSING_FIELDS', message: 'El importe es obligatorio' });
+
+    const { data, error } = await supabase
+      .from('business_operations')
+      .insert({
+        company_id: company.id,
+        operation_type,
+        amount: parseFloat(amount),
+        currency,
+        description: description?.trim() || null,
+        catalog_item_id: catalog_item_id || null,
+        quantity: parseInt(quantity),
+        customer_name: customer_name?.trim() || null,
+        notes: notes?.trim() || null,
+        status: 'completed',
+        created_by: req.user.id,
+      })
+      .select()
+      .single();
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.status(201).json({ operation: data });
+  } catch (err) {
+    console.error('[BUSINESS] operation create error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/my-company/qr
+// Genera datos para el QR de la empresa (deep link + metadatos)
+app.get('/api/business/my-company/qr', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name, slug, category_id, logo_url, phone, email')
+      .eq('owner_user_id', req.user.id)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'No tienes empresa registrada' });
+
+    const { data: category } = await supabase
+      .from('business_categories')
+      .select('name')
+      .eq('id', company.category_id)
+      .single();
+
+    const qrData = {
+      type: 'egchat_business',
+      version: 1,
+      companyId: company.id,
+      slug: company.slug,
+      tradeName: company.trade_name,
+      category: category?.name || null,
+      logo: company.logo_url,
+      deepLink: `egchat://business/company/${company.id}`,
+      webLink: `https://egchat-v2.vercel.app/business/company/${company.id}`,
+    };
+
+    res.json({ qrData, qrString: JSON.stringify(qrData) });
+  } catch (err) {
+    console.error('[BUSINESS] qr generate error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/directory/:id/qr
+// QR público de una empresa
+app.get('/api/business/directory/:id/qr', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name, slug, logo_url, category_id')
+      .eq('id', id)
+      .eq('status', 'approved')
+      .eq('is_public', true)
+      .single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'Empresa no encontrada' });
+
+    const qrData = {
+      type: 'egchat_business',
+      version: 1,
+      companyId: company.id,
+      slug: company.slug,
+      tradeName: company.trade_name,
+      deepLink: `egchat://business/company/${company.id}`,
+      webLink: `https://egchat-v2.vercel.app/business/company/${company.id}`,
+    };
+
+    res.json({ qrData, qrString: JSON.stringify(qrData) });
+  } catch (err) {
+    console.error('[BUSINESS] public qr error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
 module.exports = app;
