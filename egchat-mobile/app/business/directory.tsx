@@ -1,366 +1,321 @@
-// ══════════════════════════════════════════════════════════════════
-// EGCHAT BUSINESS — PHASE 4: DIRECTORIO PÚBLICO DE EMPRESAS
-// Búsqueda por texto, filtro por categoría y ciudad
-// ══════════════════════════════════════════════════════════════════
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+/**
+ * EGCHAT BUSINESS — DIRECTORIO PÚBLICO
+ * Diseño profesional con tarjetas modernas, filtros y búsqueda.
+ */
+import React, { useState, useCallback, useRef } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, TextInput,
-  ActivityIndicator, RefreshControl, Image, FlatList,
+  View, Text, FlatList, TouchableOpacity, TextInput,
+  ActivityIndicator, RefreshControl, StyleSheet, Animated,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 import { apiFetch } from '../../src/api';
-import { t } from '../../src/translations';
+import { useTranslation } from '../../src/context/LanguageContext';
 
-interface Category {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-}
+const { width } = Dimensions.get('window');
 
+const P = {
+  bg:        '#F5F7FA',
+  card:      '#FFFFFF',
+  brand:     '#FF6B2C',
+  brandSoft: '#FFF3EE',
+  text:      '#1A1D2E',
+  sub:       '#6B7280',
+  border:    '#E8ECF0',
+  divider:   '#F3F4F6',
+  green:     '#27AE60',
+  greenSoft: '#E8F8F0',
+};
+
+interface Category { id: string; name: string; icon: string; color: string }
 interface Company {
-  id: string;
-  trade_name: string;
-  legal_name: string | null;
-  city: string;
-  description: string | null;
-  logo_url: string | null;
-  cover_url: string | null;
-  phone: string | null;
-  email: string | null;
-  verified: boolean;
-  business_categories: { id: string; name: string; icon: string; color: string } | null;
+  id: string; trade_name: string; category_id: string; category_name?: string;
+  city?: string; description?: string; logo_url?: string; cover_url?: string;
+  verified: boolean; employee_count?: number;
 }
 
-const CITIES = ['Todas', 'Malabo', 'Bata', 'Ebebiyín', 'Aconibe', 'Añisoc', 'Luba', 'Evinayong'];
+// Genera iniciales y color de fondo para cuando no hay logo
+function getInitials(name: string) {
+  return name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function hashColor(str: string) {
+  const colors = ['#FF6B2C', '#4F7FFF', '#27AE60', '#7C5CFC', '#F59E0B', '#0ea5e9', '#d946ef', '#14b8a6'];
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = str.charCodeAt(i) + ((h << 5) - h);
+  return colors[Math.abs(h) % colors.length];
+}
 
-export default function BusinessDirectory() {
-  const [query, setQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedCity, setSelectedCity] = useState<string | null>(null);
-  const [categories, setCategories] = useState<Category[]>([]);
+export default function DirectoryScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [showCityPicker, setShowCityPicker] = useState(false);
-  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchTimeout = useRef<any>(null);
 
-  const loadCategories = async () => {
+  const fetchCompanies = useCallback(async (q: string, cat: string | null, p: number, isRefresh = false) => {
+    if (p === 1) { if (isRefresh) setRefreshing(true); else setLoading(true); }
+    else setLoadingMore(true);
     try {
-      const data = await apiFetch<Category[]>('/api/business/categories');
-      setCategories(data || []);
-    } catch {}
-  };
-
-  const loadCompanies = useCallback(
-    async (resetPage = true, currentQuery = query, catId = selectedCategory, city = selectedCity) => {
-      const p = resetPage ? 1 : page;
-      if (resetPage) setLoading(true);
-      else setLoadingMore(true);
-
-      try {
-        const params = new URLSearchParams({ page: String(p), limit: '20' });
-        if (currentQuery.trim()) params.set('q', currentQuery.trim());
-        if (catId) params.set('category', catId);
-        if (city && city !== 'Todas') params.set('city', city);
-
-        const data = await apiFetch<Company[]>(`/api/business/directory?${params}`);
-        const list = data || [];
-
-        if (resetPage) {
-          setCompanies(list);
-          setPage(2);
-        } else {
-          setCompanies((prev) => [...prev, ...list]);
-          setPage((prev) => prev + 1);
-        }
-        setHasMore(list.length === 20);
-      } catch {
-        if (resetPage) setCompanies([]);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
-      }
-    },
-    [page, query, selectedCategory, selectedCity]
-  );
-
-  useEffect(() => {
-    loadCategories();
-    loadCompanies(true);
+      const params = new URLSearchParams({ page: String(p), limit: '12' });
+      if (q) params.set('search', q);
+      if (cat) params.set('category', cat);
+      const res = await apiFetch<{ companies: Company[]; total: number }>(`/api/business/directory?${params}`);
+      const list = res.companies || [];
+      if (p === 1) setCompanies(list);
+      else setCompanies(prev => [...prev, ...list]);
+      setHasMore(list.length === 12);
+    } catch { /* silent */ }
+    finally { setLoading(false); setRefreshing(false); setLoadingMore(false); }
   }, []);
 
-  // Búsqueda con debounce
+  const fetchCategories = useCallback(async () => {
+    try {
+      const res = await apiFetch<{ categories?: Category[] } | Category[]>('/api/business/categories');
+      const list = Array.isArray(res) ? res : (res as any).categories || [];
+      setCategories(list);
+    } catch { /* silent */ }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    fetchCategories();
+    fetchCompanies('', null, 1);
+  }, []));
+
   const handleSearch = (text: string) => {
-    setQuery(text);
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    setSearch(text);
+    clearTimeout(searchTimeout.current);
     searchTimeout.current = setTimeout(() => {
-      loadCompanies(true, text, selectedCategory, selectedCity);
+      setPage(1); fetchCompanies(text, selectedCat, 1);
     }, 400);
   };
 
-  const handleCategoryFilter = (catId: string | null) => {
-    setSelectedCategory(catId);
-    loadCompanies(true, query, catId, selectedCity);
-  };
-
-  const handleCityFilter = (city: string | null) => {
-    setSelectedCity(city === 'Todas' ? null : city);
-    setShowCityPicker(false);
-    loadCompanies(true, query, selectedCategory, city === 'Todas' ? null : city);
+  const handleCat = (id: string | null) => {
+    setSelectedCat(id); setPage(1);
+    fetchCompanies(search, id, 1);
   };
 
   const handleLoadMore = () => {
-    if (!loadingMore && hasMore) {
-      loadCompanies(false);
-    }
+    if (!hasMore || loadingMore) return;
+    const next = page + 1; setPage(next);
+    fetchCompanies(search, selectedCat, next);
   };
 
-  const CompanyCard = ({ item }: { item: Company }) => (
-    <TouchableOpacity
-      onPress={() => router.push({ pathname: '/business/company', params: { id: item.id } })}
-      className="bg-white dark:bg-neutral-800 rounded-xl mb-3 overflow-hidden shadow-sm border border-neutral-100 dark:border-neutral-700"
-      activeOpacity={0.85}
-    >
-      {/* Cover */}
-      {item.cover_url ? (
-        <Image
-          source={{ uri: item.cover_url }}
-          className="w-full h-24"
-          resizeMode="cover"
-        />
-      ) : (
-        <View
-          className="w-full h-16"
-          style={{ backgroundColor: item.business_categories?.color || '#00B4E6' }}
-        >
-          <View className="flex-1 items-center justify-center">
-            <Text style={{ fontSize: 28 }}>{item.business_categories?.icon || '🏢'}</Text>
+  const renderCompany = ({ item, index }: { item: Company; index: number }) => {
+    const color = hashColor(item.id);
+    const initials = getInitials(item.trade_name);
+
+    return (
+      <TouchableOpacity
+        style={s.card}
+        onPress={() => router.push({ pathname: '/business/company', params: { id: item.id } })}
+        activeOpacity={0.92}
+      >
+        {/* Cover / color band */}
+        <View style={[s.cardCover, { backgroundColor: color + '15' }]}>
+          {/* Category badge */}
+          {item.category_name ? (
+            <View style={[s.catBadge, { backgroundColor: color + '20' }]}>
+              <Text style={[s.catBadgeText, { color }]}>{item.category_name}</Text>
+            </View>
+          ) : null}
+          {/* Verified badge */}
+          {item.verified && (
+            <View style={s.verifiedBadge}>
+              <Ionicons name="shield-checkmark" size={11} color={P.green} />
+              <Text style={s.verifiedText}>Verificada</Text>
+            </View>
+          )}
+        </View>
+
+        <View style={s.cardBody}>
+          {/* Logo / initials */}
+          <View style={[s.logoWrap, { backgroundColor: color }]}>
+            <Text style={s.logoText}>{initials}</Text>
+          </View>
+
+          <View style={s.cardInfo}>
+            <Text style={s.companyName} numberOfLines={1}>{item.trade_name}</Text>
+            {item.city ? (
+              <View style={s.cityRow}>
+                <Ionicons name="location-outline" size={12} color={P.sub} />
+                <Text style={s.cityText}>{item.city}</Text>
+              </View>
+            ) : null}
+            {item.description ? (
+              <Text style={s.desc} numberOfLines={2}>{item.description}</Text>
+            ) : null}
+          </View>
+
+          {/* Footer */}
+          <View style={s.cardFooter}>
+            <TouchableOpacity
+              style={s.contactBtn}
+              onPress={() => router.push({ pathname: '/business/company', params: { id: item.id } })}
+            >
+              <Ionicons name="chatbubble-outline" size={14} color={P.brand} />
+              <Text style={s.contactBtnText}>Contactar</Text>
+            </TouchableOpacity>
+            <Ionicons name="chevron-forward" size={16} color={P.border} />
           </View>
         </View>
-      )}
-
-      <View className="p-3">
-        <View className="flex-row items-start justify-between">
-          {/* Logo */}
-          {item.logo_url ? (
-            <Image
-              source={{ uri: item.logo_url }}
-              className="w-12 h-12 rounded-xl border-2 border-white dark:border-neutral-700 -mt-6"
-              resizeMode="cover"
-            />
-          ) : (
-            <View
-              className="w-12 h-12 rounded-xl -mt-6 items-center justify-center border-2 border-white dark:border-neutral-700"
-              style={{ backgroundColor: item.business_categories?.color || '#00B4E6' }}
-            >
-              <Text style={{ fontSize: 20 }}>{item.business_categories?.icon || '🏢'}</Text>
-            </View>
-          )}
-          {item.verified && (
-            <View className="flex-row items-center bg-green-50 dark:bg-green-900/30 px-2 py-0.5 rounded-full">
-              <Ionicons name="checkmark-circle" size={12} color="#10B981" />
-              <Text className="text-xs text-green-700 dark:text-green-400 ml-1 font-medium">
-                {t('bizVerified')}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        <Text className="text-base font-bold text-neutral-900 dark:text-white mt-1" numberOfLines={1}>
-          {item.trade_name}
-        </Text>
-
-        <View className="flex-row items-center mt-0.5">
-          <Text className="text-xs" style={{ color: item.business_categories?.color || '#00B4E6' }}>
-            {item.business_categories?.icon} {item.business_categories?.name}
-          </Text>
-          {item.city && (
-            <>
-              <Text className="text-neutral-400 mx-1">·</Text>
-              <Ionicons name="location-outline" size={11} color="#999" />
-              <Text className="text-xs text-neutral-500 dark:text-neutral-400 ml-0.5">{item.city}</Text>
-            </>
-          )}
-        </View>
-
-        {item.description && (
-          <Text className="text-xs text-neutral-600 dark:text-neutral-400 mt-1.5" numberOfLines={2}>
-            {item.description}
-          </Text>
-        )}
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-900" edges={['top']}>
+    <SafeAreaView style={s.safe}>
       {/* Header */}
-      <View className="px-4 pt-3 pb-2 bg-white dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700">
-        <View className="flex-row items-center mb-3">
-          <TouchableOpacity onPress={() => router.back()} className="mr-3">
-            <Ionicons name="arrow-back" size={24} color="#00B4E6" />
-          </TouchableOpacity>
-          <Text className="text-xl font-bold text-neutral-900 dark:text-white flex-1">
-            {t('bizDirectory')}
-          </Text>
-          <TouchableOpacity
-            onPress={() => setShowCityPicker(!showCityPicker)}
-            className="flex-row items-center bg-neutral-100 dark:bg-neutral-700 px-3 py-1.5 rounded-full"
-          >
-            <Ionicons name="location-outline" size={14} color="#00B4E6" />
-            <Text className="text-xs text-neutral-700 dark:text-neutral-300 ml-1">
-              {selectedCity || t('bizAllCities')}
-            </Text>
-            <Ionicons name="chevron-down" size={12} color="#999" className="ml-1" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Barra de búsqueda */}
-        <View className="flex-row items-center bg-neutral-100 dark:bg-neutral-700 rounded-xl px-3 py-2">
-          <Ionicons name="search-outline" size={18} color="#999" />
-          <TextInput
-            value={query}
-            onChangeText={handleSearch}
-            placeholder={t('bizSearchPlaceholder')}
-            placeholderTextColor="#999"
-            className="flex-1 ml-2 text-neutral-900 dark:text-white text-sm"
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
-          {query.length > 0 && (
-            <TouchableOpacity onPress={() => handleSearch('')}>
-              <Ionicons name="close-circle" size={18} color="#999" />
-            </TouchableOpacity>
-          )}
+      <View style={s.header}>
+        <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+          <Ionicons name="chevron-back" size={22} color={P.text} />
+        </TouchableOpacity>
+        <View style={s.headerText}>
+          <Text style={s.headerTitle}>Directorio de empresas</Text>
+          <Text style={s.headerSub}>{companies.length} empresas encontradas</Text>
         </View>
       </View>
 
-      {/* Picker de ciudad */}
-      {showCityPicker && (
-        <View className="bg-white dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700 px-4 py-2">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {CITIES.map((city) => (
-              <TouchableOpacity
-                key={city}
-                onPress={() => handleCityFilter(city)}
-                className={`mr-2 px-3 py-1.5 rounded-full border ${
-                  (selectedCity === city || (city === 'Todas' && !selectedCity))
-                    ? 'bg-[#00B4E6] border-[#00B4E6]'
-                    : 'border-neutral-300 dark:border-neutral-600'
-                }`}
-              >
-                <Text
-                  className={`text-xs font-medium ${
-                    (selectedCity === city || (city === 'Todas' && !selectedCity))
-                      ? 'text-white'
-                      : 'text-neutral-700 dark:text-neutral-300'
-                  }`}
-                >
-                  {city}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+      {/* Search bar */}
+      <View style={s.searchWrap}>
+        <View style={s.searchBar}>
+          <Ionicons name="search-outline" size={18} color={P.sub} />
+          <TextInput
+            style={s.searchInput}
+            value={search}
+            onChangeText={handleSearch}
+            placeholder="Buscar empresas..."
+            placeholderTextColor={P.sub}
+          />
+          {search ? (
+            <TouchableOpacity onPress={() => handleSearch('')}>
+              <Ionicons name="close-circle" size={18} color={P.sub} />
+            </TouchableOpacity>
+          ) : null}
         </View>
-      )}
+      </View>
 
-      {/* Filtros de categoría */}
-      <View className="bg-white dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 10, gap: 8 }}
-        >
-          <TouchableOpacity
-            onPress={() => handleCategoryFilter(null)}
-            className={`flex-row items-center px-3 py-1.5 rounded-full border ${
-              !selectedCategory
-                ? 'bg-[#00B4E6] border-[#00B4E6]'
-                : 'border-neutral-300 dark:border-neutral-600'
-            }`}
-          >
-            <Text className={`text-xs font-medium ${!selectedCategory ? 'text-white' : 'text-neutral-700 dark:text-neutral-300'}`}>
-              {t('bizAllCategories')}
-            </Text>
-          </TouchableOpacity>
-          {categories.map((cat) => (
+      {/* Category chips */}
+      <FlatList
+        data={[{ id: null as any, name: 'Todas', icon: '🏢', color: P.brand }, ...categories]}
+        keyExtractor={i => String(i.id)}
+        horizontal showsHorizontalScrollIndicator={false}
+        contentContainerStyle={s.chipList}
+        style={s.chipScroll}
+        renderItem={({ item }) => {
+          const active = selectedCat === item.id;
+          return (
             <TouchableOpacity
-              key={cat.id}
-              onPress={() => handleCategoryFilter(cat.id)}
-              className={`flex-row items-center px-3 py-1.5 rounded-full border ${
-                selectedCategory === cat.id
-                  ? 'border-[#00B4E6]'
-                  : 'border-neutral-300 dark:border-neutral-600'
-              }`}
-              style={selectedCategory === cat.id ? { backgroundColor: cat.color + '20', borderColor: cat.color } : {}}
+              style={[s.chip, active && { backgroundColor: item.color || P.brand, borderColor: item.color || P.brand }]}
+              onPress={() => handleCat(item.id)}
             >
-              <Text style={{ fontSize: 12 }}>{cat.icon}</Text>
-              <Text
-                className={`text-xs font-medium ml-1 ${
-                  selectedCategory === cat.id
-                    ? 'font-semibold'
-                    : 'text-neutral-700 dark:text-neutral-300'
-                }`}
-                style={selectedCategory === cat.id ? { color: cat.color } : {}}
-              >
-                {cat.name}
+              <Text style={s.chipIcon}>{item.icon}</Text>
+              <Text style={[s.chipText, active && { color: 'white', fontWeight: '700' }]}>
+                {item.name}
               </Text>
             </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+          );
+        }}
+      />
 
-      {/* Lista de empresas */}
+      {/* List */}
       {loading ? (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#00B4E6" />
-          <Text className="text-neutral-500 dark:text-neutral-400 mt-3 text-sm">{t('bizLoading')}</Text>
+        <View style={s.loadWrap}>
+          <ActivityIndicator size="large" color={P.brand} />
+          <Text style={s.loadText}>Buscando empresas...</Text>
         </View>
       ) : (
         <FlatList
           data={companies}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <CompanyCard item={item} />}
-          contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+          renderItem={renderCompany}
+          keyExtractor={i => i.id}
+          contentContainerStyle={s.list}
           refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                loadCompanies(true);
-              }}
-              tintColor="#00B4E6"
-            />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { setPage(1); fetchCompanies(search, selectedCat, 1, true); }} tintColor={P.brand} />
           }
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.3}
           ListEmptyComponent={
-            <View className="items-center py-20">
-              <Text style={{ fontSize: 48 }}>🔍</Text>
-              <Text className="text-neutral-500 dark:text-neutral-400 mt-4 text-center text-base font-medium">
-                {t('bizNoResults')}
-              </Text>
-              <Text className="text-neutral-400 dark:text-neutral-500 text-sm text-center mt-1">
-                {t('bizNoResultsHint')}
-              </Text>
+            <View style={s.emptyWrap}>
+              <View style={s.emptyIcon}>
+                <Ionicons name="business-outline" size={48} color={P.border} />
+              </View>
+              <Text style={s.emptyTitle}>Sin resultados</Text>
+              <Text style={s.emptySub}>Prueba con otra búsqueda o categoría</Text>
             </View>
           }
-          ListFooterComponent={
-            loadingMore ? (
-              <View className="py-4 items-center">
-                <ActivityIndicator size="small" color="#00B4E6" />
-              </View>
-            ) : null
-          }
+          ListFooterComponent={loadingMore ? <ActivityIndicator color={P.brand} style={{ marginVertical: 16 }} /> : null}
         />
       )}
     </SafeAreaView>
   );
 }
+
+const s = StyleSheet.create({
+  safe:        { flex: 1, backgroundColor: P.bg },
+
+  // Header
+  header:      { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: P.card, borderBottomWidth: 1, borderBottomColor: P.border, gap: 10 },
+  backBtn:     { width: 36, height: 36, borderRadius: 10, backgroundColor: P.divider, alignItems: 'center', justifyContent: 'center' },
+  headerText:  { flex: 1 },
+  headerTitle: { fontSize: 18, fontWeight: '800', color: P.text },
+  headerSub:   { fontSize: 12, color: P.sub, marginTop: 1 },
+
+  // Search
+  searchWrap:  { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: P.card, borderBottomWidth: 1, borderBottomColor: P.border },
+  searchBar:   { flexDirection: 'row', alignItems: 'center', backgroundColor: P.bg, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 10, borderWidth: 1.5, borderColor: P.border },
+  searchInput: { flex: 1, fontSize: 15, color: P.text, padding: 0 },
+
+  // Chips
+  chipScroll:  { flexGrow: 0, backgroundColor: P.card, borderBottomWidth: 1, borderBottomColor: P.border },
+  chipList:    { paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
+  chip:        { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: P.bg, borderWidth: 1.5, borderColor: P.border, gap: 6 },
+  chipIcon:    { fontSize: 14 },
+  chipText:    { fontSize: 13, color: P.sub, fontWeight: '500' },
+
+  // List
+  list:        { padding: 14, gap: 14, paddingBottom: 32 },
+  loadWrap:    { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  loadText:    { color: P.sub, fontSize: 14 },
+
+  // Card
+  card: {
+    backgroundColor: P.card, borderRadius: 20, overflow: 'hidden',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 12, elevation: 4,
+  },
+  cardCover:   { height: 70, position: 'relative', flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', padding: 10 },
+  catBadge:    { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  catBadgeText:{ fontSize: 11, fontWeight: '600' },
+  verifiedBadge:{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: P.greenSoft, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
+  verifiedText: { fontSize: 11, fontWeight: '600', color: P.green },
+
+  cardBody:    { padding: 14, gap: 10 },
+  logoWrap:    { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: -36, borderWidth: 3, borderColor: P.card },
+  logoText:    { color: 'white', fontSize: 18, fontWeight: '800' },
+
+  cardInfo:    { gap: 4 },
+  companyName: { fontSize: 17, fontWeight: '800', color: P.text },
+  cityRow:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cityText:    { fontSize: 12, color: P.sub },
+  desc:        { fontSize: 13, color: P.sub, lineHeight: 18 },
+
+  cardFooter:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8, borderTopWidth: 1, borderTopColor: P.divider },
+  contactBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: P.brandSoft, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
+  contactBtnText: { fontSize: 13, fontWeight: '600', color: P.brand },
+
+  // Empty
+  emptyWrap:   { alignItems: 'center', paddingVertical: 60, gap: 12 },
+  emptyIcon:   { width: 80, height: 80, borderRadius: 24, backgroundColor: P.divider, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle:  { fontSize: 17, fontWeight: '700', color: P.text },
+  emptySub:    { fontSize: 14, color: P.sub, textAlign: 'center', paddingHorizontal: 32 },
+});

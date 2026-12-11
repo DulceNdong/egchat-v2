@@ -1,333 +1,340 @@
-// ══════════════════════════════════════════════════════════════════
-// EGCHAT BUSINESS — PHASE 4: PERFIL PÚBLICO DE EMPRESA
-// Ruta: /business/company?id=<companyId>
-// ══════════════════════════════════════════════════════════════════
-import React, { useState, useEffect } from 'react';
+/**
+ * EGCHAT BUSINESS — PERFIL PÚBLICO DE EMPRESA
+ * Diseño moderno con header de color, logo de iniciales, catálogo y contacto.
+ */
+import React, { useEffect, useState, useRef } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, Image,
-  ActivityIndicator, Linking, Share, Alert,
+  View, Text, TouchableOpacity, ScrollView, ActivityIndicator,
+  Linking, StyleSheet, Share, Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
 import { apiFetch } from '../../src/api';
-import { t } from '../../src/translations';
+import { useTranslation } from '../../src/context/LanguageContext';
+import { useAuthStore } from '../../src/stores/authStore';
 
-interface CompanyDetail {
-  id: string;
-  trade_name: string;
-  legal_name: string | null;
-  category_id: string;
-  city: string;
-  address: string | null;
-  description: string | null;
-  logo_url: string | null;
-  cover_url: string | null;
-  phone: string | null;
-  email: string | null;
-  website: string | null;
-  verified: boolean;
-  created_at: string;
-  business_categories: { id: string; name: string; icon: string; color: string } | null;
+const P = {
+  bg: '#F5F7FA', card: '#FFFFFF', brand: '#FF6B2C', brandSoft: '#FFF3EE',
+  text: '#1A1D2E', sub: '#6B7280', border: '#E8ECF0', divider: '#F3F4F6',
+  green: '#27AE60', greenSoft: '#E8F8F0', blue: '#4F7FFF', blueSoft: '#EEF3FF',
+  amber: '#F59E0B', amberSoft: '#FFF8E6',
+};
+
+function hashColor(str: string) {
+  const colors = ['#FF6B2C', '#4F7FFF', '#27AE60', '#7C5CFC', '#F59E0B', '#0ea5e9', '#d946ef', '#14b8a6'];
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = str.charCodeAt(i) + ((h << 5) - h);
+  return colors[Math.abs(h) % colors.length];
+}
+function getInitials(name: string) {
+  return name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
-interface ContactInfo {
-  companyId: string;
-  tradeName: string;
-  phone: string | null;
-  email: string | null;
-  owner: { id: string; name: string; phone: string; avatar: string | null } | null;
+interface Company {
+  id: string; trade_name: string; legal_name?: string; description?: string;
+  city?: string; address?: string; phone?: string; email?: string; website?: string;
+  category_id?: string; category_name?: string; logo_url?: string; cover_url?: string;
+  verified: boolean; created_at?: string; owner_user_id?: string;
+}
+interface CatalogItem {
+  id: string; name: string; price: number; currency: string;
+  category?: string; available: boolean; unit?: string; description?: string;
 }
 
-export default function CompanyProfile() {
+export default function CompanyScreen() {
+  const { t } = useTranslation();
+  const { token } = useAuthStore();
+  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [company, setCompany] = useState<CompanyDetail | null>(null);
-  const [contact, setContact] = useState<ContactInfo | null>(null);
+
+  const [company, setCompany] = useState<Company | null>(null);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [contacting, setContacting] = useState(false);
 
+  // Header color from company id
+  const color = id ? hashColor(id) : P.brand;
+  const initials = company ? getInitials(company.trade_name) : '?';
+
+  // Fade-in animation
+  const fadeAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!id) return;
+    if (!loading) Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
+  }, [loading]);
+
+  useEffect(() => {
     const load = async () => {
       try {
-        const [companyData, contactData] = await Promise.all([
-          apiFetch<CompanyDetail>(`/api/business/directory/${id}`),
-          apiFetch<ContactInfo>(`/api/business/directory/${id}/contact`).catch(() => null),
+        const [coRes, catRes] = await Promise.all([
+          apiFetch<Company>(`/api/business/directory/${id}`),
+          apiFetch<{ items: CatalogItem[] }>(`/api/business/directory/${id}/catalog`),
         ]);
-        setCompany(companyData);
-        setContact(contactData);
-      } catch (err) {
-        console.error('[COMPANY] error:', err);
-      } finally {
-        setLoading(false);
-      }
+        setCompany(coRes);
+        setCatalog(catRes.items || []);
+      } catch { /* silent */ }
+      finally { setLoading(false); }
     };
-    load();
+    if (id) load();
   }, [id]);
 
   const handleContact = async () => {
-    if (!contact?.owner) {
-      Alert.alert(t('bizContactBusiness'), t('bizContactUnavailable'));
-      return;
-    }
+    if (!token || !company) return;
     setContacting(true);
     try {
-      // Buscar o crear chat con el dueño de la empresa
-      const result = await apiFetch<{ chat_id: string }>('/api/chats', {
+      const res = await apiFetch<{ chatId?: string }>('/api/chats', {
         method: 'POST',
-        body: JSON.stringify({ user_id: contact.owner.id }),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: company.owner_user_id }),
       });
-      if (result?.chat_id) {
-        router.push({ pathname: '/chat/[id]', params: { id: result.chat_id } });
-      }
-    } catch (err: any) {
-      // Si el chat ya existe, el API devuelve el existente
-      const chatId = err?.response?.data?.chat_id;
-      if (chatId) {
-        router.push({ pathname: '/chat/[id]', params: { id: chatId } });
-      } else {
-        Alert.alert('Error', t('bizContactError'));
-      }
-    } finally {
-      setContacting(false);
-    }
+      if (res.chatId) router.push({ pathname: '/chat/[id]', params: { id: res.chatId } } as any);
+    } catch { /* silent */ }
+    finally { setContacting(false); }
   };
 
-  const handleShare = async () => {
+  const handleShare = () => {
     if (!company) return;
-    try {
-      await Share.share({
-        message: `${company.trade_name} — ${company.city}\n${company.description || ''}\nEncuéntranos en EGChat Business`,
-        title: company.trade_name,
-      });
-    } catch {}
-  };
-
-  const handleCall = () => {
-    const phone = company?.phone || contact?.phone;
-    if (phone) Linking.openURL(`tel:${phone}`);
-  };
-
-  const handleEmail = () => {
-    const email = company?.email || contact?.email;
-    if (email) Linking.openURL(`mailto:${email}`);
-  };
-
-  const handleWebsite = () => {
-    if (company?.website) Linking.openURL(company.website);
+    Share.share({
+      message: `${company.trade_name}\nhttps://egchat-v2.vercel.app/business/company/${id}`,
+      title: company.trade_name,
+    });
   };
 
   if (loading) {
     return (
-      <View className="flex-1 bg-white dark:bg-neutral-900 items-center justify-center">
-        <ActivityIndicator size="large" color="#00B4E6" />
-      </View>
+      <SafeAreaView style={{ flex: 1, backgroundColor: P.bg, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color={P.brand} />
+      </SafeAreaView>
     );
   }
 
   if (!company) {
     return (
-      <View className="flex-1 bg-white dark:bg-neutral-900 items-center justify-center p-6">
-        <Text style={{ fontSize: 48 }}>😕</Text>
-        <Text className="text-neutral-700 dark:text-neutral-300 text-lg font-semibold mt-4 text-center">
-          {t('bizCompanyNotFound')}
-        </Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-[#00B4E6] px-6 py-3 rounded-xl">
-          <Text className="text-white font-semibold">{t('bizGoDirectory')}</Text>
+      <SafeAreaView style={{ flex: 1, backgroundColor: P.bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+        <Ionicons name="business-outline" size={64} color="#d1d5db" />
+        <Text style={{ fontSize: 18, fontWeight: '700', color: P.text, marginTop: 16 }}>Empresa no encontrada</Text>
+        <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 20, backgroundColor: P.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14 }}>
+          <Text style={{ color: 'white', fontWeight: '700' }}>Volver</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
-  const categoryColor = company.business_categories?.color || '#00B4E6';
+  // Group catalog by category
+  const catalogGroups = catalog.reduce<Record<string, CatalogItem[]>>((acc, item) => {
+    const key = item.category || 'General';
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(item);
+    return acc;
+  }, {});
 
   return (
-    <SafeAreaView className="flex-1 bg-neutral-50 dark:bg-neutral-900" edges={['top']}>
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-
-        {/* Cover */}
-        <View className="relative">
-          {company.cover_url ? (
-            <Image
-              source={{ uri: company.cover_url }}
-              className="w-full h-48"
-              resizeMode="cover"
-            />
-          ) : (
-            <View className="w-full h-40 items-center justify-center" style={{ backgroundColor: categoryColor }}>
-              <Text style={{ fontSize: 56 }}>{company.business_categories?.icon || '🏢'}</Text>
+    <SafeAreaView style={s.safe} edges={['top']}>
+      <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+        <ScrollView bounces showsVerticalScrollIndicator={false}>
+          {/* ── Hero header ── */}
+          <LinearGradient colors={[color, color + 'CC']} style={s.hero}>
+            {/* Nav */}
+            <View style={s.heroNav}>
+              <TouchableOpacity style={s.heroBtn} onPress={() => router.back()}>
+                <Ionicons name="chevron-back" size={20} color="white" />
+              </TouchableOpacity>
+              <TouchableOpacity style={s.heroBtn} onPress={handleShare}>
+                <Ionicons name="share-outline" size={20} color="white" />
+              </TouchableOpacity>
             </View>
-          )}
 
-          {/* Back + Share buttons */}
-          <View className="absolute top-3 left-0 right-0 flex-row items-center justify-between px-4">
-            <TouchableOpacity
-              onPress={() => router.back()}
-              className="bg-black/40 w-9 h-9 rounded-full items-center justify-center"
-            >
-              <Ionicons name="arrow-back" size={20} color="#fff" />
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleShare}
-              className="bg-black/40 w-9 h-9 rounded-full items-center justify-center"
-            >
-              <Ionicons name="share-outline" size={20} color="#fff" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Logo + nombre */}
-        <View className="bg-white dark:bg-neutral-800 px-4 pb-4">
-          <View className="flex-row items-end -mt-7 mb-3">
-            {company.logo_url ? (
-              <Image
-                source={{ uri: company.logo_url }}
-                className="w-20 h-20 rounded-2xl border-4 border-white dark:border-neutral-800"
-                resizeMode="cover"
-              />
-            ) : (
-              <View
-                className="w-20 h-20 rounded-2xl border-4 border-white dark:border-neutral-800 items-center justify-center"
-                style={{ backgroundColor: categoryColor }}
-              >
-                <Text style={{ fontSize: 36 }}>{company.business_categories?.icon || '🏢'}</Text>
-              </View>
-            )}
-            {company.verified && (
-              <View className="ml-2 mb-1 flex-row items-center bg-green-50 dark:bg-green-900/30 px-2 py-1 rounded-full">
-                <Ionicons name="checkmark-circle" size={14} color="#10B981" />
-                <Text className="text-xs text-green-700 dark:text-green-400 ml-1 font-semibold">{t('bizVerified')}</Text>
-              </View>
-            )}
-          </View>
-
-          <Text className="text-2xl font-bold text-neutral-900 dark:text-white">{company.trade_name}</Text>
-          {company.legal_name && company.legal_name !== company.trade_name && (
-            <Text className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">{company.legal_name}</Text>
-          )}
-
-          <View className="flex-row items-center mt-1.5 flex-wrap">
-            <View className="flex-row items-center mr-3">
-              <Text style={{ fontSize: 14, color: categoryColor }}>{company.business_categories?.icon}</Text>
-              <Text className="text-sm font-medium ml-1" style={{ color: categoryColor }}>
-                {company.business_categories?.name}
-              </Text>
+            {/* Logo */}
+            <View style={[s.heroLogo, { borderColor: color }]}>
+              <Text style={s.heroLogoText}>{initials}</Text>
             </View>
-            {company.city && (
-              <View className="flex-row items-center">
-                <Ionicons name="location-outline" size={14} color="#999" />
-                <Text className="text-sm text-neutral-500 dark:text-neutral-400 ml-0.5">{company.city}</Text>
+
+            {/* Name + verified */}
+            <View style={s.heroMeta}>
+              {company.verified && (
+                <View style={s.verifiedPill}>
+                  <Ionicons name="shield-checkmark" size={12} color={P.green} />
+                  <Text style={s.verifiedText}>Verificada</Text>
+                </View>
+              )}
+              <Text style={s.heroName}>{company.trade_name}</Text>
+              {company.category_name && (
+                <View style={s.categoryPill}>
+                  <Text style={s.categoryText}>{company.category_name}</Text>
+                </View>
+              )}
+              {company.city && (
+                <View style={s.locationRow}>
+                  <Ionicons name="location-outline" size={13} color="rgba(255,255,255,0.75)" />
+                  <Text style={s.locationText}>{company.city}</Text>
+                </View>
+              )}
+            </View>
+          </LinearGradient>
+
+          {/* ── Action buttons ── */}
+          <View style={s.actionRow}>
+            {token ? (
+              <TouchableOpacity style={[s.actionBtn, { backgroundColor: P.brand }]} onPress={handleContact} disabled={contacting}>
+                {contacting ? <ActivityIndicator color="white" size="small" /> : <Ionicons name="chatbubble-ellipses" size={18} color="white" />}
+                <Text style={s.actionBtnText}>Enviar mensaje</Text>
+              </TouchableOpacity>
+            ) : null}
+            {company.phone ? (
+              <TouchableOpacity style={[s.actionBtn, { backgroundColor: P.green, flex: token ? 0.5 : 1 }]} onPress={() => Linking.openURL(`tel:${company.phone}`)}>
+                <Ionicons name="call" size={18} color="white" />
+                <Text style={s.actionBtnText}>Llamar</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <View style={s.body}>
+            {/* About */}
+            {company.description && (
+              <View style={s.section}>
+                <SectionTitle icon="information-circle-outline" title="Sobre la empresa" color={P.blue} />
+                <Text style={s.descText}>{company.description}</Text>
+              </View>
+            )}
+
+            {/* Contact info */}
+            <View style={s.section}>
+              <SectionTitle icon="call-outline" title="Información de contacto" color={P.brand} />
+              <View style={s.infoCard}>
+                {company.phone && (
+                  <InfoRow icon="call-outline" label="Teléfono" value={company.phone} color={P.green}
+                    onPress={() => Linking.openURL(`tel:${company.phone}`)} />
+                )}
+                {company.email && (
+                  <InfoRow icon="mail-outline" label="Email" value={company.email} color={P.blue}
+                    onPress={() => Linking.openURL(`mailto:${company.email}`)} />
+                )}
+                {company.address && (
+                  <InfoRow icon="location-outline" label="Dirección" value={company.address} color={P.brand} />
+                )}
+                {company.website && (
+                  <InfoRow icon="globe-outline" label="Web" value={company.website} color="#0ea5e9"
+                    onPress={() => Linking.openURL(company.website!.startsWith('http') ? company.website! : `https://${company.website}`)} />
+                )}
+                {company.created_at && (
+                  <InfoRow icon="calendar-outline" label="Miembro desde"
+                    value={new Date(company.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long' })}
+                    color={P.sub} />
+                )}
+              </View>
+            </View>
+
+            {/* Catalog */}
+            {catalog.length > 0 && (
+              <View style={s.section}>
+                <SectionTitle icon="cube-outline" title={`Catálogo (${catalog.length})`} color={P.amber} />
+                {Object.entries(catalogGroups).map(([group, items]) => (
+                  <View key={group} style={s.catalogGroup}>
+                    {Object.keys(catalogGroups).length > 1 && (
+                      <Text style={s.catalogGroupTitle}>{group}</Text>
+                    )}
+                    {items.map((item) => (
+                      <View key={item.id} style={s.catalogItem}>
+                        <View style={[s.catalogItemIcon, { backgroundColor: P.amberSoft }]}>
+                          <Ionicons name="cube-outline" size={18} color={P.amber} />
+                        </View>
+                        <View style={s.catalogItemInfo}>
+                          <Text style={s.catalogItemName}>{item.name}</Text>
+                          {item.description && <Text style={s.catalogItemDesc} numberOfLines={1}>{item.description}</Text>}
+                          {item.unit && <Text style={s.catalogItemUnit}>Por {item.unit}</Text>}
+                        </View>
+                        <View style={s.catalogItemPrice}>
+                          <Text style={s.priceValue}>{item.price.toLocaleString()}</Text>
+                          <Text style={s.priceCurrency}>{item.currency}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ))}
               </View>
             )}
           </View>
 
-          {/* Botón principal — Contactar */}
-          <TouchableOpacity
-            onPress={handleContact}
-            disabled={contacting || !contact?.owner}
-            className={`mt-4 py-3.5 rounded-xl flex-row items-center justify-center ${
-              contact?.owner ? 'bg-[#00B4E6]' : 'bg-neutral-200 dark:bg-neutral-700'
-            }`}
-          >
-            {contacting ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="chatbubble-outline" size={18} color={contact?.owner ? '#fff' : '#999'} />
-                <Text
-                  className={`ml-2 font-semibold ${contact?.owner ? 'text-white' : 'text-neutral-500'}`}
-                >
-                  {t('bizSendMessage')}
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        {/* Descripción */}
-        {company.description && (
-          <View className="mt-2 bg-white dark:bg-neutral-800 px-4 py-4">
-            <Text className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-2">
-              {t('bizAbout')}
-            </Text>
-            <Text className="text-sm text-neutral-600 dark:text-neutral-400 leading-5">
-              {company.description}
-            </Text>
-          </View>
-        )}
-
-        {/* Info de contacto */}
-        <View className="mt-2 bg-white dark:bg-neutral-800 px-4 py-4">
-          <Text className="text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-3">
-            {t('bizContactInfo')}
-          </Text>
-
-          {(company.address || company.city) && (
-            <TouchableOpacity className="flex-row items-center py-2.5 border-b border-neutral-100 dark:border-neutral-700">
-              <View className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-900/20 items-center justify-center mr-3">
-                <Ionicons name="location-outline" size={18} color="#00B4E6" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-xs text-neutral-500 dark:text-neutral-400">{t('bizAddressLabel')}</Text>
-                <Text className="text-sm text-neutral-800 dark:text-neutral-200 mt-0.5">
-                  {[company.address, company.city].filter(Boolean).join(', ')}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          )}
-
-          {company.phone && (
-            <TouchableOpacity onPress={handleCall} className="flex-row items-center py-2.5 border-b border-neutral-100 dark:border-neutral-700">
-              <View className="w-9 h-9 rounded-full bg-green-50 dark:bg-green-900/20 items-center justify-center mr-3">
-                <Ionicons name="call-outline" size={18} color="#10B981" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-xs text-neutral-500 dark:text-neutral-400">{t('bizPhone')}</Text>
-                <Text className="text-sm text-[#00B4E6] mt-0.5">{company.phone}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#ccc" />
-            </TouchableOpacity>
-          )}
-
-          {company.email && (
-            <TouchableOpacity onPress={handleEmail} className="flex-row items-center py-2.5 border-b border-neutral-100 dark:border-neutral-700">
-              <View className="w-9 h-9 rounded-full bg-purple-50 dark:bg-purple-900/20 items-center justify-center mr-3">
-                <Ionicons name="mail-outline" size={18} color="#8B5CF6" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-xs text-neutral-500 dark:text-neutral-400">{t('bizEmail')}</Text>
-                <Text className="text-sm text-[#00B4E6] mt-0.5">{company.email}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#ccc" />
-            </TouchableOpacity>
-          )}
-
-          {company.website && (
-            <TouchableOpacity onPress={handleWebsite} className="flex-row items-center py-2.5">
-              <View className="w-9 h-9 rounded-full bg-orange-50 dark:bg-orange-900/20 items-center justify-center mr-3">
-                <Ionicons name="globe-outline" size={18} color="#F59E0B" />
-              </View>
-              <View className="flex-1">
-                <Text className="text-xs text-neutral-500 dark:text-neutral-400">{t('bizWebsite')}</Text>
-                <Text className="text-sm text-[#00B4E6] mt-0.5" numberOfLines={1}>{company.website}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color="#ccc" />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* Miembro desde */}
-        <View className="mt-2 bg-white dark:bg-neutral-800 px-4 py-4 mb-6">
-          <View className="flex-row items-center">
-            <Ionicons name="calendar-outline" size={16} color="#999" />
-            <Text className="text-xs text-neutral-500 dark:text-neutral-400 ml-2">
-              {t('bizMemberSince')} {new Date(company.created_at).toLocaleDateString('es-GQ', {
-                year: 'numeric', month: 'long',
-              })}
-            </Text>
-          </View>
-        </View>
-      </ScrollView>
+          <View style={{ height: 40 }} />
+        </ScrollView>
+      </Animated.View>
     </SafeAreaView>
   );
 }
+
+function SectionTitle({ icon, title, color }: { icon: string; title: string; color: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: color + '15', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon as any} size={16} color={color} />
+      </View>
+      <Text style={{ fontSize: 15, fontWeight: '700', color: P.text }}>{title}</Text>
+    </View>
+  );
+}
+
+function InfoRow({ icon, label, value, color, onPress }: { icon: string; label: string; value: string; color: string; onPress?: () => void }) {
+  const Wrap = onPress ? TouchableOpacity : View;
+  return (
+    <Wrap style={s.infoRow} onPress={onPress}>
+      <View style={[s.infoIcon, { backgroundColor: color + '15' }]}>
+        <Ionicons name={icon as any} size={16} color={color} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.infoLabel}>{label}</Text>
+        <Text style={[s.infoValue, onPress && { color }]} numberOfLines={2}>{value}</Text>
+      </View>
+      {onPress && <Ionicons name="chevron-forward" size={16} color={P.border} />}
+    </Wrap>
+  );
+}
+
+const s = StyleSheet.create({
+  safe:         { flex: 1, backgroundColor: P.bg },
+
+  // Hero
+  hero:         { paddingBottom: 24 },
+  heroNav:      { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 },
+  heroBtn:      { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.2)', alignItems: 'center', justifyContent: 'center' },
+  heroLogo:     { width: 76, height: 76, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.95)', alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderWidth: 3, marginBottom: 12 },
+  heroLogoText: { fontSize: 26, fontWeight: '900', color: P.text },
+  heroMeta:     { alignItems: 'center', paddingHorizontal: 24, gap: 6 },
+  verifiedPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: P.greenSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  verifiedText: { fontSize: 11, fontWeight: '700', color: P.green },
+  heroName:     { fontSize: 24, fontWeight: '900', color: 'white', textAlign: 'center' },
+  categoryPill: { backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 20 },
+  categoryText: { fontSize: 12, color: 'rgba(255,255,255,0.9)', fontWeight: '600' },
+  locationRow:  { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  locationText: { fontSize: 13, color: 'rgba(255,255,255,0.75)' },
+
+  // Actions
+  actionRow:    { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 14, backgroundColor: P.card, borderBottomWidth: 1, borderBottomColor: P.border },
+  actionBtn:    { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14 },
+  actionBtnText:{ color: 'white', fontWeight: '700', fontSize: 15 },
+
+  // Body
+  body:         { padding: 16, gap: 20 },
+  section:      {},
+  descText:     { fontSize: 14, color: P.sub, lineHeight: 22 },
+
+  // Info card
+  infoCard:     { backgroundColor: P.card, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: P.border },
+  infoRow:      { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: 1, borderTopColor: P.divider },
+  infoIcon:     { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  infoLabel:    { fontSize: 11, color: P.sub, fontWeight: '500', marginBottom: 1 },
+  infoValue:    { fontSize: 14, color: P.text, fontWeight: '600' },
+
+  // Catalog
+  catalogGroup: { backgroundColor: P.card, borderRadius: 16, overflow: 'hidden', marginBottom: 10, borderWidth: 1, borderColor: P.border },
+  catalogGroupTitle: { fontSize: 12, fontWeight: '700', color: P.sub, textTransform: 'uppercase', letterSpacing: 0.5, padding: 12, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: P.divider },
+  catalogItem:  { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12, borderTopWidth: 1, borderTopColor: P.divider },
+  catalogItemIcon: { width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  catalogItemInfo: { flex: 1 },
+  catalogItemName: { fontSize: 14, fontWeight: '700', color: P.text },
+  catalogItemDesc: { fontSize: 12, color: P.sub, marginTop: 1 },
+  catalogItemUnit: { fontSize: 11, color: P.sub, marginTop: 1 },
+  catalogItemPrice:{ alignItems: 'flex-end' },
+  priceValue:   { fontSize: 15, fontWeight: '800', color: P.amber },
+  priceCurrency:{ fontSize: 11, color: P.sub },
+});
