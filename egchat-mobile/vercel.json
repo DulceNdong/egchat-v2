@@ -1,9 +1,11 @@
 {
   "installCommand": "npm install --legacy-peer-deps",
-  "buildCommand": "npx expo export --platform web --output-dir dist && mkdir -p dist/business && cp public/business/index.html dist/business/index.html",
+  "buildCommand": "npx expo export --platform web --output-dir dist && mkdir -p dist/business && cp public/business/index.html dist/business/index.html && mkdir -p dist/admin && cp public/admin/index.html dist/admin/index.html && cp public/admin/business.html dist/admin/business.html",
   "outputDirectory": "dist",
   "framework": null,
   "rewrites": [
+    { "source": "/admin/business", "destination": "/admin/business.html" },
+    { "source": "/admin/business/", "destination": "/admin/business.html" },
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/admin/(.*)", "destination": "/admin/index.html" },
     { "source": "/business", "destination": "/business/index.html" },
