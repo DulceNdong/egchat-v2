@@ -16,7 +16,7 @@ import QRCode from 'react-native-qrcode-svg';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system';
 import { apiFetch } from '../../src/api';
-import { useTranslation } from '../../src/hooks/useTranslation';
+import { useTranslation } from '../../src/context/LanguageContext';
 import { useAuthStore } from '../../src/stores/authStore';
 
 interface QrData {
