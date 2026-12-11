@@ -269,12 +269,30 @@ export default function BusinessIndexScreen() {
               {company.trade_name} ya aparece en el directorio de negocios de EGChat.
             </Text>
           </View>
+
+          {/* Botones principales — Phase 3 */}
           <TouchableOpacity
-            style={[s.mainBtn, { backgroundColor: Colors.brand }]}
+            style={[s.mainBtn, { backgroundColor: Colors.brand, marginBottom: 12 }]}
+            onPress={() => router.push('/business/dashboard')}
+            activeOpacity={0.85}
+          >
+            <Text style={s.mainBtnText}>{tr('bizMyPanel')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.mainBtn, { backgroundColor: '#8B5CF6', marginBottom: 12 }]}
+            onPress={() => router.push('/business/admin-panel')}
+            activeOpacity={0.85}
+          >
+            <Text style={s.mainBtnText}>{tr('bizAdminPanel')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[s.mainBtn, { backgroundColor: '#6B7280' }]}
             onPress={() => router.push('/business/status')}
             activeOpacity={0.85}
           >
-            <Text style={s.mainBtnText}>Ver estado</Text>
+            <Text style={s.mainBtnText}>{tr('bizViewStatus')}</Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
