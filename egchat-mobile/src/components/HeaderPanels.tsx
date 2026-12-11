@@ -3,16 +3,17 @@
 // Panel de Notificaciones + Menú hamburguesa + Modal Clima
 // Fiel a la versión web
 // ══════════════════════════════════════════════════════════════════
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { AppNotification } from '../store/appStore';
 export type { AppNotification };
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  Modal, Pressable, Alert, Image, Animated, Dimensions,
+  Modal, Pressable, Alert, Image, Dimensions, BackHandler, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle, Line, Rect, Polyline, Polygon } from 'react-native-svg';
 import { router } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import { authAPI } from '../api';
 import { Colors, Spacing, BorderRadius, FontSize, FontWeight, Shadow } from '../theme';
 import { useTranslation } from '../context/LanguageContext';
@@ -358,20 +359,20 @@ export const HamburgerMenu = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
-  const scaleAnim = useRef(new Animated.Value(0.92)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const isFocused = useIsFocused();
 
   useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.timing(scaleAnim, { toValue: 1, duration: 140, useNativeDriver: true }),
-        Animated.timing(opacityAnim, { toValue: 1, duration: 140, useNativeDriver: true }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0.92);
-      opacityAnim.setValue(0);
+    if (Platform.OS !== 'android' || !visible) return;
+    if (!isFocused) {
+      onClose();
+      return;
     }
-  }, [visible, scaleAnim, opacityAnim]);
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [visible, isFocused, onClose]);
 
   const initials = user?.full_name
     ?.split(' ').filter(Boolean).map((w: string) => w[0].toUpperCase()).slice(0, 2).join('') || 'EG';
@@ -393,11 +394,11 @@ export const HamburgerMenu = ({
       switch (id) {
         case 'escanear-qr':    router.push('/_qr-scanner' as any); break;
         case 'perfil':         router.push('/ajustes/perfil' as any); break;
-        case 'nuevo-contacto': router.push('/contacts' as any); break;
+        case 'nuevo-contacto': router.push('/contacts?action=add' as any); break;
         case 'crear-grupo':    router.push('/new-chat' as any); break;
         case 'broadcast':      router.push('/broadcast' as any); break;
         case 'global-search':  router.push('/global-search' as any); break;
-        case 'business':       router.push('/business-profile' as any); break;
+        case 'business':       router.push('/business' as any); break;
         case 'contactos':      router.push('/contacts' as any); break;
         case 'mensajes-arch':  router.push('/ajustes/historial-chat' as any); break;
         case 'notificaciones': router.push('/ajustes/notificaciones' as any); break;
@@ -421,21 +422,16 @@ export const HamburgerMenu = ({
     }, 50);
   };
 
-  if (!visible) return null;
-
   const panelTop = insets.top + headerHeight;
 
-  return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View style={hm.root}>
+  const panel = (
+    <View style={hm.root}>
         <Pressable style={hm.overlay} onPress={onClose} />
-        <Animated.View
+        <View
           style={[
             hm.panel,
             {
               top: panelTop,
-              opacity: opacityAnim,
-              transform: [{ scale: scaleAnim }],
               maxWidth: SCREEN_W * 0.72,
             },
           ]}
@@ -483,14 +479,32 @@ export const HamburgerMenu = ({
               </TouchableOpacity>
             ))}
           </ScrollView>
-        </Animated.View>
+        </View>
+    </View>
+  );
+
+  if (Platform.OS === 'android') {
+    return visible ? (
+      <View collapsable={false} style={hm.inlineRoot}>
+        {panel}
       </View>
+    ) : null;
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      {panel}
     </Modal>
   );
 };
 
 const hm = StyleSheet.create({
   root: { flex: 1 },
+  inlineRoot: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1000,
+    elevation: 100,
+  },
   overlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.3)',
