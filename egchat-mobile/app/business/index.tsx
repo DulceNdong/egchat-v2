@@ -299,10 +299,8 @@ export default function BusinessIndex() {
                 <View style={[s.featureIcon, { backgroundColor: f.color + '22' }]}>
                   <Ionicons name={f.icon as any} size={20} color={f.color} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
-                  {'desc' in f ? <Text style={{ fontSize: 11, color: P.sub, marginTop: 1 }}>{(f as any).desc}</Text> : null}
-                </View>
+                <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
+                {'desc' in f ? <Text style={{ fontSize: 11, color: P.sub, lineHeight: 15 }}>{(f as any).desc}</Text> : null}
               </View>
             ))}
           </View>
@@ -388,10 +386,10 @@ const s = StyleSheet.create({
   // Features
   featuresWrap:  { padding: 20, gap: 16 },
   featuresTitle: { fontSize: 18, fontWeight: '800', color: P.text },
-  featuresGrid:  { flexDirection: 'column', gap: 8 },
-  featureItem:   { borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  featureLabel:  { fontSize: 14, fontWeight: '700', flex: 1 },
+  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  featureItem:   { width: '48%', borderRadius: 16, padding: 14, gap: 10 },
+  featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  featureLabel:  { fontSize: 13, fontWeight: '700' },
 
   // CTA
   ctaWrap:       { padding: 20, paddingBottom: 32, gap: 12 },
