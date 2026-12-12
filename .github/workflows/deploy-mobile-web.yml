@@ -93,7 +93,7 @@ jobs:
           cp public/admin/business.html dist/admin/business.html
           echo "✅ Paneles admin copiados"
 
-      - name: Deploy a Vercel (prebuilt — sube el dist/ ya construido)
+      - name: Deploy a Vercel
         working-directory: egchat-mobile
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -104,22 +104,7 @@ jobs:
             echo "⚠️  VERCEL_TOKEN no configurado — se omite el deploy de la web"
             exit 0
           fi
-          # Preparar .vercel/output para modo prebuilt
-          mkdir -p .vercel/output/static
-          cp -r dist/. .vercel/output/static/
-          cat > .vercel/output/config.json << 'EOF'
-          {
-            "version": 3,
-            "routes": [
-              { "src": "/admin/business", "dest": "/admin/business.html" },
-              { "src": "/admin/business/", "dest": "/admin/business.html" },
-              { "src": "/admin", "dest": "/admin/index.html" },
-              { "src": "/admin/(.*)", "dest": "/admin/index.html" },
-              { "src": "/(.*)", "dest": "/index.html" }
-            ]
-          }
-          EOF
-          npx vercel --prod --prebuilt --token "$VERCEL_TOKEN" --yes
+          npx vercel --prod --token "$VERCEL_TOKEN" --yes
 
   verify-backend:
     name: Verificar backend en Render
