@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run build && mkdir -p dist/admin && cp public/admin/index.html dist/admin/index.html && cp public/admin/business.html dist/admin/business.html",
+  "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/admin/business", "destination": "/admin/business.html" },
