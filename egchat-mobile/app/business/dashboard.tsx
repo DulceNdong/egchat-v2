@@ -151,6 +151,11 @@ export default function BusinessDashboard() {
         <Text style={s.headerTitle}>{t('bizDashboard')}</Text>
 
         <View style={s.headerActions}>
+          <TouchableOpacity style={s.iconBtn} onPress={() => router.push('/business/orders' as any)}>
+            <View style={[s.iconBtnInner, { backgroundColor: P.amberSoft }]}>
+              <Ionicons name="bag-outline" size={18} color={P.amber} />
+            </View>
+          </TouchableOpacity>
           <TouchableOpacity style={s.iconBtn} onPress={() => router.push('/business/payment')}>
             <View style={[s.iconBtnInner, { backgroundColor: P.greenSoft }]}>
               <Ionicons name="cash-outline" size={18} color={P.green} />

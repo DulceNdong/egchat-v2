@@ -12948,4 +12948,194 @@ app.get('/api/business/my-company/wallet', auth, async (req, res) => {
   }
 });
 
+// ─────────────────────────────────────────────
+// BUSINESS ORDERS — Pedidos de clientes
+// ─────────────────────────────────────────────
+
+// POST /api/business/orders
+// Cliente crea un pedido (con chat automático al vendedor)
+app.post('/api/business/orders', auth, async (req, res) => {
+  try {
+    const { company_id, item_id, quantity = 1, notes, delivery_address } = req.body;
+    if (!company_id || !item_id) {
+      return res.status(400).json({ error: 'MISSING_FIELDS', message: 'company_id e item_id son obligatorios' });
+    }
+
+    // Leer empresa y producto
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id, trade_name, owner_user_id, status, is_public')
+      .eq('id', company_id).eq('status', 'approved').eq('is_public', true).single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND', message: 'Empresa no encontrada' });
+
+    const { data: item } = await supabase
+      .from('business_catalog_items')
+      .select('id, name, price, currency, available, unit, description')
+      .eq('id', item_id).eq('company_id', company_id).eq('available', true).single();
+    if (!item) return res.status(404).json({ error: 'NOT_FOUND', message: 'Producto no disponible' });
+
+    if (company.owner_user_id === req.user.id) {
+      return res.status(400).json({ error: 'SELF_ORDER', message: 'No puedes pedir en tu propia tienda' });
+    }
+
+    const orderId = require('crypto').randomUUID();
+    const totalAmount = item.price * parseInt(quantity);
+    const idempotencyKey = `order-${orderId}`;
+
+    // Crear pedido en business_operations
+    const { data: order, error: orderErr } = await supabase
+      .from('business_operations')
+      .insert({
+        id: orderId,
+        company_id,
+        operation_type: 'sale',
+        amount: totalAmount,
+        currency: item.currency,
+        description: `Pedido: ${item.name} x${quantity}`,
+        catalog_item_id: item_id,
+        quantity: parseInt(quantity),
+        customer_name: null, // se rellenará con el nombre del usuario
+        notes: notes || null,
+        status: 'pending',
+        created_by: req.user.id,
+      })
+      .select().single();
+
+    if (orderErr) return res.status(400).json({ error: orderErr.code, message: orderErr.message });
+
+    // Crear/abrir chat entre comprador y vendedor
+    let chatId = null;
+    try {
+      // Buscar si ya existe chat directo entre ambos
+      const { data: existingChats } = await supabase
+        .from('chat_participants')
+        .select('chat_id')
+        .eq('user_id', req.user.id);
+
+      let foundChat = null;
+      if (existingChats?.length) {
+        const chatIds = existingChats.map(c => c.chat_id);
+        const { data: sellerChats } = await supabase
+          .from('chat_participants')
+          .select('chat_id')
+          .eq('user_id', company.owner_user_id)
+          .in('chat_id', chatIds);
+        if (sellerChats?.length) {
+          // Verificar que es chat directo (2 participantes)
+          for (const sc of sellerChats) {
+            const { count } = await supabase
+              .from('chat_participants')
+              .select('*', { count: 'exact', head: true })
+              .eq('chat_id', sc.chat_id);
+            if (count === 2) { foundChat = sc.chat_id; break; }
+          }
+        }
+      }
+
+      if (foundChat) {
+        chatId = foundChat;
+      } else {
+        // Crear chat nuevo
+        const { data: newChat } = await supabase
+          .from('chats')
+          .insert({ type: 'direct', created_by: req.user.id })
+          .select().single();
+        if (newChat) {
+          chatId = newChat.id;
+          await supabase.from('chat_participants').insert([
+            { chat_id: chatId, user_id: req.user.id },
+            { chat_id: chatId, user_id: company.owner_user_id },
+          ]);
+        }
+      }
+
+      // Enviar mensaje automático con el pedido
+      if (chatId) {
+        const orderMsg = `🛍️ *Nuevo pedido #${orderId.slice(0,8)}*\n\n📦 ${item.name}\n💰 ${totalAmount.toLocaleString()} ${item.currency}\n🔢 Cantidad: ${quantity}${notes ? `\n📝 Nota: ${notes}` : ''}${delivery_address ? `\n📍 Entrega: ${delivery_address}` : ''}\n\n_Responde aquí para coordinar el envío_`;
+        await supabase.from('messages').insert({
+          chat_id: chatId,
+          sender_id: req.user.id,
+          content: orderMsg,
+          type: 'text',
+        });
+      }
+    } catch (chatErr) {
+      console.error('[ORDERS] chat error (non-fatal):', chatErr);
+    }
+
+    logAudit && logAudit({ action: 'business_order', userId: req.user.id, companyId: company_id, orderId, ip: req.ip });
+
+    res.status(201).json({
+      order: { id: orderId, amount: totalAmount, currency: item.currency, status: 'pending', item: item.name },
+      chatId,
+    });
+  } catch (err) {
+    console.error('[ORDERS] error:', err);
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// GET /api/business/my-company/orders
+// Dueño ve los pedidos recibidos en su empresa
+app.get('/api/business/my-company/orders', auth, async (req, res) => {
+  try {
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id').eq('owner_user_id', req.user.id).single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND' });
+
+    const { page = 1, limit = 20, status } = req.query;
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    let q = supabase
+      .from('business_operations')
+      .select(`
+        id, operation_type, amount, currency, description, quantity,
+        customer_name, notes, status, created_at,
+        catalog_item_id,
+        users!created_by(id, full_name, phone, avatar_url)
+      `, { count: 'exact' })
+      .eq('company_id', company.id)
+      .eq('operation_type', 'sale')
+      .order('created_at', { ascending: false })
+      .range(offset, offset + parseInt(limit) - 1);
+
+    if (status) q = q.eq('status', status);
+
+    const { data, count, error } = await q;
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+
+    res.json({ orders: data || [], total: count || 0 });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
+// PATCH /api/business/my-company/orders/:orderId
+// Dueño actualiza estado del pedido (confirmed, shipped, delivered, cancelled)
+app.patch('/api/business/my-company/orders/:orderId', auth, async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { status } = req.body;
+    const allowed = ['pending','completed','cancelled'];
+    if (!allowed.includes(status)) return res.status(400).json({ error: 'INVALID_STATUS' });
+
+    const { data: company } = await supabase
+      .from('business_companies')
+      .select('id').eq('owner_user_id', req.user.id).single();
+    if (!company) return res.status(404).json({ error: 'NOT_FOUND' });
+
+    const { data, error } = await supabase
+      .from('business_operations')
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq('id', orderId).eq('company_id', company.id)
+      .select().single();
+
+    if (error) return res.status(400).json({ error: error.code, message: error.message });
+    res.json({ order: data });
+  } catch (err) {
+    res.status(500).json({ error: 'SERVER_ERROR', message: err.message });
+  }
+});
+
 module.exports = app;

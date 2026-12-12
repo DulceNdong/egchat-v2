@@ -100,42 +100,43 @@ export default function CompanyScreen() {
 
   const handlePay = async (item: CatalogItem) => {
     if (!token) {
-      Alert.alert('Inicia sesión', 'Debes iniciar sesión para realizar un pago');
+      Alert.alert('Inicia sesión', 'Debes iniciar sesión para realizar un pedido');
       return;
     }
     setPaying(true);
     try {
-      // Crear solicitud de pago
-      const res = await apiFetch<{ webLink: string; request: { id: string } }>(
-        `/api/business/directory/${id}/contact`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      // Pagar directamente usando el endpoint de pagos
-      const payRes = await apiFetch<{ success: boolean; journal_id: string }>(
-        `/api/business/my-company/payment-request`,
+      const res = await apiFetch<{ order: { id: string; amount: number; currency: string }; chatId: string | null }>(
+        '/api/business/orders',
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            amount: item.price,
-            currency: item.currency,
-            concept: item.name,
-            reference: `ITEM-${item.id.slice(0,8)}`,
+            company_id: id,
+            item_id: item.id,
+            quantity: 1,
+            notes: `Interesado en: ${item.name}`,
           }),
         }
       );
-      if (payRes.webLink) {
+
+      setSelectedItem(null);
+
+      if (res.chatId) {
         Alert.alert(
-          '✅ Solicitud generada',
-          `Comparte este enlace de pago con el vendedor:\n\n${payRes.webLink}`,
-          [{ text: 'Cerrar' }]
+          '✅ Pedido enviado',
+          `Tu pedido de "${item.name}" ha sido enviado.\n\nSe ha abierto un chat con el vendedor para coordinar el pago y la entrega.`,
+          [
+            { text: 'Ver chat', onPress: () => router.push({ pathname: '/chat/[id]', params: { id: res.chatId! } } as any) },
+            { text: 'Cerrar' },
+          ]
         );
+      } else {
+        Alert.alert('✅ Pedido enviado', `Tu pedido de "${item.name}" ha sido registrado por ${company?.trade_name}.`);
       }
     } catch (e: any) {
-      Alert.alert('Error', e?.message || 'No se pudo procesar el pago');
+      Alert.alert('Error', e?.message || 'No se pudo enviar el pedido');
     } finally {
       setPaying(false);
-      setSelectedItem(null);
     }
   };
 
@@ -413,8 +414,8 @@ export default function CompanyScreen() {
                     >
                       {paying ? <ActivityIndicator color="white" /> : (
                         <>
-                          <Ionicons name="wallet-outline" size={20} color="white" />
-                          <Text style={s.payBtnText}>Pagar con EGPay — {selectedItem.price.toLocaleString()} {selectedItem.currency}</Text>
+                          <Ionicons name="bag-check-outline" size={20} color="white" />
+                          <Text style={s.payBtnText}>Hacer pedido — {selectedItem.price.toLocaleString()} {selectedItem.currency}</Text>
                         </>
                       )}
                     </TouchableOpacity>
