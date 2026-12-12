@@ -348,9 +348,55 @@ const notifyCallPeer = async (callId, selfUserId, payload) => {
       .filter(Boolean).map((id) => String(id)))];
     emitToUsers(users, payload);
     sendVoipSignalToUsers(users, callId, payload.type, payload.reason).catch(() => {});
+    // PushKit despierta y silencia los iPhone, pero Android no recibe PushKit.
+    // Mandar la misma señal data-only a sus tokens FCM para que el receptor
+    // nativo retire una notificación que sigue timbrando aunque el proceso JS
+    // esté dormido. SSE/polling continúan siendo la fuente de estado para una
+    // app que ya está activa.
+    sendAndroidCallSignalToUsers(users, callId, payload.type, payload.reason).catch(() => {});
   } catch (e) {
     console.warn('[call/notify-peer]', e.message);
   }
+};
+
+/** Envía solo señales terminales de llamada a dispositivos Android por FCM.
+ * No se reutiliza sendPushToUser: esa función incluye banners/APNs para
+ * mensajes normales y duplicaría avisos en iOS, que ya se resuelven por VoIP.
+ */
+const sendAndroidCallSignalToUsers = async (userIds, callId, type, reason) => {
+  if (!['call_answered', 'call_ended'].includes(type)) return;
+  const ids = [...new Set((userIds || []).filter(Boolean).map(String))];
+  if (!ids.length) return;
+
+  const { data: tokens, error } = await supabase
+    .from('expo_push_tokens')
+    .select('token')
+    .in('user_id', ids)
+    .eq('platform', 'android')
+    .eq('token_type', 'fcm')
+    .neq('is_active', false);
+  if (error || !tokens?.length) return;
+
+  const messaging = getFirebaseMessaging();
+  if (!messaging) {
+    console.warn('[call/fcm-signal] FCM no está configurado; Android dependerá de SSE/polling');
+    return;
+  }
+
+  const status = type === 'call_answered'
+    ? 'answered'
+    : (['rejected', 'cancelled', 'missed'].includes(String(reason || '')) ? String(reason) : 'ended');
+  const data = {
+    notificationType: type,
+    callId: String(callId),
+    status,
+    reason: String(reason || status),
+  };
+  await Promise.allSettled(tokens.map(({ token }) => messaging.send({
+    token,
+    data,
+    android: { priority: 'high', ttl: 120000 },
+  })));
 };
 
 const adminResetKey = process.env.ADMIN_RESET_KEY || null;
@@ -9930,9 +9976,10 @@ const sendPushToUser = async (userId, payload) => {
           senderAvatar: payload.senderAvatar || payload.callerAvatar || payload.icon || '',
           messageType: payload.messageType || 'text',
           chatId: payload.chatId || '',
-          // Llamadas: incluir el offer en el push para que el callee
-          // no tenga que esperar a Render al despertar
-          ...(isCall && payload.offer ? { offer: payload.offer } : {}),
+          // No adjuntar la oferta SDP al push. Una oferta de vídeo suele
+          // superar el límite de FCM/APNs/Expo y el proveedor descarta por
+          // completo el aviso (la llamada solo aparece cuando ya se cuelga).
+          // Al aceptar, CallManager recupera la oferta desde /api/call/:id.
           ...(isCall ? {
             callId: payload.callId || '',
             callerId: payload.callerId || '',
@@ -10013,6 +10060,10 @@ const sendPushToUser = async (userId, payload) => {
       messageType: payload.messageType || 'text',
       chatId: payload.chatId || '',
     };
+    // FCM data-only admite como máximo 4 KB. En vídeo el SDP con candidatos
+    // casi siempre excede ese tamaño; omitirlo mantiene la push entregable y
+    // el cliente lo obtiene de la sesión persistida antes de crear el answer.
+    if (isCall) delete data.offer;
     const apnsSubs = nativeSubs.filter(sub => /^[a-f0-9]{64}$/i.test(sub.token));
     if (apnsSubs.length) {
       const apnsJwt = getApnsVoipJwt();
