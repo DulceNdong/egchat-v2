@@ -1,7 +1,9 @@
 {
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && mkdir -p dist/admin && cp public/admin/index.html dist/admin/index.html && cp public/admin/business.html dist/admin/business.html",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/admin/business", "destination": "/admin/business.html" },
+    { "source": "/admin/business/", "destination": "/admin/business.html" },
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/(.*)", "destination": "/index.html" }
