@@ -267,40 +267,35 @@ export default function BusinessIndex() {
   // ── Sin empresa — landing ─────────────────────────────────────
   return (
     <SafeAreaView style={s.safe}>
-      <ScrollView contentContainerStyle={s.scroll}>
-        {/* Hero */}
+      <View style={{ flex: 1 }}>
+        {/* Header compacto */}
         <LinearGradient colors={['#1A1D2E', '#2D3561']} style={s.hero}>
-          <TouchableOpacity onPress={() => router.back()} style={[s.backBtn, { backgroundColor: 'rgba(255,255,255,0.15)' }]}>
+          <TouchableOpacity onPress={() => router.back()} style={[s.backBtn, { backgroundColor: 'rgba(255,255,255,0.15)', position: 'absolute', top: 12, left: 16 }]}>
             <Ionicons name="chevron-back" size={20} color="white" />
           </TouchableOpacity>
-
-          <Animated.Image
-            source={require('../../assets/icon.png')}
-            style={[s.heroLogo, { transform: [{ rotate }] }]}
-          />
-          <Text style={s.heroTitle}>EGChat Business</Text>
-          <Text style={s.heroSub}>Gestiona tu empresa desde cualquier lugar</Text>
-
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <Animated.Image source={require('../../assets/icon.png')} style={[{ width: 44, height: 44, borderRadius: 12 }, { transform: [{ rotate }] }]} />
+            <View>
+              <Text style={s.heroTitle}>EGChat Business</Text>
+              <Text style={s.heroSub}>Para empresas de Guinea Ecuatorial y CEMAC</Text>
+            </View>
+          </View>
           <View style={s.heroBadgeRow}>
             {['Gratis', 'Sin comisiones', 'Móvil + Web'].map((b) => (
-              <View key={b} style={s.heroBadge}>
-                <Text style={s.heroBadgeText}>{b}</Text>
-              </View>
+              <View key={b} style={s.heroBadge}><Text style={s.heroBadgeText}>{b}</Text></View>
             ))}
           </View>
         </LinearGradient>
 
-        {/* Features */}
+        {/* Features mosaico compacto */}
         <View style={s.featuresWrap}>
-          <Text style={s.featuresTitle}>Todo lo que necesitas</Text>
           <View style={s.featuresGrid}>
             {FEATURES.map((f) => (
               <View key={f.label} style={[s.featureItem, { backgroundColor: f.bg }]}>
                 <View style={[s.featureIcon, { backgroundColor: f.color + '22' }]}>
-                  <Ionicons name={f.icon as any} size={20} color={f.color} />
+                  <Ionicons name={f.icon as any} size={18} color={f.color} />
                 </View>
                 <Text style={[s.featureLabel, { color: f.color }]}>{f.label}</Text>
-                {'desc' in f ? <Text style={{ fontSize: 11, color: P.sub, lineHeight: 15 }}>{(f as any).desc}</Text> : null}
               </View>
             ))}
           </View>
@@ -310,31 +305,22 @@ export default function BusinessIndex() {
         <View style={s.ctaWrap}>
           <TouchableOpacity onPress={() => router.push('/business/register')}>
             <LinearGradient colors={[P.brand, P.brandDark]} style={s.ctaBtn}>
-              <Ionicons name="add-circle-outline" size={20} color="white" />
+              <Ionicons name="add-circle-outline" size={18} color="white" />
               <Text style={s.ctaBtnText}>{t('bizApply')}</Text>
             </LinearGradient>
           </TouchableOpacity>
-
-          <TouchableOpacity
-            style={s.ctaSecondary}
-            onPress={() => router.push('/business/directory')}
-          >
-            <Ionicons name="globe-outline" size={18} color={P.brand} />
+          <TouchableOpacity style={s.ctaSecondary} onPress={() => router.push('/business/directory')}>
+            <Ionicons name="globe-outline" size={16} color={P.brand} />
             <Text style={s.ctaSecondaryText}>{t('bizDirectory')}</Text>
           </TouchableOpacity>
-
-          {/* Admin Panel — landing, solo super_admin */}
           {isSuperAdmin && (
-            <TouchableOpacity
-              style={[s.ctaSecondary, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
-              onPress={() => router.push('/business/admin-panel')}
-            >
-              <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
+            <TouchableOpacity style={[s.ctaSecondary, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]} onPress={() => router.push('/business/admin-panel')}>
+              <Ionicons name="shield-checkmark-outline" size={16} color="#7C5CFC" />
               <Text style={[s.ctaSecondaryText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
             </TouchableOpacity>
           )}
         </View>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -375,26 +361,26 @@ const s = StyleSheet.create({
   statusMsg:   { fontSize: 14, color: P.sub, textAlign: 'center', lineHeight: 20 },
 
   // Hero
-  hero:       { paddingHorizontal: 24, paddingTop: 20, paddingBottom: 40, alignItems: 'center', gap: 10 },
-  heroLogo:   { width: 80, height: 80, borderRadius: 20, marginTop: 8, marginBottom: 4 },
-  heroTitle:  { fontSize: 28, fontWeight: '900', color: 'white', letterSpacing: -0.5 },
+  hero:       { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, alignItems: 'center', gap: 8 },
+  heroLogo:   { width: 44, height: 44, borderRadius: 12 },
+  heroTitle:  { fontSize: 20, fontWeight: '900', color: 'white', letterSpacing: -0.3 },
   heroSub:    { fontSize: 15, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
   heroBadgeRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   heroBadge:  { backgroundColor: 'rgba(255,255,255,0.15)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
   heroBadgeText: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' },
 
   // Features
-  featuresWrap:  { padding: 20, gap: 16 },
-  featuresTitle: { fontSize: 18, fontWeight: '800', color: P.text },
-  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  featureItem:   { width: '48%', borderRadius: 16, padding: 14, gap: 10 },
-  featureIcon:   { width: 40, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  featureLabel:  { fontSize: 13, fontWeight: '700' },
+  featuresWrap:  { flex: 1, padding: 12, justifyContent: 'center' },
+  featuresTitle: { fontSize: 15, fontWeight: '800', color: P.text, marginBottom: 10 },
+  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  featureItem:   { width: '48%', borderRadius: 14, padding: 10, gap: 6 },
+  featureIcon:   { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  featureLabel:  { fontSize: 12, fontWeight: '700' },
 
   // CTA
-  ctaWrap:       { padding: 20, paddingBottom: 32, gap: 12 },
-  ctaBtn:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 16, borderRadius: 16 },
-  ctaBtnText:    { color: 'white', fontWeight: '700', fontSize: 16 },
-  ctaSecondary:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 13, borderRadius: 14, borderWidth: 1.5, borderColor: P.brand },
-  ctaSecondaryText: { color: P.brand, fontWeight: '600', fontSize: 15 },
+  ctaWrap:       { padding: 12, paddingBottom: 16, gap: 8 },
+  ctaBtn:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 14 },
+  ctaBtnText:    { color: 'white', fontWeight: '700', fontSize: 15 },
+  ctaSecondary:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 11, borderRadius: 12, borderWidth: 1.5, borderColor: P.brand },
+  ctaSecondaryText: { color: P.brand, fontWeight: '600', fontSize: 14 },
 });
