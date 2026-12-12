@@ -268,18 +268,17 @@ export default function BusinessIndex() {
   return (
     <SafeAreaView style={s.safe}>
       <View style={{ flex: 1 }}>
-        {/* Header compacto */}
+        {/* Hero centrado */}
         <LinearGradient colors={['#1A1D2E', '#2D3561']} style={s.hero}>
           <TouchableOpacity onPress={() => router.back()} style={[s.backBtn, { backgroundColor: 'rgba(255,255,255,0.15)', position: 'absolute', top: 12, left: 16 }]}>
             <Ionicons name="chevron-back" size={20} color="white" />
           </TouchableOpacity>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
-            <Animated.Image source={require('../../assets/icon.png')} style={[{ width: 44, height: 44, borderRadius: 12 }, { transform: [{ rotate }] }]} />
-            <View>
-              <Text style={s.heroTitle}>EGChat Business</Text>
-              <Text style={s.heroSub}>Para empresas de Guinea Ecuatorial y CEMAC</Text>
-            </View>
-          </View>
+          <Animated.Image
+            source={require('../../assets/icon.png')}
+            style={[s.heroLogo, { transform: [{ rotate }] }]}
+          />
+          <Text style={s.heroTitle}>EGChat Business</Text>
+          <Text style={s.heroSub}>Gestiona tu empresa desde cualquier lugar</Text>
           <View style={s.heroBadgeRow}>
             {['Gratis', 'Sin comisiones', 'Móvil + Web'].map((b) => (
               <View key={b} style={s.heroBadge}><Text style={s.heroBadgeText}>{b}</Text></View>
@@ -361,20 +360,20 @@ const s = StyleSheet.create({
   statusMsg:   { fontSize: 14, color: P.sub, textAlign: 'center', lineHeight: 20 },
 
   // Hero
-  hero:       { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, alignItems: 'center', gap: 8 },
-  heroLogo:   { width: 44, height: 44, borderRadius: 12 },
-  heroTitle:  { fontSize: 20, fontWeight: '900', color: 'white', letterSpacing: -0.3 },
+  hero:       { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 20, alignItems: 'center', gap: 8 },
+  heroLogo:   { width: 72, height: 72, borderRadius: 18, marginTop: 8, marginBottom: 4 },
+  heroTitle:  { fontSize: 24, fontWeight: '900', color: 'white', letterSpacing: -0.3 },
   heroSub:    { fontSize: 15, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
   heroBadgeRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   heroBadge:  { backgroundColor: 'rgba(255,255,255,0.15)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
   heroBadgeText: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '600' },
 
   // Features
-  featuresWrap:  { flex: 1, padding: 12, justifyContent: 'center' },
+  featuresWrap:  { flex: 1, padding: 14, justifyContent: 'center' },
   featuresTitle: { fontSize: 15, fontWeight: '800', color: P.text, marginBottom: 10 },
-  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  featureItem:   { width: '48%', borderRadius: 14, padding: 10, gap: 6 },
-  featureIcon:   { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  featuresGrid:  { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  featureItem:   { width: '48%', borderRadius: 14, padding: 12, gap: 8 },
+  featureIcon:   { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   featureLabel:  { fontSize: 12, fontWeight: '700' },
 
   // CTA
