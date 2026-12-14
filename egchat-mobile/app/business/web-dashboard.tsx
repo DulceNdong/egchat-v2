@@ -149,9 +149,9 @@ export default function WebDashboard() {
     setLoading(true);
     try {
       const h = { Authorization: `Bearer ${tk}` };
-      const co = await apiFetch<{ company: Company }>('/api/business/my-company', { headers: h });
-      setCompany(co.company);
-      if (co.company?.status === 'approved') {
+      const co = await apiFetch<Company>('/api/business/my-company', { headers: h });
+      setCompany(co?.id ? co : null);
+      if (co?.status === 'approved') {
         const [d, cat, ops, pays, w] = await Promise.all([
           apiFetch<DashData>('/api/business/my-company/dashboard', { headers: h }),
           apiFetch<{ items: CatalogItem[] }>('/api/business/my-company/catalog', { headers: h }),

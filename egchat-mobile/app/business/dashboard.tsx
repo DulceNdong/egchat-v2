@@ -19,13 +19,25 @@ const { width } = Dimensions.get('window');
 
 type Tab = 'inicio' | 'ventas' | 'finanzas' | 'empleados' | 'sucursales';
 
+interface RecentOrder {
+  id: string;
+  amount: number | string;
+  currency: string;
+  description: string | null;
+  quantity?: number | null;
+  notes?: string | null;
+  status: 'pending' | 'completed' | 'cancelled';
+  created_at: string;
+  users?: { id: string; full_name: string; phone?: string } | null;
+}
+
 interface DashboardData {
   employees: number;
   branches: number;
   products: number;
   recentOperations: Array<{
     id: string;
-    type: string;
+    operation_type: string;
     amount: string;
     currency: string;
     created_at: string;
@@ -33,7 +45,16 @@ interface DashboardData {
   }>;
   monthlyRevenue: number;
   currency: string;
+  pendingOrders?: number;
+  recentOrders?: RecentOrder[];
 }
+
+// Estado visual de pedidos: naranja=pendiente, verde=completado, rojo=cancelado
+const ORDER_STATUS_CFG: Record<string, { label: string; color: string; bg: string; icon: string }> = {
+  pending:   { label: 'Pendiente',  color: '#F59E0B', bg: '#FFF8E6', icon: 'time-outline' },
+  completed: { label: 'Completado', color: '#27AE60', bg: '#E8F8F0', icon: 'checkmark-circle-outline' },
+  cancelled: { label: 'Cancelado',  color: '#EF4444', bg: '#FEF2F2', icon: 'close-circle-outline' },
+};
 
 // Paleta profesional suave
 const P = {
@@ -62,6 +83,7 @@ export default function BusinessDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [data, setData] = useState<DashboardData | null>(null);
+  const [pendingOrders, setPendingOrders] = useState(0);
 
   // Logo spinning
   const spin = useRef(new Animated.Value(0)).current;
@@ -76,11 +98,18 @@ export default function BusinessDashboard() {
 
   const loadDashboard = async () => {
     try {
-      const res = await apiFetch<DashboardData>(
-        '/api/business/my-company/dashboard',
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const [res, countRes] = await Promise.all([
+        apiFetch<DashboardData>(
+          '/api/business/my-company/dashboard',
+          { headers: { Authorization: `Bearer ${token}` } }
+        ),
+        apiFetch<{ pending: number }>(
+          '/api/business/my-company/orders/count',
+          { headers: { Authorization: `Bearer ${token}` } }
+        ).catch(() => null),
+      ]);
       setData(res);
+      setPendingOrders(typeof countRes?.pending === 'number' ? countRes.pending : (res?.pendingOrders || 0));
     } catch {
       // silent
     } finally {
@@ -155,6 +184,11 @@ export default function BusinessDashboard() {
             <View style={[s.iconBtnInner, { backgroundColor: P.amberSoft }]}>
               <Ionicons name="bag-outline" size={18} color={P.amber} />
             </View>
+            {pendingOrders > 0 ? (
+              <View style={s.orderBadge}>
+                <Text style={s.orderBadgeText}>{pendingOrders > 99 ? '99+' : pendingOrders}</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
           <TouchableOpacity style={s.iconBtn} onPress={() => router.push('/business/payment')}>
             <View style={[s.iconBtnInner, { backgroundColor: P.greenSoft }]}>
@@ -242,6 +276,49 @@ export default function BusinessDashboard() {
               ))}
             </View>
 
+            {/* Recent orders */}
+            <View style={s.cardSection}>
+              <View style={s.cardHeader}>
+                <Text style={s.cardTitle}>Pedidos recientes</Text>
+                <TouchableOpacity onPress={() => router.push('/business/orders' as any)}>
+                  <Text style={s.cardLink}>{t('bizViewAll')}</Text>
+                </TouchableOpacity>
+              </View>
+              {(data?.recentOrders?.length ?? 0) === 0 ? (
+                <View style={s.emptyInCard}>
+                  <Ionicons name="bag-outline" size={36} color={P.border} />
+                  <Text style={s.emptyInCardText}>Sin pedidos todavía</Text>
+                </View>
+              ) : (
+                data!.recentOrders!.slice(0, 3).map((ord, i) => {
+                  const cfg = ORDER_STATUS_CFG[ord.status] || ORDER_STATUS_CFG.pending;
+                  return (
+                    <View key={ord.id} style={[s.opRow, i > 0 && s.opRowBorder]}>
+                      <View style={[s.opIcon, { backgroundColor: cfg.bg }]}>
+                        <Ionicons name={cfg.icon as any} size={18} color={cfg.color} />
+                      </View>
+                      <View style={s.opInfo}>
+                        <Text style={s.opName} numberOfLines={1}>{ord.description || 'Pedido'}</Text>
+                        <Text style={s.opDate}>
+                          {ord.users?.full_name || 'Cliente'} ·{' '}
+                          {new Date(ord.created_at).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}
+                        </Text>
+                      </View>
+                      <View style={s.orderMeta}>
+                        <Text style={[s.opAmount, { color: cfg.color }]}>
+                          {Number(ord.amount).toLocaleString()} {ord.currency}
+                        </Text>
+                        <View style={[s.orderStatusBadge, { backgroundColor: cfg.bg }]}>
+                          <Ionicons name={cfg.icon as any} size={10} color={cfg.color} />
+                          <Text style={[s.orderStatusText, { color: cfg.color }]}>{cfg.label}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+
             {/* Recent operations */}
             <View style={s.cardSection}>
               <View style={s.cardHeader}>
@@ -263,7 +340,7 @@ export default function BusinessDashboard() {
                     </View>
                     <View style={s.opInfo}>
                       <Text style={s.opName} numberOfLines={1}>
-                        {op.description || (op.type === 'sale' ? 'Venta' : 'Operación')}
+                        {op.description || ((op.operation_type ?? op.type) === 'sale' ? 'Venta' : 'Operación')}
                       </Text>
                       <Text style={s.opDate}>
                         {new Date(op.created_at).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}
@@ -433,6 +510,13 @@ const s = StyleSheet.create({
   promoIconWrap:{ width: 72, height: 72, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   promoTitle:  { fontSize: 20, fontWeight: '800' },
   promoDesc:   { fontSize: 14, color: P.sub, textAlign: 'center', lineHeight: 20 },
-  promoBtn:    { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 14, marginTop: 4 },
-  promoBtnText:{ color: 'white', fontWeight: '700', fontSize: 15 },
+  promoBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, alignSelf: 'stretch', width: '100%', paddingHorizontal: 24, paddingVertical: 18, borderRadius: 16, marginTop: 8 },
+  promoBtnText:{ color: 'white', fontWeight: '800', fontSize: 16 },
+
+  // Orders badge + recientes
+  orderBadge:     { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  orderBadgeText: { color: 'white', fontSize: 10, fontWeight: '800' },
+  orderMeta:      { alignItems: 'flex-end', gap: 4 },
+  orderStatusBadge:{ flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12 },
+  orderStatusText:{ fontSize: 10, fontWeight: '700' },
 });

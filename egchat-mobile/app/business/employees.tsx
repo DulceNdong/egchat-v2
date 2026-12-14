@@ -12,7 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiFetch } from '../../src/api';
 import { t } from '../../src/translations';
 
-type EmployeeRole = 'owner' | 'admin' | 'manager' | 'staff' | 'viewer';
+type EmployeeRole = 'owner' | 'admin' | 'branch_manager' | 'sales' | 'cashier' | 'warehouse' | 'accountant' | 'employee' | 'auditor';
 type EmployeeStatus = 'pending' | 'active' | 'inactive';
 
 interface Employee {
@@ -26,19 +26,27 @@ interface Employee {
 }
 
 const ROLE_LABELS: Record<EmployeeRole, string> = {
-  owner: '👑 Propietario',
-  admin: '⚙️ Administrador',
-  manager: '📋 Gerente',
-  staff: '👤 Empleado',
-  viewer: '👁 Observador',
+  owner:          '👑 Propietario',
+  admin:          '⚙️ Administrador',
+  branch_manager: '🏢 Gerente de sucursal',
+  sales:          '💼 Ventas',
+  cashier:        '💰 Cajero',
+  warehouse:      '📦 Almacén',
+  accountant:     '📊 Contabilidad',
+  employee:       '👤 Empleado',
+  auditor:        '🔍 Auditor',
 };
 
 const ROLE_COLORS: Record<EmployeeRole, string> = {
-  owner: '#F59E0B',
-  admin: '#8B5CF6',
-  manager: '#3B82F6',
-  staff: '#10B981',
-  viewer: '#6B7280',
+  owner:          '#F59E0B',
+  admin:          '#8B5CF6',
+  branch_manager: '#3B82F6',
+  sales:          '#22c55e',
+  cashier:        '#06b6d4',
+  warehouse:      '#f97316',
+  accountant:     '#a855f7',
+  employee:       '#10B981',
+  auditor:        '#6B7280',
 };
 
 const STATUS_COLORS: Record<EmployeeStatus, string> = {
@@ -54,7 +62,7 @@ export default function BusinessEmployees() {
   const [showInvite, setShowInvite] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [invitePhone, setInvitePhone] = useState('');
-  const [inviteRole, setInviteRole] = useState<EmployeeRole>('staff');
+  const [inviteRole, setInviteRole] = useState<EmployeeRole>('employee');
 
   const loadEmployees = async () => {
     try {
@@ -85,7 +93,7 @@ export default function BusinessEmployees() {
       });
       Alert.alert('✅', t('bizEmployeeAdded'));
       setInvitePhone('');
-      setInviteRole('staff');
+      setInviteRole('employee');
       setShowInvite(false);
       loadEmployees();
     } catch (err: any) {
@@ -188,7 +196,7 @@ export default function BusinessEmployees() {
                 {t('bizEmployeeRole')}
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-4">
-                {(['staff', 'manager', 'admin', 'viewer'] as EmployeeRole[]).map((role) => (
+                {(['employee', 'admin', 'branch_manager', 'sales', 'cashier', 'warehouse', 'accountant', 'auditor'] as EmployeeRole[]).map((role) => (
                   <TouchableOpacity
                     key={role}
                     onPress={() => setInviteRole(role)}
