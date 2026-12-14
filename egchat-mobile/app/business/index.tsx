@@ -108,8 +108,13 @@ export default function BusinessIndex() {
   }
 
   // ── Aprobada — ir directo al dashboard ──────────────────────
+  useEffect(() => {
+    if (company?.status === 'approved') {
+      router.replace('/business/dashboard' as any);
+    }
+  }, [company?.status]);
+
   if (company?.status === 'approved') {
-    router.replace('/business/dashboard-typed' as any);
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: P.bg }}>
         <ActivityIndicator size="large" color={P.brand} />
