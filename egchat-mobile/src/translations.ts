@@ -3873,7 +3873,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     bizNewTrip: 'Nuevo viaje',
     bizTodayRevenue: 'Ventas hoy',
     bizOccupied: 'Ocupadas',
-    bizFree: 'Libres',
+    bizTableFree: 'Libres',
     bizCloseTable: 'Cerrar mesa',
   },
   FR: {
@@ -7724,7 +7724,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     bizNewTrip: 'Nouveau voyage',
     bizTodayRevenue: 'Ventes auj.',
     bizOccupied: 'Occupées',
-    bizFree: 'Libres',
+    bizTableFree: 'Libres',
     bizCloseTable: 'Fermer table',
   },
   EN: {
@@ -11575,7 +11575,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     bizNewTrip: 'New trip',
     bizTodayRevenue: 'Today sales',
     bizOccupied: 'Occupied',
-    bizFree: 'Free',
+    bizTableFree: 'Free',
     bizCloseTable: 'Close table',
   },
   PT: {
@@ -15426,7 +15426,7 @@ export const translations: Record<Lang, Record<string, string>> = {
     bizNewTrip: 'Nova viagem',
     bizTodayRevenue: 'Vendas hoje',
     bizOccupied: 'Ocupadas',
-    bizFree: 'Livres',
+    bizTableFree: 'Livres',
     bizCloseTable: 'Fechar mesa',
   },
 };

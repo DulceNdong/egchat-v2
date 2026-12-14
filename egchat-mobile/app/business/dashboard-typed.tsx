@@ -349,7 +349,7 @@ function RestaurantDashboard({ companyName }: { companyName: string }) {
               >
                 <Text style={[sh.tableNumber, { color }]}>{i + 1}</Text>
                 <Text style={[sh.tableStatus, { color }]}>
-                  {status === 'occupied' ? t('bizOccupied') : status === 'waiting' ? 'Cuenta' : t('bizFree')}
+                  {status === 'occupied' ? t('bizOccupied') : status === 'waiting' ? 'Cuenta' : t('bizTableFree')}
                 </Text>
               </TouchableOpacity>
             );
