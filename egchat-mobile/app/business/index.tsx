@@ -110,7 +110,7 @@ export default function BusinessIndex() {
   // ── Aprobada — ir directo al dashboard ──────────────────────
   useEffect(() => {
     if (company?.status === 'approved') {
-      router.replace('/business/dashboard' as any);
+      router.replace('/business/dashboard-typed' as any);
     }
   }, [company?.status]);
 
