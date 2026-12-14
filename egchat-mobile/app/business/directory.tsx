@@ -6,7 +6,7 @@ import React, { useState, useCallback, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity, TextInput,
   ActivityIndicator, RefreshControl, StyleSheet, Animated,
-  Dimensions,
+  Dimensions, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,8 +34,9 @@ interface Category { id: string; name: string; icon: string; color: string }
 interface Company {
   id: string; trade_name: string; category_id: string;
   category_name?: string;
+  logo_url?: string | null;
   business_categories?: { name: string; icon: string; color: string };
-  city?: string; description?: string; logo_url?: string; cover_url?: string;
+  city?: string; description?: string; cover_url?: string;
   verified: boolean; employee_count?: number;
 }
 
@@ -146,7 +147,11 @@ export default function DirectoryScreen() {
         <View style={s.cardBody}>
           {/* Logo initials — elevated over cover */}
           <View style={[s.logoWrap, { backgroundColor: color }]}>
-            <Text style={s.logoText}>{initials}</Text>
+            {item.logo_url ? (
+              <Image source={{ uri: item.logo_url }} style={{ width: 46, height: 46, borderRadius: 11 }} resizeMode="cover" />
+            ) : (
+              <Text style={s.logoText}>{initials}</Text>
+            )}
           </View>
 
           <View style={s.cardInfo}>

@@ -180,7 +180,11 @@ export default function CompanyScreen() {
 
             <View style={[s.shopLogo, { borderColor: 'rgba(255,255,255,0.4)' }]}>
               {company.logo_url ? (
-                <Image source={{ uri: company.logo_url }} style={{ width: 72, height: 72, borderRadius: 18 }} />
+                <Image
+                  source={{ uri: company.logo_url }}
+                  style={{ width: 76, height: 76, borderRadius: 18 }}
+                  resizeMode="cover"
+                />
               ) : (
                 <Text style={s.shopLogoText}>{getInitials(company.trade_name)}</Text>
               )}
