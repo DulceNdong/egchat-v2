@@ -107,76 +107,15 @@ export default function BusinessIndex() {
     );
   }
 
-  // ── Aprobada ─────────────────────────────────────────────────
+  // ── Aprobada — ir directo al dashboard ──────────────────────
   if (company?.status === 'approved') {
+    router.replace('/business/dashboard' as any);
     return (
-      <SafeAreaView style={s.safe}>
-        <ScrollView contentContainerStyle={s.scroll}>
-          {/* Header */}
-          <LinearGradient colors={[P.brand, P.brandDark]} style={s.approvedHeader}>
-            <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
-              <Ionicons name="chevron-back" size={20} color="white" />
-            </TouchableOpacity>
-            <Animated.Image
-              source={require('../../assets/icon.png')}
-              style={[s.approvedLogo, { transform: [{ rotate }] }]}
-            />
-            <View style={s.approvedBadge}>
-              <Ionicons name="shield-checkmark" size={14} color={P.green} />
-              <Text style={s.approvedBadgeText}>Verificada</Text>
-            </View>
-            <Text style={s.approvedName}>{company.trade_name}</Text>
-            <Text style={s.approvedSub}>Tu empresa en EGChat</Text>
-          </LinearGradient>
-
-          <View style={s.approvedActions}>
-
-            {/* 1. Ver tienda pública */}
-            <TouchableOpacity
-              style={s.primaryBtn}
-              onPress={() => router.push({ pathname: '/business/company', params: { id: company.id } } as any)}
-            >
-              <LinearGradient colors={[P.brand, P.brandDark]} style={s.primaryBtnGrad}>
-                <Ionicons name="storefront-outline" size={20} color="white" />
-                <Text style={s.primaryBtnText}>Ver mi tienda</Text>
-                <Ionicons name="chevron-forward" size={18} color="white" />
-              </LinearGradient>
-            </TouchableOpacity>
-
-            {/* 2. Directorio de empresas */}
-            <TouchableOpacity
-              style={[s.secondaryBtn, { borderColor: P.border }]}
-              onPress={() => router.push('/business/directory')}
-            >
-              <Ionicons name="globe-outline" size={18} color={P.sub} />
-              <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
-            </TouchableOpacity>
-
-            {/* 3. Panel de gestión web — abre en navegador externo */}
-            <TouchableOpacity
-              style={[s.secondaryBtn, { borderColor: '#6366f1', backgroundColor: '#f0f0ff' }]}
-              onPress={() => require('react-native').Linking.openURL('https://egchat-business-web.vercel.app')}
-            >
-              <Ionicons name="desktop-outline" size={18} color="#6366f1" />
-              <Text style={[s.secondaryBtnText, { color: '#6366f1' }]}>Panel de gestión (Web)</Text>
-            </TouchableOpacity>
-
-            {/* 4. Admin — solo super_admin */}
-            {isSuperAdmin && (
-              <TouchableOpacity
-                style={[s.secondaryBtn, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
-                onPress={() => router.push('/business/admin-panel')}
-              >
-                <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
-                <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        </ScrollView>
-      </SafeAreaView>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: P.bg }}>
+        <ActivityIndicator size="large" color={P.brand} />
+      </View>
     );
   }
-
   // ── Pendiente de revisión ─────────────────────────────────────
   if (company && (company.status as string) !== 'approved') {
     const statusConfig: Record<string, { icon: string; color: string; bg: string; msg: string }> = {
