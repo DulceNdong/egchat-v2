@@ -95,6 +95,13 @@ export default function BusinessIndex() {
     load();
   }, []);
 
+  // Redirigir al dashboard tipado cuando la empresa está aprobada
+  useEffect(() => {
+    if (!loading && company?.status === 'approved') {
+      router.replace('/business/dashboard-typed' as any);
+    }
+  }, [loading, company?.status]);
+
   if (loading) {
     return (
       <View style={s.loadWrap}>
@@ -107,13 +114,7 @@ export default function BusinessIndex() {
     );
   }
 
-  // ── Aprobada — ir directo al dashboard ──────────────────────
-  useEffect(() => {
-    if (company?.status === 'approved') {
-      router.replace('/business/dashboard-typed' as any);
-    }
-  }, [company?.status]);
-
+  // ── Aprobada — spinner mientras redirige ────────────────────
   if (company?.status === 'approved') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: P.bg }}>
