@@ -171,11 +171,6 @@ export default function BusinessIndex() {
                 <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
               </TouchableOpacity>
             )}
-                <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>
-                  {t('bizAdminPanel')}
-                </Text>
-              </TouchableOpacity>
-            )}
           </View>
         </ScrollView>
       </SafeAreaView>
