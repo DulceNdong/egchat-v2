@@ -104,33 +104,33 @@ function Avatar({ src, name, size = 44 }: { src?: string | null; name?: string |
 }
 
 // ── Logo giratorio ────────────────────────────────────────────────
-// SVG inline del logo EGCHAT — no depende de assets externos
-const LOGO_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="%2300C853"/><text x="50" y="62" font-family="Arial Black,Arial" font-weight="900" font-size="38" fill="white" text-anchor="middle">EG</text><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="3" stroke-dasharray="8 4"/></svg>`;
-
 function LogoMark({ size = 44, spin = false }: { size?: number; spin?: boolean }) {
-  const rotation = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!spin) return;
-    const anim = Animated.loop(
-      Animated.timing(rotation, {
-        toValue: 1, duration: 8000, useNativeDriver: true,
-      })
+  if (Platform.OS === 'web') {
+    return (
+      <View style={{ width: size, height: size }}>
+        {/* @ts-ignore */}
+        <div style={{
+          width: size, height: size, borderRadius: size * 0.22,
+          background: 'linear-gradient(135deg,#00C853,#00994A)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          animation: spin ? 'egchat-spin 8s linear infinite' : 'none',
+          boxShadow: '0 0 24px rgba(0,200,83,0.4)',
+        }}>
+          <style>{`@keyframes egchat-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+          <span style={{ color:'#fff', fontWeight:900, fontSize: size*0.42, letterSpacing:1, fontFamily:'Arial Black,Arial' }}>EG</span>
+        </div>
+      </View>
     );
-    anim.start();
-    return () => anim.stop();
-  }, [spin]);
-  const rotate = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const img = (
-    <Image
-      source={{ uri: LOGO_SVG }}
-      style={{ width: size, height: size, borderRadius: size * 0.22 }}
-      resizeMode="cover"
-    />
-  );
-  if (spin) {
-    return <Animated.View style={{ transform: [{ rotate }] }}>{img}</Animated.View>;
   }
-  return <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden' }}>{img}</View>;
+  return (
+    <LinearGradient
+      colors={['#00C853', '#00994A']}
+      start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={{ width: size, height: size, borderRadius: size * 0.22, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.42, letterSpacing: 1 }}>EG</Text>
+    </LinearGradient>
+  );
 }
 
 // ── Landing (no autenticado) ──────────────────────────────────────
@@ -196,10 +196,8 @@ function Landing({ onLogin, onRegister }: { onLogin: () => void; onRegister: () 
             </Text>
           </View>
           <View style={wv.featureCard}>
-            <Image
-              source={{ uri: LIA_URI }}
-              style={{ width: 48, height: 48, borderRadius: 24, marginBottom: 12 }}
-            />
+            {/* @ts-ignore */}
+            <img src={LIA_URI} style={{ width:48, height:48, borderRadius:24, marginBottom:12, objectFit:'cover' }} />
             <Text style={wv.featureName}>LIA IA</Text>
             <Text style={wv.featureDesc}>
               LIA, la asistente de EGCHAT, te ayuda con mensajes, pagos y consultas dentro de la app.
