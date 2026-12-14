@@ -126,58 +126,24 @@ export default function BusinessIndex() {
               <Text style={s.approvedBadgeText}>Verificada</Text>
             </View>
             <Text style={s.approvedName}>{company.trade_name}</Text>
-            <Text style={s.approvedSub}>Panel de gestión empresarial</Text>
+            <Text style={s.approvedSub}>Tu empresa en EGChat</Text>
           </LinearGradient>
 
           <View style={s.approvedActions}>
-            {/* Primary */}
+
+            {/* 1. Ver tienda pública */}
             <TouchableOpacity
               style={s.primaryBtn}
-              onPress={() => router.push('/business/dashboard')}
+              onPress={() => router.push({ pathname: '/business/company', params: { id: company.id } } as any)}
             >
               <LinearGradient colors={[P.brand, P.brandDark]} style={s.primaryBtnGrad}>
-                <Ionicons name="grid" size={20} color="white" />
-                <Text style={s.primaryBtnText}>{t('bizDashboard')}</Text>
+                <Ionicons name="storefront-outline" size={20} color="white" />
+                <Text style={s.primaryBtnText}>Ver mi tienda</Text>
                 <Ionicons name="chevron-forward" size={18} color="white" />
               </LinearGradient>
             </TouchableOpacity>
 
-            {/* Web dashboard — enlace externo, no webview */}
-            <TouchableOpacity
-              style={[s.secondaryBtn, { borderColor: '#6366f1', backgroundColor: '#f0f0ff', marginBottom: 4 }]}
-              onPress={() => {
-                const url = 'https://egchat-business-web.vercel.app';
-                require('react-native').Linking.openURL(url);
-              }}
-            >
-              <Ionicons name="desktop-outline" size={18} color="#6366f1" />
-              <Text style={[s.secondaryBtnText, { color: '#6366f1' }]}>Abrir panel web (PC / Tablet)</Text>
-            </TouchableOpacity>
-
-            {/* Quick grid */}
-            <View style={s.quickGrid}>
-              {[
-                { icon: 'cash',        label: t('bizPayment'),    color: P.green,  bg: P.greenSoft,  route: '/business/payment'    },
-                { icon: 'cube',        label: t('bizCatalog'),    color: P.amber,  bg: P.amberSoft,  route: '/business/catalog'    },
-                { icon: 'people',      label: t('bizEmployeesTab'), color: P.blue, bg: P.blueSoft,   route: '/business/employees'  },
-                { icon: 'business',    label: t('bizBranchesTab'), color: P.purple,bg: P.purpleSoft, route: '/business/branches'   },
-                { icon: 'stats-chart', label: t('bizOperations'), color: P.brand,  bg: P.brandSoft,  route: '/business/operations' },
-                { icon: 'qr-code',     label: 'QR',               color: '#0ea5e9',bg: '#e0f2fe',    route: '/business/qr'         },
-              ].map((item) => (
-                <TouchableOpacity
-                  key={item.label}
-                  style={[s.quickItem, { backgroundColor: item.bg }]}
-                  onPress={() => router.push(item.route as any)}
-                >
-                  <View style={[s.quickIconWrap, { backgroundColor: item.color + '25' }]}>
-                    <Ionicons name={item.icon as any} size={22} color={item.color} />
-                  </View>
-                  <Text style={[s.quickItemLabel, { color: item.color }]}>{item.label}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            {/* Directory */}
+            {/* 2. Directorio de empresas */}
             <TouchableOpacity
               style={[s.secondaryBtn, { borderColor: P.border }]}
               onPress={() => router.push('/business/directory')}
@@ -186,13 +152,25 @@ export default function BusinessIndex() {
               <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
             </TouchableOpacity>
 
-            {/* Admin Panel — solo visible para super_admin */}
+            {/* 3. Panel de gestión web — abre en navegador externo */}
+            <TouchableOpacity
+              style={[s.secondaryBtn, { borderColor: '#6366f1', backgroundColor: '#f0f0ff' }]}
+              onPress={() => require('react-native').Linking.openURL('https://egchat-business-web.vercel.app')}
+            >
+              <Ionicons name="desktop-outline" size={18} color="#6366f1" />
+              <Text style={[s.secondaryBtnText, { color: '#6366f1' }]}>Panel de gestión (Web)</Text>
+            </TouchableOpacity>
+
+            {/* 4. Admin — solo super_admin */}
             {isSuperAdmin && (
               <TouchableOpacity
                 style={[s.secondaryBtn, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
                 onPress={() => router.push('/business/admin-panel')}
               >
                 <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
+                <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
+              </TouchableOpacity>
+            )}
                 <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>
                   {t('bizAdminPanel')}
                 </Text>
