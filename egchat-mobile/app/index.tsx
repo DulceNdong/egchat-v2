@@ -1,17 +1,21 @@
 // ══════════════════════════════════════════════════════════════════
 // app/index.tsx — Entry point raíz
-// Redirige inmediatamente a la splash screen (welcome).
+// En web redirige a /web-app (diseño escritorio).
+// En nativo redirige a /welcome (splash screen).
 // ══════════════════════════════════════════════════════════════════
 import { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 
 export default function IndexScreen() {
   useEffect(() => {
-    // Redirigir a welcome en el primer tick
     const t = setTimeout(() => {
-      router.replace('/welcome' as any);
+      if (Platform.OS === 'web') {
+        router.replace('/web-app' as any);
+      } else {
+        router.replace('/welcome' as any);
+      }
     }, 0);
     return () => clearTimeout(t);
   }, []);
