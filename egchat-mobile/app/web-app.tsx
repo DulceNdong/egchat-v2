@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, ScrollView, Image, StyleSheet,
-  Platform, ActivityIndicator, useWindowDimensions,
+  Platform, ActivityIndicator, useWindowDimensions, Animated,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -99,17 +99,31 @@ function Avatar({ src, name, size = 44 }: { src?: string | null; name?: string |
   );
 }
 
-// ── Logo ──────────────────────────────────────────────────────────
-function LogoMark({ size = 44 }: { size?: number }) {
-  return (
-    <LinearGradient
-      colors={[C.primary, C.primaryDk]}
-      start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-      style={[wv.logoMark, { width: size, height: size, borderRadius: size * 0.28 }]}
-    >
-      <Text style={{ color: '#fff', fontWeight: '900', fontSize: size * 0.42, letterSpacing: 0.5 }}>EG</Text>
-    </LinearGradient>
+// ── Logo giratorio ────────────────────────────────────────────────
+function LogoMark({ size = 44, spin = false }: { size?: number; spin?: boolean }) {
+  const rotation = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!spin) return;
+    const anim = Animated.loop(
+      Animated.timing(rotation, {
+        toValue: 1, duration: 8000, useNativeDriver: true,
+      })
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [spin]);
+  const rotate = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  const img = (
+    <Image
+      source={require('../assets/icon.png')}
+      style={{ width: size, height: size, borderRadius: size * 0.22 }}
+      resizeMode="cover"
+    />
   );
+  if (spin) {
+    return <Animated.View style={{ transform: [{ rotate }] }}>{img}</Animated.View>;
+  }
+  return <View style={{ width: size, height: size, borderRadius: size * 0.22, overflow: 'hidden' }}>{img}</View>;
 }
 
 // ── Landing (no autenticado) ──────────────────────────────────────
@@ -135,7 +149,7 @@ function Landing({ onLogin, onRegister }: { onLogin: () => void; onRegister: () 
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={wv.hero}
       >
-        <LogoMark size={104} />
+        <LogoMark size={104} spin />
         <Text style={wv.heroTitle}>EGCHAT</Text>
         <Text style={wv.heroSub}>Tu plataforma de pagos y mensajes</Text>
         <View style={wv.heroCtas}>
@@ -153,21 +167,30 @@ function Landing({ onLogin, onRegister }: { onLogin: () => void; onRegister: () 
         <Text style={wv.featuresTitle}>Todo en una sola app</Text>
         <View style={wv.featureGrid}>
           <View style={wv.featureCard}>
-            <Text style={wv.featureIcon}>💬</Text>
+            <View style={wv.featureIconWrap}>
+              <Image source={require('../assets/icon.png')} style={{ width: 48, height: 48, borderRadius: 12 }} />
+            </View>
             <Text style={wv.featureName}>Chats</Text>
             <Text style={wv.featureDesc}>
               Mensajes, fotos, audios, llamadas y grupos. Conversa con tus contactos desde el escritorio.
             </Text>
           </View>
           <View style={wv.featureCard}>
-            <Text style={wv.featureIcon}>💸</Text>
+            <View style={wv.featureIconWrap}>
+              <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#00C853', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 26 }}>💳</Text>
+              </View>
+            </View>
             <Text style={wv.featureName}>Pagos XAF</Text>
             <Text style={wv.featureDesc}>
               Monedero en francos CFA: envía y recibe dinero dentro del chat con tu PIN de pagos.
             </Text>
           </View>
           <View style={wv.featureCard}>
-            <Text style={wv.featureIcon}>🤖</Text>
+            <Image
+              source={require('../assets/lia-avatar.jpg')}
+              style={{ width: 48, height: 48, borderRadius: 24, marginBottom: 12 }}
+            />
             <Text style={wv.featureName}>LIA IA</Text>
             <Text style={wv.featureDesc}>
               LIA, la asistente de EGCHAT, te ayuda con mensajes, pagos y consultas dentro de la app.
