@@ -86,7 +86,7 @@ export default function BusinessIndex() {
         ]);
         if (res.ok) {
           const json = await res.json();
-          setCompany(json.company || null);
+          setCompany(json.id ? json : null);
         }
         if (user?.role === 'super_admin') setIsSuperAdmin(true);
       } catch { /* silent */ }
@@ -142,13 +142,16 @@ export default function BusinessIndex() {
               </LinearGradient>
             </TouchableOpacity>
 
-            {/* Web dashboard */}
+            {/* Web dashboard — enlace externo, no webview */}
             <TouchableOpacity
-              style={[s.secondaryBtn, { borderColor: P.purple }]}
-              onPress={() => router.push('/business/web-dashboard')}
+              style={[s.secondaryBtn, { borderColor: '#6366f1', backgroundColor: '#f0f0ff', marginBottom: 4 }]}
+              onPress={() => {
+                const url = 'https://egchat-business-web.vercel.app';
+                require('react-native').Linking.openURL(url);
+              }}
             >
-              <Ionicons name="desktop-outline" size={18} color={P.purple} />
-              <Text style={[s.secondaryBtnText, { color: P.purple }]}>🖥️ Panel Web</Text>
+              <Ionicons name="desktop-outline" size={18} color="#6366f1" />
+              <Text style={[s.secondaryBtnText, { color: '#6366f1' }]}>Abrir panel web (PC / Tablet)</Text>
             </TouchableOpacity>
 
             {/* Quick grid */}
