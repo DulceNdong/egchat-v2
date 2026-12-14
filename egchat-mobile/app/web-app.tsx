@@ -15,6 +15,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { authAPI, chatAPI, walletAPI } from '../src/api';
 import { maxDigitos, nacionalLimpia, nacionalValida } from '../src/utils/phonePlan';
+import { LIA_URI } from '../src/assets-web';
+
+// ── Assets web ────────────────────────────────────────────────────
+const ICON_URL = '/assets/assets/icon.9bbb4b722f9c658727785523d21816dd.png';
 
 // ── Paleta EGCHAT (escritorio) ────────────────────────────────────
 const C = {
@@ -115,7 +119,7 @@ function LogoMark({ size = 44, spin = false }: { size?: number; spin?: boolean }
   const rotate = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const img = (
     <Image
-      source={require('../assets/icon.png')}
+      source={{ uri: ICON_URL }}
       style={{ width: size, height: size, borderRadius: size * 0.22 }}
       resizeMode="cover"
     />
@@ -168,7 +172,9 @@ function Landing({ onLogin, onRegister }: { onLogin: () => void; onRegister: () 
         <View style={wv.featureGrid}>
           <View style={wv.featureCard}>
             <View style={wv.featureIconWrap}>
-              <Image source={require('../assets/icon.png')} style={{ width: 48, height: 48, borderRadius: 12 }} />
+              <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#00C853', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 26 }}>💬</Text>
+              </View>
             </View>
             <Text style={wv.featureName}>Chats</Text>
             <Text style={wv.featureDesc}>
@@ -188,7 +194,7 @@ function Landing({ onLogin, onRegister }: { onLogin: () => void; onRegister: () 
           </View>
           <View style={wv.featureCard}>
             <Image
-              source={require('../assets/lia-avatar.jpg')}
+              source={{ uri: LIA_URI }}
               style={{ width: 48, height: 48, borderRadius: 24, marginBottom: 12 }}
             />
             <Text style={wv.featureName}>LIA IA</Text>
