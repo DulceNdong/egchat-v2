@@ -18,7 +18,7 @@ import { maxDigitos, nacionalLimpia, nacionalValida } from '../src/utils/phonePl
 import { LIA_URI } from '../src/assets-web';
 
 // ── Assets web ────────────────────────────────────────────────────
-const ICON_URL = '/assets/assets/icon.9bbb4b722f9c658727785523d21816dd.png';
+const ICON_URL = '/assets/assets/icon.35ba0eaec5a4f5ed12ca16fabeae451d.png';
 
 // ── Paleta EGCHAT (escritorio) ────────────────────────────────────
 const C = {
@@ -104,6 +104,9 @@ function Avatar({ src, name, size = 44 }: { src?: string | null; name?: string |
 }
 
 // ── Logo giratorio ────────────────────────────────────────────────
+// SVG inline del logo EGCHAT — no depende de assets externos
+const LOGO_SVG = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="%2300C853"/><text x="50" y="62" font-family="Arial Black,Arial" font-weight="900" font-size="38" fill="white" text-anchor="middle">EG</text><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="3" stroke-dasharray="8 4"/></svg>`;
+
 function LogoMark({ size = 44, spin = false }: { size?: number; spin?: boolean }) {
   const rotation = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -119,7 +122,7 @@ function LogoMark({ size = 44, spin = false }: { size?: number; spin?: boolean }
   const rotate = rotation.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const img = (
     <Image
-      source={{ uri: ICON_URL }}
+      source={{ uri: LOGO_SVG }}
       style={{ width: size, height: size, borderRadius: size * 0.22 }}
       resizeMode="cover"
     />
