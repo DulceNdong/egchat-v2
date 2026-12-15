@@ -1,0 +1,29 @@
+# El tarball viaja entero a EAS y con 60 MB la subida se corta. Nada de lo
+# ignorado lo consume el build nativo de iOS, que arranca en egchat-mobile/.
+/dist/
+/public/
+/render-cli/
+/.kluster/
+/.github/
+/.idea/
+/.vscode/
+/.windsurf/
+/.cursor/
+/.kiro/
+/.kiroignore
+/.agents/
+/.expo/
+/.netlify/
+/apps/
+/src/
+/api/
+/android/
+/ios/
+/docs/
+/backup/
+/scripts/
+/kyc-dashboard/
+/shadow_source.cpp
+/egchat-mobile/dist-android/
+/egchat-mobile/dist-web/
+/egchat-mobile/ios-backup-*/
