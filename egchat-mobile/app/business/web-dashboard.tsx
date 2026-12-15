@@ -77,7 +77,7 @@ function LoginScreen({ onLogin }: { onLogin: (token: string) => void }) {
       <View style={{ width: '100%', maxWidth: 420, backgroundColor: C.card, borderRadius: 24, padding: 40, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.12, shadowRadius: 24 }}>
         {/* Logo */}
         <View style={{ alignItems: 'center', marginBottom: 32 }}>
-          <Animated.Image source={require('../../assets/icon.png')} style={{ width: 72, height: 72, borderRadius: 18, transform: [{ rotate }], marginBottom: 16 }} />
+          <Animated.Image source={require('../../assets/logo-plate-circle.png')} style={{ width: 72, height: 72, borderRadius: 18, transform: [{ rotate }], marginBottom: 16 }} />
           <Text style={{ fontSize: 26, fontWeight: '800', color: C.text }}>EGChat Business</Text>
           <Text style={{ color: C.sub, fontSize: 14, marginTop: 4 }}>Panel de gestión web</Text>
         </View>
@@ -184,7 +184,7 @@ export default function WebDashboard() {
   if (loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg, gap: 16 }}>
-        <Animated.Image source={require('../../assets/icon.png')} style={{ width: 64, height: 64, borderRadius: 16, transform: [{ rotate }] }} />
+        <Animated.Image source={require('../../assets/logo-plate-circle.png')} style={{ width: 64, height: 64, borderRadius: 16, transform: [{ rotate }] }} />
         <Text style={{ color: C.sub, fontSize: 14 }}>Cargando panel...</Text>
       </View>
     );
@@ -219,7 +219,7 @@ export default function WebDashboard() {
         <View style={{ width: 260, backgroundColor: C.sidebar, paddingTop: 0 }}>
           {/* Brand header */}
           <View style={{ padding: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Animated.Image source={require('../../assets/icon.png')} style={{ width: 36, height: 36, borderRadius: 10, transform: [{ rotate }] }} />
+            <Animated.Image source={require('../../assets/logo-plate-circle.png')} style={{ width: 36, height: 36, borderRadius: 10, transform: [{ rotate }] }} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: 'white', fontWeight: '800', fontSize: 15 }} numberOfLines={1}>{company.trade_name}</Text>
               <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11 }}>EGChat Business</Text>
