@@ -121,7 +121,7 @@ export default function BusinessIndex() {
           <Text style={{ fontSize: 16, color: P.sub, fontWeight: '500' }}>Bienvenido a tu panel</Text>
           <TouchableOpacity
             style={{ backgroundColor: P.brand, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 16 }}
-            onPress={() => router.push('/business/dashboard' as any)}
+            onPress={() => router.push('/business/dashboard-typed' as any)}
           >
             <Text style={{ color: 'white', fontWeight: '800', fontSize: 16 }}>Abrir panel</Text>
           </TouchableOpacity>
