@@ -11,9 +11,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { apiFetch } from '../../src/api';
+import { apiFetch, getToken } from '../../src/api';
 import { useTranslation } from '../../src/context/LanguageContext';
-import { useAuthStore } from '../../src/stores/authStore';
 
 const { width } = Dimensions.get('window');
 
@@ -78,7 +77,8 @@ const P = {
 
 export default function BusinessDashboard() {
   const { t } = useTranslation();
-  const { token } = useAuthStore();
+  const [token, setTokenState] = useState<string | null>(null);
+  useEffect(() => { getToken().then(setTokenState); }, []);
   const [activeTab, setActiveTab] = useState<Tab>('inicio');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
