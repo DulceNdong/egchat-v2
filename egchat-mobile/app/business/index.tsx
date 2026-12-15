@@ -95,12 +95,7 @@ export default function BusinessIndex() {
     load();
   }, []);
 
-  // Redirigir al dashboard tipado cuando la empresa está aprobada
-  useEffect(() => {
-    if (!loading && company?.status === 'approved') {
-      router.replace('/business/dashboard-typed' as any);
-    }
-  }, [loading, company?.status]);
+  // Sin redirección automática — el usuario navega desde la welcome page
 
   if (loading) {
     return (
@@ -114,16 +109,97 @@ export default function BusinessIndex() {
     );
   }
 
-  // ── Aprobada — spinner mientras redirige ────────────────────
+  // ── Aprobada — welcome page con accesos ─────────────────────
   if (company?.status === 'approved') {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: P.bg }}>
-        <ActivityIndicator size="large" color={P.brand} />
-      </View>
+      <SafeAreaView style={s.safe}>
+        <ScrollView contentContainerStyle={s.scroll}>
+          {/* Header gradiente */}
+          <LinearGradient colors={[P.brand, P.brandDark]} style={s.approvedHeader}>
+            <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
+              <Ionicons name="chevron-back" size={20} color="white" />
+            </TouchableOpacity>
+            <Animated.Image
+              source={require('../../assets/icon.png')}
+              style={[s.approvedLogo, { transform: [{ rotate }] }]}
+            />
+            <View style={s.approvedBadge}>
+              <Ionicons name="shield-checkmark" size={14} color={P.green} />
+              <Text style={s.approvedBadgeText}>Verificada</Text>
+            </View>
+            <Text style={s.approvedName}>{company.trade_name}</Text>
+            <Text style={s.approvedSub}>Panel de gestión empresarial</Text>
+          </LinearGradient>
+
+          <View style={s.approvedActions}>
+            {/* Botón principal — Dashboard del arquetipo */}
+            <TouchableOpacity
+              style={s.primaryBtn}
+              onPress={() => router.push('/business/dashboard-typed' as any)}
+            >
+              <LinearGradient colors={[P.brand, P.brandDark]} style={s.primaryBtnGrad}>
+                <Ionicons name="grid" size={20} color="white" />
+                <Text style={s.primaryBtnText}>{t('bizDashboard')}</Text>
+                <Ionicons name="chevron-forward" size={18} color="white" />
+              </LinearGradient>
+            </TouchableOpacity>
+
+            {/* Panel Web */}
+            <TouchableOpacity
+              style={[s.secondaryBtn, { borderColor: P.purple }]}
+              onPress={() => router.push('/business/web-dashboard' as any)}
+            >
+              <Ionicons name="desktop-outline" size={18} color={P.purple} />
+              <Text style={[s.secondaryBtnText, { color: P.purple }]}>🖥️ Panel Web</Text>
+            </TouchableOpacity>
+
+            {/* Grid de accesos rápidos */}
+            <View style={s.quickGrid}>
+              {[
+                { icon: 'cash',        label: t('bizPayment'),      color: P.green,  bg: P.greenSoft,  route: '/business/payment'    },
+                { icon: 'cube',        label: t('bizCatalog'),      color: P.amber,  bg: P.amberSoft,  route: '/business/catalog'    },
+                { icon: 'people',      label: t('bizEmployeesTab'), color: P.blue,   bg: P.blueSoft,   route: '/business/employees'  },
+                { icon: 'business',    label: t('bizBranchesTab'),  color: P.purple, bg: P.purpleSoft, route: '/business/branches'   },
+                { icon: 'stats-chart', label: t('bizOperations'),   color: P.brand,  bg: P.brandSoft,  route: '/business/operations' },
+                { icon: 'qr-code',     label: 'QR',                 color: '#0ea5e9',bg: '#e0f2fe',    route: '/business/qr'         },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.label}
+                  style={[s.quickItem, { backgroundColor: item.bg }]}
+                  onPress={() => router.push(item.route as any)}
+                >
+                  <View style={[s.quickIconWrap, { backgroundColor: item.color + '25' }]}>
+                    <Ionicons name={item.icon as any} size={22} color={item.color} />
+                  </View>
+                  <Text style={[s.quickItemLabel, { color: item.color }]}>{item.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Directorio */}
+            <TouchableOpacity
+              style={[s.secondaryBtn, { borderColor: P.border }]}
+              onPress={() => router.push('/business/directory' as any)}
+            >
+              <Ionicons name="globe-outline" size={18} color={P.sub} />
+              <Text style={[s.secondaryBtnText, { color: P.sub }]}>{t('bizDirectory')}</Text>
+            </TouchableOpacity>
+
+            {/* Admin Panel — solo super_admin */}
+            {isSuperAdmin && (
+              <TouchableOpacity
+                style={[s.secondaryBtn, { borderColor: '#7C5CFC', backgroundColor: '#F0ECFF' }]}
+                onPress={() => router.push('/business/admin-panel' as any)}
+              >
+                <Ionicons name="shield-checkmark-outline" size={18} color="#7C5CFC" />
+                <Text style={[s.secondaryBtnText, { color: '#7C5CFC' }]}>{t('bizAdminPanel')}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </ScrollView>
+      </SafeAreaView>
     );
   }
-  // ── Pendiente de revisión ─────────────────────────────────────
-  if (company && (company.status as string) !== 'approved') {
     const statusConfig: Record<string, { icon: string; color: string; bg: string; msg: string }> = {
       pending_review: { icon: 'time-outline',          color: P.amber,  bg: P.amberSoft,  msg: 'Tu solicitud está en cola de revisión.' },
       in_review:      { icon: 'eye-outline',           color: P.blue,   bg: P.blueSoft,   msg: 'Un administrador está revisando tu solicitud.' },
