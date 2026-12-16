@@ -37,9 +37,34 @@ const C = {
 };
 
 const PREFIXES = [
-  '+240', '+237', '+241', '+242', '+236', '+235', '+234', '+34', '+33',
-  '+44', '+1', '+49', '+39', '+351', '+221', '+225', '+212', '+55',
-  '+52', '+57', '+54', '+58', '+86', '+244', '+243', '+254', '+233', '+27',
+  { code: '+240', flag: '🇬🇶', name: 'Guinea Ecuatorial' },
+  { code: '+237', flag: '🇨🇲', name: 'Camerún' },
+  { code: '+241', flag: '🇬🇦', name: 'Gabón' },
+  { code: '+242', flag: '🇨🇬', name: 'Congo' },
+  { code: '+243', flag: '🇨🇩', name: 'RD Congo' },
+  { code: '+236', flag: '🇨🇫', name: 'R. Centroafricana' },
+  { code: '+235', flag: '🇹🇩', name: 'Chad' },
+  { code: '+221', flag: '🇸🇳', name: 'Senegal' },
+  { code: '+225', flag: '🇨🇮', name: 'Costa de Marfil' },
+  { code: '+233', flag: '🇬🇭', name: 'Ghana' },
+  { code: '+234', flag: '🇳🇬', name: 'Nigeria' },
+  { code: '+244', flag: '🇦🇴', name: 'Angola' },
+  { code: '+254', flag: '🇰🇪', name: 'Kenia' },
+  { code: '+27', flag: '🇿🇦', name: 'Sudáfrica' },
+  { code: '+212', flag: '🇲🇦', name: 'Marruecos' },
+  { code: '+34', flag: '🇪🇸', name: 'España' },
+  { code: '+33', flag: '🇫🇷', name: 'Francia' },
+  { code: '+44', flag: '🇬🇧', name: 'Reino Unido' },
+  { code: '+1', flag: '🇺🇸', name: 'EE. UU.' },
+  { code: '+49', flag: '🇩🇪', name: 'Alemania' },
+  { code: '+39', flag: '🇮🇹', name: 'Italia' },
+  { code: '+351', flag: '🇵🇹', name: 'Portugal' },
+  { code: '+55', flag: '🇧🇷', name: 'Brasil' },
+  { code: '+52', flag: '🇲🇽', name: 'México' },
+  { code: '+57', flag: '🇨🇴', name: 'Colombia' },
+  { code: '+54', flag: '🇦🇷', name: 'Argentina' },
+  { code: '+58', flag: '🇻🇪', name: 'Venezuela' },
+  { code: '+86', flag: '🇨🇳', name: 'China' },
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────
@@ -269,18 +294,42 @@ function AuthScreen({ mode, onDone, onCancel }: {
         )}
 
         <Text style={wv.label}>País</Text>
-        <View style={wv.prefixWrap}>
-          {PREFIXES.map(p => (
-            <TouchableOpacity key={p} onPress={() => { setPrefix(p); setDigits(''); }}
-              style={[wv.prefixChip, p === prefix && wv.prefixChipOn]}>
-              <Text style={[wv.prefixTxt, p === prefix && wv.prefixTxtOn]}>{p}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+        {Platform.OS === 'web' ? (
+          // @ts-ignore
+          <select
+            value={prefix}
+            onChange={(e: any) => { setPrefix(e.target.value); setDigits(''); }}
+            style={{
+              width: '100%', padding: '12px 16px', borderRadius: 10, marginBottom: 12,
+              background: '#18213A', color: '#fff', border: '1px solid rgba(255,255,255,0.12)',
+              fontSize: 15, cursor: 'pointer', appearance: 'none',
+              backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300C853' stroke-width='2' fill='none'/%3E%3C/svg%3E")`,
+              backgroundRepeat: 'no-repeat', backgroundPosition: 'right 14px center',
+            }}
+          >
+            {PREFIXES.map(p => (
+              // @ts-ignore
+              <option key={p.code} value={p.code}>{p.flag} {p.name} ({p.code})</option>
+            ))}
+          </select>
+        ) : (
+          <View style={wv.prefixWrap}>
+            {PREFIXES.map(p => (
+              <TouchableOpacity key={p.code} onPress={() => { setPrefix(p.code); setDigits(''); }}
+                style={[wv.prefixChip, p.code === prefix && wv.prefixChipOn]}>
+                <Text style={[wv.prefixTxt, p.code === prefix && wv.prefixTxtOn]}>{p.flag} {p.code}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <Text style={wv.label}>Teléfono</Text>
         <View style={wv.phoneRow}>
-          <View style={wv.phonePrefixBox}><Text style={wv.phonePrefixTxt}>{prefix}</Text></View>
+          <View style={wv.phonePrefixBox}>
+            <Text style={wv.phonePrefixTxt}>
+              {(PREFIXES.find(p => p.code === prefix)?.flag || '') + ' ' + prefix}
+            </Text>
+          </View>
           <TextInput style={[wv.input, wv.phoneInput]} placeholder="Número sin prefijo"
             placeholderTextColor={C.textFaint} keyboardType="phone-pad"
             value={digits} maxLength={maxDigitos(prefix)}
