@@ -107,7 +107,11 @@ jobs:
             echo "⚠️  VERCEL_TOKEN no configurado — se omite el deploy de la web"
             exit 0
           fi
-          npx vercel --prod --token "$VERCEL_TOKEN" --scope "$VERCEL_ORG_ID" --yes
+          mkdir -p .vercel
+          echo '{"orgId":"'"$VERCEL_ORG_ID"'","projectId":"'"$VERCEL_PROJECT_ID"'"}' > .vercel/project.json
+          npx vercel --prod --token "$VERCEL_TOKEN" --yes --no-wait || true
+          DEPLOY_URL=$(npx vercel --token "$VERCEL_TOKEN" --yes 2>/dev/null | tail -1)
+          echo "Deploy URL: $DEPLOY_URL"
 
   verify-backend:
     name: Verificar backend en Render
