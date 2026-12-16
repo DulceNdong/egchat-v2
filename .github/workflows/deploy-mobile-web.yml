@@ -91,7 +91,10 @@ jobs:
           mkdir -p dist/admin
           cp public/admin/index.html dist/admin/index.html
           cp public/admin/business.html dist/admin/business.html
-          echo "✅ Paneles admin copiados"
+          cp public/landing.html dist/landing.html
+          cp public/egchat-logo.png dist/egchat-logo.png
+          cp public/lia-avatar.jpg dist/lia-avatar.jpg
+          echo "✅ Assets copiados"
 
       - name: Deploy a Vercel
         working-directory: egchat-mobile
@@ -104,7 +107,7 @@ jobs:
             echo "⚠️  VERCEL_TOKEN no configurado — se omite el deploy de la web"
             exit 0
           fi
-          npx vercel --prod --token "$VERCEL_TOKEN" --yes
+          npx vercel --prod --token "$VERCEL_TOKEN" --scope "$VERCEL_ORG_ID" --yes
 
   verify-backend:
     name: Verificar backend en Render
