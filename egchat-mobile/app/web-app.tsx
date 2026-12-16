@@ -197,7 +197,7 @@ function Landing({ onLogin, onRegister }: { onLogin: () => void; onRegister: () 
           </View>
           <View style={wv.featureCard}>
             {/* @ts-ignore */}
-            <img src={LIA_URI} style={{ width:48, height:48, borderRadius:24, marginBottom:12, objectFit:'cover' }} />
+            <div dangerouslySetInnerHTML={{ __html: `<img src="${LIA_URI}" style="width:48px;height:48px;border-radius:24px;margin-bottom:12px;object-fit:cover;display:block" />` }} />
             <Text style={wv.featureName}>LIA IA</Text>
             <Text style={wv.featureDesc}>
               LIA, la asistente de EGCHAT, te ayuda con mensajes, pagos y consultas dentro de la app.
