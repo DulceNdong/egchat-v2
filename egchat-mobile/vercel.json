@@ -8,6 +8,8 @@
     { "source": "/admin/business/", "destination": "/admin/business.html" },
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/landing", "destination": "/landing.html" },
+    { "source": "/egchat-logo.png", "destination": "/egchat-logo.png" },
+    { "source": "/lia-avatar.jpg", "destination": "/lia-avatar.jpg" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
