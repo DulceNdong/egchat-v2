@@ -9354,11 +9354,44 @@ app.get('/api/call/:callId', auth, async (req, res) => {
     const ringExpired = !data.ended && !data.answer
       && ['new', 'calling', 'ringing'].includes(String(data.status || 'ringing'))
       && !!data.expires_at && new Date(data.expires_at).getTime() < Date.now();
+    // Parse defensivo: data.offer ya puede venir stringificado (JSON dentro de string)
+    let parsedOffer = null;
+    if (data.offer) {
+      try {
+        parsedOffer = typeof data.offer === 'string' ? JSON.parse(data.offer) : data.offer;
+        // Si tras parsear seguimos teniendo un string (double-stringification antigua),
+        // intentar un segundo parse
+        if (typeof parsedOffer === 'string') {
+          parsedOffer = JSON.parse(parsedOffer);
+        }
+      } catch { parsedOffer = null; }
+    }
+    let parsedAnswer = null;
+    if (data.answer) {
+      try {
+        parsedAnswer = typeof data.answer === 'string' ? JSON.parse(data.answer) : data.answer;
+        if (typeof parsedAnswer === 'string') parsedAnswer = JSON.parse(parsedAnswer);
+      } catch { parsedAnswer = null; }
+    }
+    let parsedCaller = null;
+    if (data.caller_candidates) {
+      try {
+        parsedCaller = typeof data.caller_candidates === 'string' ? JSON.parse(data.caller_candidates) : data.caller_candidates;
+        if (typeof parsedCaller === 'string') parsedCaller = JSON.parse(parsedCaller);
+      } catch { parsedCaller = null; }
+    }
+    let parsedCallee = null;
+    if (data.callee_candidates) {
+      try {
+        parsedCallee = typeof data.callee_candidates === 'string' ? JSON.parse(data.callee_candidates) : data.callee_candidates;
+        if (typeof parsedCallee === 'string') parsedCallee = JSON.parse(parsedCallee);
+      } catch { parsedCallee = null; }
+    }
     res.json({
-      offer:            JSON.parse(data.offer || 'null'),
-      answer:           data.answer ? JSON.parse(data.answer) : null,
-      callerCandidates: JSON.parse(data.caller_candidates || '[]'),
-      calleeCandidates: JSON.parse(data.callee_candidates || '[]'),
+      offer:            parsedOffer,
+      answer:           parsedAnswer,
+      callerCandidates: parsedCaller,
+      calleeCandidates: parsedCallee,
       type:             data.type,
       callerId:         data.caller_id,
       targetUserId:     data.target_user_id,
@@ -9680,7 +9713,7 @@ app.post('/api/admin/run-migration', async (req, res) => {
   const rpcInitiate = `
     CREATE OR REPLACE FUNCTION initiate_call(p_call_id TEXT, p_caller_id UUID, p_callee_id UUID, p_call_type TEXT DEFAULT 'audio', p_offer JSONB DEFAULT NULL, p_chat_id UUID DEFAULT NULL, p_nonce TEXT DEFAULT NULL)
     RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-    DECLARE v_existing call_sessions%ROWTYPE; v_expires_at TIMESTAMPTZ := NOW() + INTERVAL '90 seconds';
+    DECLARE v_existing call_sessions%ROWTYPE; v_expires_at TIMESTAMPTZ := NOW() + INTERVAL '180 seconds';
     BEGIN
       IF p_nonce IS NOT NULL THEN
         SELECT * INTO v_existing FROM call_sessions WHERE offer_nonce = p_nonce LIMIT 1;

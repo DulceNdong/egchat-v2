@@ -529,6 +529,19 @@ export class CallManager {
       // Descartar la notificación de llamada entrante en Android
       try { NativeCallKit.dismissIncomingCall(); } catch { /* */ }
 
+      // Confirmar la aceptación ANTES de pedir permisos o crear el SDP. En una
+      // videollamada esos pasos pueden tardar varios segundos (o abrir un
+      // diálogo de permisos); antes el llamante seguía oyendo el tono durante
+      // todo ese tiempo. El backend admite answer=null como ACK atómico y más
+      // abajo se reemplaza con el answer WebRTC real.
+      try {
+        await callAPI.answer({ callId, answer: null });
+      } catch (e: any) {
+        // No abortar el establecimiento: _sendAnswer reintentará con el SDP y
+        // también volverá a confirmar la aceptación.
+        console.warn('[CallManager] ACK temprano de aceptación falló:', e?.message);
+      }
+
       if (!HAS_NATIVE_MEDIA) {
         this._isSignalingOnly = true;
         await this._sendAnswer(callId, { type: 'answer', sdp: 'egchat-expo-go-answer' });
@@ -1219,13 +1232,24 @@ export class CallManager {
   }
 
   private _isValidSdp(offer: any): boolean {
-    return (
+    // Aceptar objeto con sdp real
+    if (
       offer != null &&
       typeof offer === 'object' &&
       typeof offer.sdp === 'string' &&
       offer.sdp.length > 10 &&
       offer.sdp !== 'egchat-expo-go-signaling-only'
-    );
+    ) {
+      return true;
+    }
+    // Aceptar string JSON: intentar parsear y luego validar el SDP resultante
+    if (typeof offer === 'string') {
+      try {
+        const parsed = JSON.parse(offer);
+        return this._isValidSdp(parsed);
+      } catch { return false; }
+    }
+    return false;
   }
 
   /** Clave para detectar si el offer del servidor es distinto al ya aplicado. */
@@ -1237,15 +1261,26 @@ export class CallManager {
   }
 
   private async _fetchOfferWithRetry(callId: string): Promise<any> {
-    // B4 fix: reducido de 20×3s (60s) a 6×3s (18s) con log en último intento.
-    for (let i = 0; i < 6; i++) {
-      if (i > 0) await new Promise(r => setTimeout(r, 1500));
+    // Reintentos ampliados: 15 intentos con pausa de 2s (30s total).
+    // El offer puede tardar a llegar (servidor dormido, push lento).
+    for (let i = 0; i < 15; i++) {
+      if (i > 0) await new Promise(r => setTimeout(r, 2000));
       try {
         const s = await callAPI.get(callId);
-        if (this._isValidSdp(s?.offer)) return s.offer;
+        // Normalizar offer: si viene como string JSON, parsear una vez
+        let offer = s?.offer;
+        if (typeof offer === 'string') {
+          try {
+            const parsed = JSON.parse(offer);
+            if (parsed && typeof parsed === 'object' && parsed.sdp) {
+              offer = parsed;
+            }
+          } catch { /* offer no parseable todavía */ }
+        }
+        if (this._isValidSdp(offer)) return offer;
       } catch { /* reintento */ }
     }
-    console.warn('[CallManager] _fetchOfferWithRetry: offer no disponible tras 18s — abortando');
+    console.warn('[CallManager] _fetchOfferWithRetry: offer no disponible tras 30s — abortando');
     return null;
   }
 
