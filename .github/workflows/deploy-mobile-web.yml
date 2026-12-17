@@ -106,12 +106,12 @@ jobs:
             echo "⚠️  VERCEL_TOKEN no configurado — se omite el deploy de la web"
             exit 0
           fi
-          npm install -g vercel@39 --yes
-          mkdir -p egchat-mobile/.vercel
-          echo '{"orgId":"'"$VERCEL_ORG_ID"'","projectId":"'"$VERCEL_PROJECT_ID"'"}' > egchat-mobile/.vercel/project.json
-          vercel pull --yes --environment=production --token "$VERCEL_TOKEN" --cwd egchat-mobile
-          vercel build --prod --token "$VERCEL_TOKEN" --cwd egchat-mobile --yes
-          vercel deploy --prod --token "$VERCEL_TOKEN" --cwd egchat-mobile --yes --prebuilt
+          # Usar Vercel Deploy Hook directamente
+          HOOK_URL="https://api.vercel.com/v1/integrations/deploy/prj_9qzYAHpFlidijZq8ijsWbpVf7lmY/RS7HHt1mgj"
+          RESPONSE=$(curl -s -X POST "$HOOK_URL")
+          echo "Deploy triggered: $RESPONSE"
+          JOB_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['job']['id'])")
+          echo "Job ID: $JOB_ID"
 
   verify-backend:
     name: Verificar backend en Render
