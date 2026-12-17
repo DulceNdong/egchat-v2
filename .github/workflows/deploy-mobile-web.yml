@@ -106,10 +106,12 @@ jobs:
             echo "⚠️  VERCEL_TOKEN no configurado — se omite el deploy de la web"
             exit 0
           fi
+          npm install -g vercel@39 --yes
           mkdir -p egchat-mobile/.vercel
           echo '{"orgId":"'"$VERCEL_ORG_ID"'","projectId":"'"$VERCEL_PROJECT_ID"'"}' > egchat-mobile/.vercel/project.json
-          npm install -g vercel@39 --yes
-          cd egchat-mobile && vercel deploy dist --prod --token "$VERCEL_TOKEN" --yes --prebuilt
+          vercel pull --yes --environment=production --token "$VERCEL_TOKEN" --cwd egchat-mobile
+          vercel build --prod --token "$VERCEL_TOKEN" --cwd egchat-mobile --yes
+          vercel deploy --prod --token "$VERCEL_TOKEN" --cwd egchat-mobile --yes --prebuilt
 
   verify-backend:
     name: Verificar backend en Render
