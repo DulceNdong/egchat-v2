@@ -126,7 +126,11 @@ const es: LegalDocContent = {
       "id": "s15",
       "title": "Contenido prohibido y actividades ilícitas",
       "paragraphs": [
+<<<<<<< HEAD
         "No se permite publicar ni compartir contenido ilegal, abusivo o que vulnere derechos de terceros."
+=======
+        "No se permite publicar ni compartir contenido ilegal, abusivo o que vulnere derechos de terceros. EGCHAT mantiene tolerancia cero hacia el contenido que vulnere estas normas."
+>>>>>>> origin/main
       ],
       "bullets": [
         "Explotación o abuso sexual infantil, violencia explícita y amenazas.",
@@ -340,7 +344,11 @@ const fr: LegalDocContent = {
       "id": "s15",
       "title": "Contenu interdit et activités illicites",
       "paragraphs": [
+<<<<<<< HEAD
         "La publication ou le partage de contenu illégal, abusif ou portant atteinte aux droits de tiers n'est pas autorisé."
+=======
+        "La publication ou le partage de contenu illégal, abusif ou portant atteinte aux droits de tiers n'est pas autorisé. EGCHAT applique une tolérance zéro envers tout contenu enfreignant ces règles."
+>>>>>>> origin/main
       ],
       "bullets": [
         "Exploitation ou abus sexuel d'enfants, violence explicite et menaces.",
@@ -554,7 +562,11 @@ const en: LegalDocContent = {
       "id": "s15",
       "title": "Prohibited content and unlawful activities",
       "paragraphs": [
+<<<<<<< HEAD
         "Publishing or sharing illegal or abusive content, or content that infringes the rights of third parties, is not permitted."
+=======
+        "Publishing or sharing illegal or abusive content, or content that infringes the rights of third parties, is not permitted. EGCHAT maintains zero tolerance toward content that violates these rules."
+>>>>>>> origin/main
       ],
       "bullets": [
         "Child sexual exploitation or abuse, explicit violence and threats.",
@@ -768,7 +780,11 @@ const zh: LegalDocContent = {
       "id": "s15",
       "title": "禁止内容与非法活动",
       "paragraphs": [
+<<<<<<< HEAD
         "不得发布或分享违法、滥用性或侵害第三方权利的内容。"
+=======
+        "不得发布或分享违法、滥用性或侵害第三方权利的内容。EGCHAT对违反这些规定的内容保持零容忍态度。"
+>>>>>>> origin/main
       ],
       "bullets": [
         "儿童性剥削或性虐待、露骨暴力及威胁。",

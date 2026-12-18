@@ -3,10 +3,17 @@
  * Diseño: header fijo + contenido scrollable, fondo claro profesional
  * 6 arquetipos: store | beauty | restaurant | professional | transport | general
  */
+<<<<<<< HEAD
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   StyleSheet, View, Text, TouchableOpacity, ScrollView,
   Modal, TextInput, Alert, Dimensions, RefreshControl,
+=======
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import {
+  StyleSheet, View, Text, TouchableOpacity, ScrollView,
+  Animated, Modal, TextInput, Alert, Dimensions, RefreshControl,
+>>>>>>> origin/main
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,7 +21,10 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { apiFetch, getToken, getApiBase } from '../../src/api';
+<<<<<<< HEAD
 import { SpinningLogo } from '../../src/components/SpinningLogo';
+=======
+>>>>>>> origin/main
 
 const { width } = Dimensions.get('window');
 
@@ -136,8 +146,27 @@ function getArchetype(categoryName: string): Archetype {
   return 'general';
 }
 
+<<<<<<< HEAD
 // SpinLogo usa el componente compartido de src/components/SpinningLogo.tsx
 // que ya funciona en iOS y Android con el asset logo-plate-circle.png
+=======
+// ── Logo giratorio ────────────────────────────────────────────────
+function SpinLogo({ size = 56 }: { size?: number }) {
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.loop(
+      Animated.timing(spin, { toValue: 1, duration: 8000, useNativeDriver: true })
+    ).start();
+  }, []);
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  return (
+    <Animated.Image
+      source={require('../../assets/icon.png')}
+      style={{ width: size, height: size, borderRadius: size * 0.25, transform: [{ rotate }] }}
+    />
+  );
+}
+>>>>>>> origin/main
 
 // ── KPI Card ──────────────────────────────────────────────────────
 function KpiCard({ label, value, icon, accent, accentSoft }: {
@@ -218,7 +247,11 @@ export default function BusinessDashboardTyped() {
   if (loading) {
     return (
       <View style={[s.loadWrap, { paddingTop: insets.top }]}>
+<<<<<<< HEAD
         <SpinningLogo size={72} />
+=======
+        <SpinLogo size={72} />
+>>>>>>> origin/main
         <Text style={s.loadText}>Cargando panel...</Text>
       </View>
     );
@@ -262,7 +295,11 @@ export default function BusinessDashboardTyped() {
 
         {/* Logo + nombre */}
         <View style={s.headerCenter}>
+<<<<<<< HEAD
           <SpinningLogo size={64} />
+=======
+          <SpinLogo size={64} />
+>>>>>>> origin/main
           <View style={s.headerInfo}>
             <Text style={s.headerName} numberOfLines={1}>{companyName}</Text>
             <View style={s.headerBadge}>

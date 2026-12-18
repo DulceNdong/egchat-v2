@@ -1,6 +1,6 @@
 // Service Worker v20260502-v2 — Web Push + llamadas + mensajes + auto-renovación + caché offline + force-update
 const CACHE = 'egchat-v20260502-v2';
-const API_BASE = 'https://egchat-api-xlxj.onrender.com';
+const API_BASE = 'https://egchat-api.onrender.com';
 const VAPID_PUBLIC_KEY = 'BNeDJFYqIX59vgqEKxWfrI263knyPGHafMEK_WrMPeYaIm8bn62vcOah7hDlgIek4R4utB82g-cT9CwAtGn0wUs';
 
 // Assets que se cachean en la instalación (app shell — críticos para arranque)
@@ -179,7 +179,7 @@ self.addEventListener('push', e => {
   const options = isCall
     ? {
         body: data.body || 'Llamada entrante',
-        icon: '/favicon.svg',
+        icon: data.callerAvatar || '/favicon.svg',
         badge: '/favicon.svg',
         tag: `call-${data.callId || Date.now()}`,
         renotify: false,
@@ -190,6 +190,7 @@ self.addEventListener('push', e => {
           callId: data.callId,
           callerId: data.callerId,
           callerName: data.callerName,
+          callerAvatar: data.callerAvatar || '',
           callType: data.callType || 'audio',
           notificationType: 'incoming_call',
         },
@@ -212,7 +213,7 @@ self.addEventListener('push', e => {
       }
     : {
         body: data.body || 'Tienes un nuevo mensaje',
-        icon: '/favicon.svg',
+        icon: data.senderAvatar || data.icon || '/favicon.svg',
         badge: '/favicon.svg',
         tag: data.tag || 'egchat-msg',
         renotify: true,
@@ -254,6 +255,7 @@ self.addEventListener('notificationclick', e => {
           callId: notifData.callId,
           callerId: notifData.callerId,
           callerName: notifData.callerName,
+          callerAvatar: notifData.callerAvatar || '',
           callType: notifData.callType,
           autoAccept: action === 'accept',
         };
@@ -266,7 +268,7 @@ self.addEventListener('notificationclick', e => {
           }
         }
 
-        const url = `/?call=${notifData.callId}&caller=${encodeURIComponent(notifData.callerName || '')}&type=${notifData.callType || 'audio'}${action === 'accept' ? '&accept=1' : ''}`;
+        const url = `/?call=${notifData.callId}&caller=${encodeURIComponent(notifData.callerName || '')}&avatar=${encodeURIComponent(notifData.callerAvatar || '')}&type=${notifData.callType || 'audio'}${action === 'accept' ? '&accept=1' : ''}`;
         const newWin = await clients.openWindow(url);
         if (newWin) {
           setTimeout(() => { try { newWin.postMessage(msg); } catch {} }, 2000);

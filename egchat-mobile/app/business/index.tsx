@@ -101,7 +101,11 @@ export default function BusinessIndex() {
     return (
       <View style={s.loadWrap}>
         <Animated.Image
+<<<<<<< HEAD
           source={require('../../assets/logo-plate-circle.png')}
+=======
+          source={require('../../assets/icon.png')}
+>>>>>>> origin/main
           style={[s.loadLogo, { transform: [{ rotate }] }]}
         />
         <ActivityIndicator color={P.brand} style={{ marginTop: 16 }} />
@@ -115,7 +119,11 @@ export default function BusinessIndex() {
       <SafeAreaView style={s.safe}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, backgroundColor: P.bg }}>
           <Animated.Image
+<<<<<<< HEAD
             source={require('../../assets/logo-plate-circle.png')}
+=======
+            source={require('../../assets/icon.png')}
+>>>>>>> origin/main
             style={[{ width: 72, height: 72, borderRadius: 18 }, { transform: [{ rotate }] }]}
           />
           <Text style={{ fontSize: 16, color: P.sub, fontWeight: '500' }}>Bienvenido a tu panel</Text>
@@ -140,7 +148,11 @@ export default function BusinessIndex() {
             <Ionicons name="chevron-back" size={20} color="white" />
           </TouchableOpacity>
           <Animated.Image
+<<<<<<< HEAD
             source={require('../../assets/logo-plate-circle.png')}
+=======
+            source={require('../../assets/icon.png')}
+>>>>>>> origin/main
             style={[s.heroLogo, { transform: [{ rotate }] }]}
           />
           <Text style={s.heroTitle}>EGChat Business</Text>

@@ -1,4 +1,3 @@
 {
-    "typescript.autoClosingTags": false,
-    "chat.byokUtilityModelDefault": "mainAgent"
+    "typescript.autoClosingTags": false
 }

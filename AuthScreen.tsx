@@ -5,7 +5,7 @@ import { AvatarCropModal } from './AvatarCropModal';
 
 // Usar la misma base URL que el authAPI
 const _apiUrl = (import.meta as any).env?.VITE_API_URL || '';
-const BASE = (!_apiUrl || _apiUrl.startsWith('/')) ? 'https://egchat-api-xlxj.onrender.com/api' : _apiUrl;
+const BASE = (!_apiUrl || _apiUrl.startsWith('/')) ? 'https://egchat-api.onrender.com/api' : _apiUrl;
 
 const COUNTRIES = [
   {code:'GQ',name:'Guinea Ecuatorial',phone:'+240'},
@@ -128,7 +128,6 @@ export default function AuthScreen({onAuth}:Props) {
       // Registrar sin avatar primero (evita payload grande)
       const r=await authAPI.register({full_name:name,phone:fullPhone,password:pass,avatar_url:undefined});
       localStorage.setItem('user_name',name);
-      let savedAvatar = '';
       // Subir avatar después del registro si existe
       if(avatar){
         try{
@@ -137,24 +136,12 @@ export default function AuthScreen({onAuth}:Props) {
           const blob=await res.blob();
           const file=new File([blob],'avatar.jpg',{type:'image/jpeg'});
           const up=await (await import('./api')).userAPI.uploadAvatar(file);
-          if(up?.avatar_url) savedAvatar = up.avatar_url;
-          else savedAvatar = avatar;
+          if(up?.avatar_url) localStorage.setItem('user_avatar',up.avatar_url);
+          else localStorage.setItem('user_avatar',avatar);
         }catch{
-          savedAvatar = avatar;
+          localStorage.setItem('user_avatar',avatar);
         }
       }
-      const profile = {
-        id: r.user?.id || '',
-        name,
-        phone: fullPhone,
-        avatar: (name||'U').split(' ').map((w:string)=>w[0]).join('').slice(0,2).toUpperCase(),
-        avatarUrl: savedAvatar,
-        avatar_url: savedAvatar,
-      };
-      if (savedAvatar) {
-        localStorage.setItem('user_avatar', savedAvatar);
-      }
-      localStorage.setItem('egchat_user_profile', JSON.stringify(profile));
       onAuth(r.user);
     }
     catch(e:any){

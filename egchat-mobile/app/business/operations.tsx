@@ -14,8 +14,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
+<<<<<<< HEAD
 import { apiFetch, getToken } from '../../src/api'; 
 import { useTranslation } from '../../src/context/LanguageContext';
+=======
+import { apiFetch } from '../../src/api';
+import { useTranslation } from '../../src/context/LanguageContext';
+import { useAuthStore } from '../../src/stores/authStore';
+>>>>>>> origin/main
 
 interface Operation {
   id: string;
@@ -57,8 +63,12 @@ const OP_ICONS: Record<OpType, string> = {
 
 export default function OperationsScreen() {
   const { t } = useTranslation();
+<<<<<<< HEAD
   const [token, setToken] = useState<string|null>(null);
   useEffect(() => { getToken().then(setToken); }, []);
+=======
+  const { token } = useAuthStore();
+>>>>>>> origin/main
   const router = useRouter();
 
   const [operations, setOperations] = useState<Operation[]>([]);

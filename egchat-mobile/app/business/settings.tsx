@@ -1,4 +1,5 @@
 // ══════════════════════════════════════════════════════════════════
+<<<<<<< HEAD
 // EGCHAT BUSINESS — CONFIGURACIÓN DE EMPRESA
 // Diseño profesional: header fijo degradado + contenido scrollable.
 // ══════════════════════════════════════════════════════════════════
@@ -20,6 +21,17 @@ const C = {
   text: '#1A1D2E', sub: '#6B7280', border: '#E8ECF0', divider: '#F3F4F6',
   green: '#22c55e', blue: '#4F7FFF', amber: '#F59E0B', purple: '#7C5CFC',
 };
+=======
+// EGCHAT BUSINESS — PHASE 3: CONFIGURACIÓN DE EMPRESA
+// ══════════════════════════════════════════════════════════════════
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, TouchableOpacity, Switch, ActivityIndicator, Alert, RefreshControl, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { apiFetch } from '../../src/api';
+import { t } from '../../src/translations';
+>>>>>>> origin/main
 
 interface Company {
   id: string;
@@ -30,6 +42,7 @@ interface Company {
   phone: string | null;
   email: string | null;
   website: string | null;
+<<<<<<< HEAD
   logo_url?: string | null;
   cover_url?: string | null;
   business_plans?: { name: string; price_monthly: number };
@@ -57,10 +70,17 @@ export default function BusinessSettings() {
   const insets = useSafeAreaInsets();
   const [token, setToken] = useState<string|null>(null);
   useEffect(() => { getToken().then(setToken); }, []);
+=======
+  business_plans?: { name: string; price_monthly: number };
+}
+
+export default function BusinessSettings() {
+>>>>>>> origin/main
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updating, setUpdating] = useState(false);
+<<<<<<< HEAD
   const [savingBrand, setSavingBrand] = useState(false);
   const [isPublic, setIsPublic] = useState(false);
   const [logoUrl, setLogoUrl] = useState('');
@@ -75,6 +95,15 @@ export default function BusinessSettings() {
       setIsPublic(!!data?.is_public);
       setLogoUrl(data?.logo_url || '');
       setCoverUrl(data?.cover_url || '');
+=======
+  const [isPublic, setIsPublic] = useState(false);
+
+  const loadCompany = async () => {
+    try {
+      const data = await apiFetch<Company>('/api/business/my-company');
+      setCompany(data);
+      setIsPublic(data.is_public || false);
+>>>>>>> origin/main
     } catch (err) {
       console.error('[SETTINGS] error:', err);
     } finally {
@@ -93,19 +122,27 @@ export default function BusinessSettings() {
     try {
       await apiFetch('/api/business/my-company', {
         method: 'PUT',
+<<<<<<< HEAD
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+=======
+>>>>>>> origin/main
         body: JSON.stringify({ is_public: value }),
       });
       Alert.alert('✅', t('bizSaved'));
       loadCompany();
     } catch (err: any) {
+<<<<<<< HEAD
       Alert.alert('Error', err?.message || 'Error al actualizar');
+=======
+      Alert.alert('Error', err?.response?.data?.message || 'Error al actualizar');
+>>>>>>> origin/main
       setIsPublic(!value); // revert
     } finally {
       setUpdating(false);
     }
   };
 
+<<<<<<< HEAD
   const handleSaveBranding = async () => {
     setSavingBrand(true);
     try {
@@ -131,22 +168,36 @@ export default function BusinessSettings() {
       <View style={[s.loadWrap, { paddingTop: insets.top }]}>
         <SpinLogo size={72} />
         <Text style={s.loadText}>Cargando...</Text>
+=======
+  if (loading) {
+    return (
+      <View className="flex-1 bg-white dark:bg-neutral-900 items-center justify-center">
+        <ActivityIndicator size="large" color="#00B4E6" />
+>>>>>>> origin/main
       </View>
     );
   }
 
   if (!company) {
     return (
+<<<<<<< HEAD
       <View style={[s.loadWrap, { paddingTop: insets.top }]}>
         <Ionicons name="business-outline" size={56} color={C.border} />
         <Text style={s.emptyText}>No se encontró la empresa</Text>
         <TouchableOpacity style={s.primaryBtn} onPress={() => router.back()}>
           <Text style={s.primaryBtnText}>Volver</Text>
+=======
+      <View className="flex-1 bg-white dark:bg-neutral-900 items-center justify-center p-4">
+        <Text className="text-neutral-500 dark:text-neutral-400">No se encontró la empresa</Text>
+        <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-[#00B4E6] px-6 py-3 rounded-xl">
+          <Text className="text-white font-semibold">Volver</Text>
+>>>>>>> origin/main
         </TouchableOpacity>
       </View>
     );
   }
 
+<<<<<<< HEAD
   const initials = (company.trade_name || '?')
     .split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
@@ -388,3 +439,136 @@ const s = StyleSheet.create({
   primaryBtn: { backgroundColor: C.brand, borderRadius: 12, paddingVertical: 14, alignItems: 'center', marginTop: 14 },
   primaryBtnText: { color: 'white', fontWeight: '800', fontSize: 14 },
 });
+=======
+  return (
+    <SafeAreaView className="flex-1 bg-white dark:bg-neutral-900" edges={['top']}>
+      {/* Header */}
+      <View className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-700 flex-row items-center">
+        <TouchableOpacity onPress={() => router.back()} className="mr-3">
+          <Ionicons name="arrow-back" size={24} color="#00B4E6" />
+        </TouchableOpacity>
+        <Text className="text-xl font-bold text-neutral-900 dark:text-white flex-1">{t('bizSettings')}</Text>
+      </View>
+
+      <ScrollView
+        className="flex-1"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadCompany();
+            }}
+            tintColor="#00B4E6"
+          />
+        }
+      >
+        <View className="p-4">
+          {/* Info empresa */}
+          <View className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl mb-4">
+            <Text className="font-bold text-neutral-900 dark:text-white text-lg mb-1">{company.trade_name}</Text>
+            {company.legal_name && (
+              <Text className="text-sm text-neutral-600 dark:text-neutral-400">{company.legal_name}</Text>
+            )}
+            {company.verified && (
+              <View className="flex-row items-center mt-2">
+                <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                <Text className="text-xs text-green-600 dark:text-green-400 ml-1">Verificada</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Plan actual */}
+          <TouchableOpacity
+            onPress={() => router.push('/business/plans')}
+            className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-4 flex-row items-center justify-between"
+          >
+            <View className="flex-1">
+              <Text className="font-medium text-neutral-900 dark:text-white">{t('bizPlans')}</Text>
+              <Text className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
+                {t('bizCurrentPlan')}: {company.business_plans?.name || 'Basic'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color="#999" />
+          </TouchableOpacity>
+
+          {/* Perfil público */}
+          <View className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-4">
+            <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-1 mr-4">
+                <Text className="font-medium text-neutral-900 dark:text-white">{t('bizPublicProfile')}</Text>
+                <Text className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
+                  {t('bizPublicProfileDesc')}
+                </Text>
+              </View>
+              <Switch
+                value={isPublic}
+                onValueChange={handleTogglePublic}
+                disabled={updating}
+                trackColor={{ false: '#ccc', true: '#00B4E6' }}
+                thumbColor="#fff"
+              />
+            </View>
+            {updating && (
+              <View className="mt-2">
+                <ActivityIndicator size="small" color="#00B4E6" />
+              </View>
+            )}
+          </View>
+
+          {/* Contacto */}
+          {company.phone && (
+            <View className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-2 flex-row items-center">
+              <Ionicons name="call-outline" size={20} color="#00B4E6" />
+              <Text className="ml-3 text-neutral-900 dark:text-white">{company.phone}</Text>
+            </View>
+          )}
+          {company.email && (
+            <View className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-2 flex-row items-center">
+              <Ionicons name="mail-outline" size={20} color="#00B4E6" />
+              <Text className="ml-3 text-neutral-900 dark:text-white">{company.email}</Text>
+            </View>
+          )}
+          {company.website && (
+            <TouchableOpacity
+              onPress={() => Linking.openURL(company.website!)}
+              className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-2 flex-row items-center justify-between"
+            >
+              <View className="flex-row items-center flex-1">
+                <Ionicons name="globe-outline" size={20} color="#00B4E6" />
+                <Text className="ml-3 text-neutral-900 dark:text-white">{company.website}</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color="#999" />
+            </TouchableOpacity>
+          )}
+
+          {/* Opciones adicionales */}
+          <View className="mt-6">
+            <TouchableOpacity
+              onPress={() => router.push('/business/register')}
+              className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-2 flex-row items-center justify-between"
+            >
+              <View className="flex-row items-center">
+                <Ionicons name="create-outline" size={20} color="#00B4E6" />
+                <Text className="ml-3 text-neutral-900 dark:text-white">Editar información</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#999" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => router.push('/business/branches')}
+              className="bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl mb-2 flex-row items-center justify-between"
+            >
+              <View className="flex-row items-center">
+                <Ionicons name="business-outline" size={20} color="#00B4E6" />
+                <Text className="ml-3 text-neutral-900 dark:text-white">{t('bizBranchesTab')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#999" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+>>>>>>> origin/main

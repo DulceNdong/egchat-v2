@@ -1,3 +1,8 @@
-node_modules/
+*.json
+firebase-service-account.json
+
+# Variables de entorno (no versionar)
 .env
-*.log
+.env.*
+!.env.example
+.secrets/

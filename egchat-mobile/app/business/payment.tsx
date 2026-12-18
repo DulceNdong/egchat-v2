@@ -7,8 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
+<<<<<<< HEAD
 import { apiFetch, getToken } from '../../src/api'; 
 import { useTranslation } from '../../src/context/LanguageContext';
+=======
+import { apiFetch } from '../../src/api';
+import { useTranslation } from '../../src/context/LanguageContext';
+import { useAuthStore } from '../../src/stores/authStore';
+>>>>>>> origin/main
 
 interface PaymentRequest {
   id: string;
@@ -36,8 +42,12 @@ const STATUS_BG = {
 
 export default function PaymentScreen() {
   const { t } = useTranslation();
+<<<<<<< HEAD
   const [token, setToken] = useState<string|null>(null);
   useEffect(() => { getToken().then(setToken); }, []);
+=======
+  const { token } = useAuthStore();
+>>>>>>> origin/main
   const router = useRouter();
 
   const [payments, setPayments] = useState<PaymentRequest[]>([]);

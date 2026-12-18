@@ -87,7 +87,7 @@ const App: React.FC = () => {
   // -- WebRTC real -----------------------------------------------
   const webrtc = useWebRTC();
   // -- Llamada entrante ------------------------------------------
-  const [incomingCall, setIncomingCall] = useState<{callId:string; callerId:string; type:'audio'|'video'; offer:any} | null>(null);
+  const [incomingCall, setIncomingCall] = useState<{callId:string; callerId:string; type:'audio'|'video'; offer:any; callerName?:string; callerAvatar?:string} | null>(null);
   const incomingCallIdRef = useRef<string | null>(null); // ref global para el callId entrante actual
   // -- Grabación de voz en chat ----------------------------------
   const chatRecorderRef = useRef<MediaRecorder | null>(null);
@@ -405,10 +405,10 @@ const App: React.FC = () => {
   const [isCameraOff, setIsCameraOff] = useState<boolean>(false);
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [selectedNotif, setSelectedNotif] = useState<any>(null);
-  const [editWeather, setEditWeather] = useState<{ temp: string; city: string; condition: string }>({ temp: '28', city: '...', condition: 'sunny' });
+  const [editWeather, setEditWeather] = useState<{ temp: string; city: string; condition: string }>({ temp: '28', city: 'Malabo', condition: 'sunny' });
   const [weather, setWeather] = useState<{ temp: number; city: string; condition: string }>({
     temp: 28,
-    city: '...',
+    city: 'Malabo',
     condition: 'sunny'
   });
   const [homeButtonPos, setHomeButtonPos] = useState<{ x: number; y: number }>({ x: window.innerWidth - 70, y: window.innerHeight - 200 });
@@ -666,9 +666,7 @@ const App: React.FC = () => {
           id: p.id || '', name: p.name || 'Usuario', email: p.email || '',
           phone: p.phone || '', country: p.country || 'Guinea Ecuatorial',
           city: p.city || '', address: p.address || '',
-          avatar: p.avatar || 'U',
-          avatarUrl: p.avatarUrl || p.avatar_url || localStorage.getItem('user_avatar') || '',
-          avatar_url: p.avatarUrl || p.avatar_url || localStorage.getItem('user_avatar') || '',
+          avatar: p.avatar || 'U', avatarUrl: p.avatarUrl || localStorage.getItem('user_avatar') || '',
           joinDate: p.joinDate || new Date().toLocaleDateString('es-ES'),
           verificationStatus: 'pending', twoFactorEnabled: false, notificationsEnabled: true,
         };
@@ -992,7 +990,7 @@ const App: React.FC = () => {
         }
       },
       () => {/* permiso denegado */},
-      { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 }
+      { enableHighAccuracy: false, maximumAge: 5 * 60 * 1000, timeout: 10000 }
     );
 
     return () => {
@@ -2788,22 +2786,11 @@ const App: React.FC = () => {
   // Iniciar llamada con acceso a camara/microfono
 
   const startCall = async (type: 'audio' | 'video', contact: any) => {
-    // Buscar el user_id real del contacto — puede estar en distintos campos
-    // Si el contacto es un chat, extraer el user_id del otro participante
-    let targetUserId = contact?.user_id?.toString()
+    // Buscar el user_id real del contacto ? puede estar en distintos campos
+    const targetUserId = contact?.user_id?.toString()
       || contact?.participant_id?.toString()
+      || contact?.id?.toString()
       || '';
-
-    // Si no hay user_id directo pero hay participantes (es un chat), extraer el otro participante
-    if (!targetUserId && contact?.participants) {
-      const other = contact.participants.find(
-        (p: any) => p.user_id?.toString() !== currentUserId.current?.toString()
-      );
-      targetUserId = other?.user_id?.toString() || '';
-    }
-
-    // Fallback al id si no hay otra opción
-    if (!targetUserId) targetUserId = contact?.id?.toString() || '';
 
     // Validar que es un UUID real (no un ID de chat demo)
     const isRealUser = targetUserId && targetUserId.includes('-') && targetUserId.length > 20;
@@ -9171,7 +9158,9 @@ const App: React.FC = () => {
         const callId = data.callId;
         const token = localStorage.getItem('egchat_token') || localStorage.getItem('token') || '';
         if (!callId || !token) return;
-        fetch(`${(import.meta as any).env?.VITE_API_URL || 'https://egchat-api-xlxj.onrender.com'}/api/call/${callId}`, {
+        const configuredApi = ((import.meta as any).env?.VITE_API_URL || 'https://egchat-api.onrender.com').replace(/\/+$/, '');
+        const apiBase = configuredApi.endsWith('/api') ? configuredApi : `${configuredApi}/api`;
+        fetch(`${apiBase}/call/${callId}`, {
           headers: { Authorization: `Bearer ${token}` }
         }).then(r => r.json()).then(session => {
           if (!session || session.ended || !session.offer) return;
@@ -9181,6 +9170,8 @@ const App: React.FC = () => {
             callerId: session.callerId || data.callerId,
             type: (session.type || data.callType || 'audio') as 'audio' | 'video',
             offer: session.offer,
+            callerName: data.callerName || '',
+            callerAvatar: data.callerAvatar || '',
           });
           startRingtone(); vibrate([500, 200, 500, 200, 500]);
           // Avisar al SW que la llamada ya fue recibida — cancela re-notificaciones
@@ -9405,8 +9396,9 @@ const App: React.FC = () => {
         try {
           const token = localStorage.getItem('egchat_token') || localStorage.getItem('token') || '';
           if (!token) { if (attempt < 10) setTimeout(() => fetchCallSession(attempt + 1), 2000); return; }
-          const apiBase = ((import.meta as any).env?.VITE_API_URL || 'https://egchat-api-xlxj.onrender.com').replace(/\/+$/, '');
-          const r = await fetch(`${apiBase}/api/call/${callId}`, { headers: { Authorization: `Bearer ${token}` } });
+          const configuredApi = ((import.meta as any).env?.VITE_API_URL || 'https://egchat-api.onrender.com').replace(/\/+$/, '');
+          const apiBase = configuredApi.endsWith('/api') ? configuredApi : `${configuredApi}/api`;
+          const r = await fetch(`${apiBase}/call/${callId}`, { headers: { Authorization: `Bearer ${token}` } });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           const session = await r.json();
           if (!session || session.ended || !session.offer) {
@@ -9416,7 +9408,7 @@ const App: React.FC = () => {
           }
           if (incomingCallIdRef.current) return; // ya hay otra llamada activa
           incomingCallIdRef.current = callId;
-          setIncomingCall({ callId, callerId: session.callerId || session.caller_id, type: session.type || callType, offer: session.offer });
+          setIncomingCall({ callId, callerId: session.callerId || session.caller_id, type: session.type || callType, offer: session.offer, callerName: callerNameParam, callerAvatar: new URLSearchParams(window.location.search).get('avatar') || '' });
           startRingtone(); vibrate([500, 200, 500, 200, 500]);
         } catch (err) {
           console.warn(`URL call param error (attempt ${attempt}):`, err);
@@ -9435,7 +9427,6 @@ const App: React.FC = () => {
           phone: u.phone || '',
           avatar: (u.full_name||'U').split(' ').map((w:string)=>w[0]).join('').slice(0,2).toUpperCase(),
           avatarUrl: savedAvatar,
-          avatar_url: savedAvatar,
         };
         setUserProfile((prev: any) => ({ ...prev, ...profile }));
         // Guardar en localStorage para persistencia offline
@@ -9570,17 +9561,11 @@ const App: React.FC = () => {
   if (!isAuthenticated) return <AuthScreen onAuth={(user) => {
     if (user) {
       const savedAvatar = localStorage.getItem('user_avatar') || user.avatar_url || '';
-      const profile = {
-        ...user,
-        id: user.id || '',
-        name: user.full_name || '',
-        phone: user.phone || '',
+      setUserProfile((prev: any) => ({
+        ...prev, id: user.id||prev.id, name: user.full_name||prev.name, phone: user.phone||prev.phone,
         avatar: (user.full_name||'U').split(' ').map((w:string)=>w[0]).join('').slice(0,2).toUpperCase(),
         avatarUrl: savedAvatar,
-        avatar_url: savedAvatar,
-      };
-      setUserProfile((prev: any) => ({ ...prev, ...profile }));
-      localStorage.setItem('egchat_user_profile', JSON.stringify(profile));
+      }));
       // Mostrar modal de importación de contactos solo en el primer registro
       const isNewRegistration = !localStorage.getItem('egchat_contacts_imported');
       if (isNewRegistration) {
@@ -10110,8 +10095,8 @@ const App: React.FC = () => {
             // Buscar nombre del llamante: primero en participantes de chats, luego en contactos
             const callerId = incomingCall.callerId?.toString();
             const myId = currentUserId.current?.toString();
-            let callerName = '';
-            let callerAvatar = '';
+            let callerName = incomingCall.callerName || '';
+            let callerAvatar = incomingCall.callerAvatar || '';
 
             // 1. Buscar en participantes de chats reales — excluir al usuario propio
             for (const ch of (realChats as any[])) {
@@ -10121,8 +10106,8 @@ const App: React.FC = () => {
                 p.user_id?.toString() !== myId
               );
               if (p) {
-                callerName = p.users?.full_name || p.full_name || p.name || '';
-                callerAvatar = p.users?.avatar_url || p.avatar_url || '';
+                callerName = p.users?.full_name || p.full_name || p.name || callerName;
+                callerAvatar = p.users?.avatar_url || p.avatar_url || callerAvatar;
                 if (callerName) break;
               }
             }
@@ -10132,7 +10117,7 @@ const App: React.FC = () => {
               const c = (allContacts as any[]).find(c =>
                 c.id?.toString() === callerId || c.user_id?.toString() === callerId
               );
-              if (c) { callerName = c.name || c.title || ''; callerAvatar = c.avatarUrl || ''; }
+              if (c) { callerName = c.name || c.title || callerName; callerAvatar = c.avatarUrl || callerAvatar; }
             }
 
             if (!callerName) callerName = 'Llamada entrante';
@@ -10176,7 +10161,7 @@ const App: React.FC = () => {
                       setIncomingCall(null);
                       try {
                         const token = authAPI.getToken();
-                        const BASE_URL = ((import.meta as any).env?.VITE_API_URL || 'https://egchat-api-xlxj.onrender.com/api').replace(/\/+$/, '');
+                        const BASE_URL = ((import.meta as any).env?.VITE_API_URL || 'https://egchat-api.onrender.com/api').replace(/\/+$/, '');
                         await fetch(`${BASE_URL}/call/${rejectedCallId}`, {
                           method: 'DELETE',
                           headers: { Authorization: `Bearer ${token}` }
@@ -10548,11 +10533,7 @@ const App: React.FC = () => {
           onClose={() => setAvatarCropUrl(null)}
           onSave={(croppedUrl) => {
             localStorage.setItem('user_avatar', croppedUrl);
-            setUserProfile((p: any) => {
-              const updated = { ...p, avatarUrl: croppedUrl, avatar_url: croppedUrl };
-              localStorage.setItem('egchat_user_profile', JSON.stringify(updated));
-              return updated;
-            });
+            setUserProfile((p: any) => ({ ...p, avatarUrl: croppedUrl }));
             setAvatarCropUrl(null);
           }}
         />
@@ -12662,7 +12643,7 @@ const App: React.FC = () => {
             try {
               const mimeMatch = url.match(/^data:(image\/\w+);base64,/);
               const mimeType = mimeMatch?.[1] || 'image/jpeg';
-              const resp = await fetch(`https://egchat-api-xlxj.onrender.com/api/chats/${gid}/avatar`, {
+              const resp = await fetch(`https://egchat-api.onrender.com/api/chats/${gid}/avatar`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
                 body: JSON.stringify({ base64: url, mimeType }),
@@ -12687,7 +12668,7 @@ const App: React.FC = () => {
             } catch {}
             try {
               // Actualizar en backend
-              await fetch(`https://egchat-api-xlxj.onrender.com/api/chats/${gid}`, {
+              await fetch(`https://egchat-api.onrender.com/api/chats/${gid}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
                 body: JSON.stringify({ name }),
@@ -12702,7 +12683,7 @@ const App: React.FC = () => {
             setRealChats((prev: any[]) => prev.map(c => c.id?.toString() === gid ? { ...c, name } : c));
             setShowContactProfile((prev: any) => prev ? { ...prev, title: name, name } : prev);
             if (selectedChat?.id?.toString() === gid) setSelectedChat((prev: any) => prev ? { ...prev, title: name, name } : prev);
-            // Nombre actualizado silenciosamente
+            showToast(`Nombre actualizado: ${name}`, 'success');
           }}
         />
       )}
@@ -12995,6 +12976,7 @@ if (typeof window !== 'undefined' && 'navigator' in window) {
     console.log(`✅ ${isHarmonyOS ? 'HarmonyOS' : 'Android'} keyboard fix activado`);
   }
 }
+
 
 
 

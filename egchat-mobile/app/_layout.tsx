@@ -15,22 +15,56 @@ if ((Text as any).defaultProps == null) (Text as any).defaultProps = {};
 if ((TextInput as any).defaultProps == null) (TextInput as any).defaultProps = {};
 (TextInput as any).defaultProps.allowFontScaling = false;
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// ── Red de seguridad: un error de JS no debe cerrar la app ───────
+// En release, React Native cierra la app ante una excepción no capturada.
+// Aquí se registra el fallo (para diagnóstico) y se evita el cierre.
+type GlobalErrorUtils = {
+  getGlobalHandler?: () => (e: unknown, isFatal?: boolean) => void;
+  setGlobalHandler?: (h: (e: unknown, isFatal?: boolean) => void) => void;
+};
+const errorUtils: GlobalErrorUtils | undefined = (global as any).ErrorUtils;
+if (errorUtils?.setGlobalHandler) {
+  const previousHandler = errorUtils.getGlobalHandler?.();
+  errorUtils.setGlobalHandler((error: unknown, isFatal?: boolean) => {
+    const err = error as { message?: string; stack?: string };
+    console.warn('[EGCHAT] error no capturado', isFatal, err?.message);
+    AsyncStorage.setItem('egchat_last_js_error', JSON.stringify({
+      message: err?.message || String(error),
+      stack: err?.stack || '',
+      fatal: !!isFatal,
+      at: new Date().toISOString(),
+    })).catch(() => {});
+    if (!isFatal && previousHandler) previousHandler(error, isFatal);
+  });
+}
+
 import * as NavigationBar from 'expo-navigation-bar';
 import { Audio } from 'expo-av';
 import * as Notifications from 'expo-notifications';
 import * as Linking from 'expo-linking';
-import { authAPI, clearToken, setUnauthorizedHandler, startKeepAlive, getToken, walletAPI } from '../src/api';
-import { registerForPushNotifications, setupNotificationListeners, clearBadge, consumePendingCall } from '../src/notifications';
+import * as Updates from 'expo-updates';
+import { authAPI, clearToken, setUnauthorizedHandler, startKeepAlive, getToken, walletAPI, chatAPI } from '../src/api';
+import { registerForPushNotifications, setupNotificationListeners, getDjangueNotificationRoute, clearBadge, consumePendingCall, applyNotificationAction } from '../src/notifications';
 import { Colors, ThemeProvider, useThemeContext } from '../src/theme';
 import { LanguageProvider, useLanguage } from '../src/context/LanguageContext';
 import { FontProvider } from '../src/context/FontContext';
 import { ActiveCallProvider } from '../src/context/ActiveCallContext';
 import { PaymentPinProvider } from '../src/context/PaymentPinContext';
 import { walletPIN } from '../src/services/walletPin';
+import { MONEY_OPERATIONS_ENABLED, showMoneyUnavailableAlert } from '../src/config/walletConfig';
 import { FloatingCallBar } from '../src/components/call/FloatingCallBar';
+<<<<<<< HEAD
 import { FloatingHomeButton } from '../src/components/FloatingHomeButton';
 import { FloatingLiaButton } from '../src/components/FloatingLiaButton';
+=======
+import { LiveNotificationBanner } from '../src/components/LiveNotificationBanner';
+import { FloatingLiaButton } from '../src/components/FloatingLiaButton';
+import { FloatingHomeButton } from '../src/components/FloatingHomeButton';
+import { LegalConsentGate } from '../src/components/legal/LegalConsentGate';
+>>>>>>> origin/main
 import { useChatStream } from '../src/hooks/useChatStream';
+import { emitRealtime } from '../src/realtimeBus';
 import { ToastContainer } from '../src/components/Toast';
 import { LegalConsentGate } from '../src/components/legal/LegalConsentGate';
 import { OfflineBanner } from '../src/components/ui';
@@ -51,6 +85,7 @@ import {
 import { addNotification, markNotificationRead, fetchWeatherIfStale, initializeLocation } from '../src/store/appStore';
 import { IncomingTransferModal, type IncomingTransfer } from '../src/components/wallet/IncomingTransferModal';
 import { emitTransferResolved } from '../src/utils/transferEvents';
+import AccountSuspendedModal from '../src/components/AccountSuspendedModal';
 import { t as tr } from '../src/translations';
 interface EBState { hasError: boolean; error?: string; }
 class RootErrorBoundary extends React.Component<{ children: React.ReactNode }, EBState> {
@@ -87,13 +122,10 @@ function handleDeepLink(url: string | null) {
   try {
     const parsed = Linking.parse(url);
 
-    // Share Extension: egchat-share://open → abrir selector de chat con contenido pendiente
-    if (parsed.scheme === 'egchat-share') {
-      // El contenido ya fue guardado en App Group por la Share Extension.
-      // Navegar al selector de chat — ShareExtension.getSharedContent() lo leerá allí.
-      setTimeout(() => router.push('/share-picker' as any), 400);
-      return;
-    }
+    // Share Extension: egchat-share://open
+    // El contenido ya está en el App Group; el efecto de "compartir" lo consume
+    // y decide destino (chat elegido en la extensión → chat, si no → selector).
+    if (parsed.scheme === 'egchat-share') return;
 
     const path = parsed.path || '';
     if (path.startsWith('qr-login/')) {
@@ -139,6 +171,21 @@ const isAuthPath = (path: string) =>
 const isRootPath = (path: string) =>
   path === '/' || path === '/index' || path === '/welcome';
 
+const BLOCKED_MONEY_ROUTES = new Set([
+  '/bancos', '/cemac', '/ocio', '/supermercados', '/supermercado', '/apuestas',
+  '/servicios-diarios', '/seguros-salud', '/barcos', '/mitaxi', '/mi-djangue', '/taxi-driver',
+  '/djangue-create', '/djangue-admin-create', '/djangue-pay',
+  '/djangue-accept', '/djangue-cycle-decision', '/monetizacion/perfil-negocio',
+  '/business-profile', '/mini-app-player', '/mini-apps', '/taxi-driver-register',
+  '/ajustes/security',
+]);
+
+const isBlockedMoneyRoute = (path: string) =>
+  BLOCKED_MONEY_ROUTES.has(path)
+  || path.startsWith('/djangue')
+  || path.startsWith('/monetizacion')
+  || path.startsWith('/kyc');
+
 // ── Overlay de llamada entrante ───────────────────────────────────────────
 // Se muestra encima de cualquier pantalla cuando llega una llamada con la app abierta.
 function IncomingCallOverlay({
@@ -159,11 +206,32 @@ function IncomingCallOverlay({
     >
       <View style={ic.backdrop}>
         <View style={ic.card}>
-          {/* Tipo de llamada */}
-          <Text style={ic.callType}>{isVideo ? 'Videollamada entrante' : tr('chtVoiceCall')}</Text>
+          {/* Handle pill */}
+          <View style={ic.handle} />
 
-          {/* Avatar + nombre */}
-          <EGAvatar src={callData.callerAvatar} name={callData.callerName} size={72} />
+          {/* Tipo de llamada */}
+          <View style={ic.callTypeRow}>
+            <Text style={ic.callType}>
+              {isVideo ? 'Videollamada entrante' : tr('chtVoiceCall')}
+            </Text>
+            {isVideo && (
+              <View style={ic.videoTag}>
+                <Text style={ic.videoTagText}>VIDEO</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Avatar con indicador de video */}
+          <View>
+            <EGAvatar src={callData.callerAvatar} name={callData.callerName} size={72} />
+            {isVideo && (
+              <View style={ic.videoIndicator}>
+                <Text style={ic.videoIndicatorIcon}>▶</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Nombre */}
           <Text style={ic.name}>{callData.callerName}</Text>
 
           {/* Acciones */}
@@ -191,29 +259,80 @@ function IncomingCallOverlay({
 
 const ic = StyleSheet.create({
   backdrop: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.55)',
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'flex-end',
   },
   card: {
-    backgroundColor: '#1a1a1a', borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    paddingHorizontal: 32, paddingVertical: 32, paddingBottom: 44,
-    alignItems: 'center', gap: 12,
+    backgroundColor: '#1a1a1f',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 32,
+    paddingTop: 12,
+    paddingBottom: 44,
+    alignItems: 'center',
+    gap: 12,
   },
-  callType: { fontSize: 13, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.4, marginBottom: 4 },
+  handle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    marginBottom: 8,
+  },
+  callTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  callType: { fontSize: 13, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.4 },
+  videoTag: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  videoTagText: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.6)',
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  videoIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#3b82f6',
+    borderWidth: 2,
+    borderColor: '#1a1a1f',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  videoIndicatorIcon: { fontSize: 9, color: '#fff' },
   name:     { fontSize: 22, fontWeight: '700', color: '#fff', marginTop: 4 },
   actions:  { flexDirection: 'row', gap: 52, marginTop: 20 },
   actionCol:{ alignItems: 'center', gap: 8 },
   actionLabel: { fontSize: 12, color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
   rejectBtn: {
-    width: 68, height: 68, borderRadius: 34,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: '#ef4444',
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   rejectIcon: { fontSize: 22, color: '#fff' },
   acceptBtn: {
-    width: 68, height: 68, borderRadius: 34,
+    width: 68,
+    height: 68,
+    borderRadius: 34,
     backgroundColor: '#22c55e',
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   acceptIcon: { fontSize: 22, color: '#fff' },
 });
@@ -223,6 +342,7 @@ export default function RootLayout() {
   const [globalUserId, setGlobalUserId]                     = useState<string | undefined>(undefined);
   const [incomingTransfer, setIncomingTransfer]             = useState<IncomingTransfer | null>(null);
   const [globalWalletBalance, setGlobalWalletBalance]       = useState<number | null>(null);
+  const [suspensionData, setSuspensionData]                 = useState<{ reason?: string | null; requirements?: string[] } | null>(null);
   // ── Llamada entrante con app abierta ─────────────────────────────
   // El CallManager es la única fuente de verdad.
   // Aquí solo guardamos el payload para mostrar el overlay.
@@ -267,16 +387,84 @@ export default function RootLayout() {
   const pushTokenCleanup = useRef<(() => void) | null>(null);
   const pushCallCleanup  = useRef<(() => void) | null>(null);
   const presenceCleanup = useRef<(() => void) | null>(null);
+  // Reintentar registro al volver a primer plano: un token puede rotar mientras
+  // la aplicación está cerrada y dejar ese teléfono sin notificaciones.
+  const lastPushRegistrationAt = useRef(0);
   // Ref que se establece inmediatamente al autenticar (sin el delay de 15s)
   // para que el AppState listener pueda procesar llamadas pendientes al instante
   const userIdRef = useRef<string | null>(null);
   const pathname = usePathname();
   const sessionManager = SessionManager.getInstance();
+  const lastBlockedMoneyRoute = useRef<string | null>(null);
+
+  const openChatFromNotification = useCallback(async (chatId: string, messageId?: string): Promise<boolean> => {
+    if (!MONEY_OPERATIONS_ENABLED) {
+      try {
+        if (await chatAPI.isDjangue(chatId)) {
+          showMoneyUnavailableAlert();
+          return false;
+        }
+      } catch {
+        showMoneyUnavailableAlert();
+        return false;
+      }
+    }
+    router.push({
+      pathname: '/chat/[id]',
+      params: { id: chatId, ...(messageId ? { messageId } : {}) },
+    });
+    return true;
+  }, []);
+
+  useEffect(() => {
+    if (MONEY_OPERATIONS_ENABLED || !isBlockedMoneyRoute(pathname)) {
+      lastBlockedMoneyRoute.current = null;
+      return;
+    }
+    if (lastBlockedMoneyRoute.current === pathname) return;
+    lastBlockedMoneyRoute.current = pathname;
+    showMoneyUnavailableAlert();
+    setTimeout(() => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/(tabs)' as any);
+    }, 0);
+  }, [pathname]);
 
   const unauthorizedCooldown = useRef(false);
   // Invitaciones a llamada de grupo ya avisadas: el SSE reconecta y no se
   // quiere un Alert por cada reconexion ni dos seguidos de la misma sala.
   const grupoInvitadoRef = useRef<Record<string, number>>({});
+
+  // ── Android: registrar listener de llamadas FCM INMEDIATAMENTE ──────────
+  // No esperar a globalUserId ni a los delays de inicio. Si FCM llega antes
+  // de que el usuario esté autenticado en JS, el overlay igualmente se muestra.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let callSub: any = null;
+    try {
+      const { NativeModules, NativeEventEmitter } = require('react-native');
+      if (NativeModules.EGChatCallModule) {
+        const callEmitter = new NativeEventEmitter(NativeModules.EGChatCallModule);
+        callSub = callEmitter.addListener('EGChatIncomingCall', (callData: any) => {
+          const rawOffer = callData?.offer;
+          let parsedOffer = rawOffer;
+          if (typeof rawOffer === 'string' && rawOffer.length > 0) {
+            try { parsedOffer = JSON.parse(rawOffer); } catch { parsedOffer = undefined; }
+          }
+          handleIncomingCall({
+            callId:       callData.callId,
+            callerName:   callData.callerName || 'EGCHAT',
+            callerAvatar: callData.callerAvatar || '',
+            callType:     callData.callType || 'audio',
+            offer:        parsedOffer,
+          });
+        });
+      }
+    } catch (e) {
+      console.warn('[Android] Error registrando listener de llamadas FCM early:', e);
+    }
+    return () => { try { callSub?.remove(); } catch {} };
+  }, [handleIncomingCall]);
 
   // ── Modo inmersivo Android — oculta barra de navegación ──────────
   useEffect(() => {
@@ -293,6 +481,42 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
+  // Comprobar OTA al arrancar — descarga en segundo plano y aplica al próximo inicio
+  useEffect(() => {
+    if (!Updates.isEnabled) return;
+    (async () => {
+      try {
+        const check = await Updates.checkForUpdateAsync();
+        if (check.isAvailable) {
+          await Updates.fetchUpdateAsync();
+          // No forzar reinicio: se aplica en el próximo arranque en frío
+        }
+      } catch { /* sin red o en desarrollo: ignorar */ }
+    })();
+  }, []);
+
+  // Mantener todos los dispositivos del usuario registrados. No se solicita
+  // permiso de nuevo si ya fue concedido; solo se reenvía el token vigente.
+  useEffect(() => {
+    if (!globalUserId || Platform.OS === 'web') return;
+
+    const registerCurrentPushToken = () => {
+      const now = Date.now();
+      // Evita llamadas repetidas al alternar rápidamente entre apps.
+      if (now - lastPushRegistrationAt.current < 60_000) return;
+      lastPushRegistrationAt.current = now;
+      registerForPushNotifications().catch(error =>
+        console.warn('[Push] No se pudo renovar el registro del dispositivo:', error)
+      );
+    };
+
+    registerCurrentPushToken();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') registerCurrentPushToken();
+    });
+    return () => subscription.remove();
+  }, [globalUserId]);
+
   // ── Reenviar el answer que no llegó al servidor ──────────────────────
   // iOS suspende la app justo después de contestar en CallKit; si el POST del
   // answer se perdió, el llamante sigue sonando aunque aquí la llamada esté
@@ -308,7 +532,14 @@ export default function RootLayout() {
         const answered = await NativeCallKit.consumePendingAnsweredCall();
         if (!answered || !mounted) return;
         const session = callManager.session;
-        if (session && session.callId === answered) return;
+        // La marca nativa se conserva incluso cuando el listener JS existía:
+        // iOS puede haberlo suspendido entre pulsar "Aceptar" y recibir el
+        // evento. Si la sesión ya está en memoria, reintentar acceptCall es
+        // seguro e idempotente y garantiza que llegue POST /api/call/answer.
+        if (session && session.callId === answered) {
+          await callManager.acceptCall();
+          return;
+        }
         if (await callManager.adoptIncomingCall(answered)) await callManager.acceptCall();
       } catch { /* la llamada ya caducó o no hay sesión que recuperar */ }
     };
@@ -329,6 +560,45 @@ export default function RootLayout() {
     }, 4000);
     return () => { mounted = false; sub.remove(); clearInterval(retry); };
   }, []);
+
+  // ── Compartir desde otras apps (iOS y Android) ──────────────────────────
+  // Al arrancar, al volver al primer plano o al recibir la señal nativa, se
+  // consume el contenido: si la extensión ya trae chat destino se abre ese
+  // chat; si no, el selector. El contenido queda en AsyncStorage para que la
+  // pantalla destino lo envíe.
+  useEffect(() => {
+    if (Platform.OS === 'web' || !globalUserId) return;
+    let mounted = true;
+    let routing = false;
+
+    const routeSharedContent = async () => {
+      if (routing) return;
+      routing = true;
+      try {
+        const { ShareExtension } = await import('../src/native/ShareExtension');
+        const content = await ShareExtension.getSharedContent();
+        if (!mounted || !content) return;
+        await AsyncStorage.setItem('egchat_pending_share', JSON.stringify(content));
+        const targetChatId = (content as any).targetChatId;
+        if (targetChatId) {
+          const opened = await openChatFromNotification(targetChatId);
+          if (!opened) await AsyncStorage.removeItem('egchat_pending_share');
+        } else {
+          router.push('/share-picker' as any);
+        }
+      } catch { /* módulo no disponible en este build */ }
+      finally { routing = false; }
+    };
+
+    routeSharedContent();
+    const { ShareExtension } = require('../src/native/ShareExtension');
+    const unsub = ShareExtension.onShared(() => { routeSharedContent(); });
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') routeSharedContent();
+    });
+
+    return () => { mounted = false; unsub(); sub.remove(); };
+  }, [globalUserId, openChatFromNotification]);
 
   // ── Llamadas pendientes cuando la app vuelve del background (Android) ──
   // Cuando el usuario acepta desde la notificación con la app en background
@@ -456,6 +726,13 @@ export default function RootLayout() {
   useChatStream(globalUserId, useCallback((event: any) => {
     if (!globalUserId) return;
 
+    // Eventos de MiTaxi (posición, cambio de estado, cancelación, viaje nuevo):
+    // se reparten en local a las pantallas del taxi que estén abiertas.
+    if (event.type === 'taxi_ride') {
+      emitRealtime(event);
+      return;
+    }
+
     // Nuevo mensaje → añadir notificación a la campanita
     if (event.type === 'new_message' && event.message && event.message.sender_id !== globalUserId) {
       const msg = event.message;
@@ -483,7 +760,7 @@ export default function RootLayout() {
     }
 
     // Transferencia pendiente → mostrar modal Recibir/Cancelar
-    if (event.type === 'transfer_pending') {
+    if (MONEY_OPERATIONS_ENABLED && event.type === 'transfer_pending') {
       setIncomingTransfer({
         transferId: event.transferId!,
         amount:     event.amount ?? 0,
@@ -495,7 +772,7 @@ export default function RootLayout() {
 
     // SSE reconectado → recuperar si hay transferencias pendientes sin atender
     // (el usuario estaba offline cuando llegó el evento transfer_pending)
-    if (event.type === 'connected') {
+    if (MONEY_OPERATIONS_ENABLED && event.type === 'connected') {
       walletAPI.getPendingTransfers().then(res => {
         const incoming = (res.transfers || []).find(
           t => t.direction === 'incoming' && !t.isExpired,
@@ -561,6 +838,14 @@ export default function RootLayout() {
       callManager.onCallEndedSSE(event.callId);
     }
 
+    // Cuenta inhabilitada por soporte técnico
+    if (event.type === 'account_suspended') {
+      setSuspensionData({
+        reason: event.reason,
+        requirements: event.requirements || [],
+      });
+    }
+
     // Alguien del grupo empezo una llamada grupal → ofrecer unirse.
     // El roomId que llega ya es canonico: la app lo reenvia tal cual.
     if (event.type === 'group_call_invited' && event.roomId) {
@@ -584,6 +869,19 @@ export default function RootLayout() {
           },
         ],
       );
+    }
+
+    // Directo iniciado por un contacto → notificación en campanita + banner
+    if (event.type === 'new_live' && event.liveId) {
+      const hostName = event.hostName || event.name || tr('xtTuContacto');
+      // Añadir a la campanita
+      addNotification({
+        type: 'live',
+        title: `🔴 ${hostName} está en directo`,
+        body: 'Toca para unirte al directo',
+        targetUserId: event.userId || event.hostId,
+        liveId: event.liveId,
+      });
     }
   }, [globalUserId, pathname]));
 
@@ -735,36 +1033,8 @@ export default function RootLayout() {
           // teléfono se va con él: nadie sigue entrando con el PIN viejo.
           walletPIN.syncWithServer().catch(() => {});
 
-          // ── Android: escuchar llamadas entrantes via broadcast FCM ────────
-          // Cuando el FCM llega con la app abierta, el FirebaseMessagingService
-          // nativo emite un broadcast que capturamos aquí para mostrar el overlay.
-          if (Platform.OS === 'android') {
-            try {
-              const { NativeModules, NativeEventEmitter } = require('react-native');
-              if (NativeModules.EGChatCallModule) {
-                const callEmitter = new NativeEventEmitter(NativeModules.EGChatCallModule);
-                const callSub = callEmitter.addListener('EGChatIncomingCall', (callData: any) => {
-                  const rawOffer = callData?.offer;
-                  let parsedOffer = rawOffer;
-                  if (typeof rawOffer === 'string' && rawOffer.length > 0) {
-                    try { parsedOffer = JSON.parse(rawOffer); } catch { parsedOffer = undefined; }
-                  }
-                  handleIncomingCall({
-                    callId:       callData.callId,
-                    callerName:   callData.callerName || 'EGCHAT',
-                    callerAvatar: callData.callerAvatar || '',
-                    callType:     callData.callType || 'audio',
-                    offer:        parsedOffer,
-                  });
-                });
-                // Guardar cleanup
-                const prevCleanup = presenceCleanup.current;
-                presenceCleanup.current = () => { prevCleanup?.(); callSub.remove(); };
-              }
-            } catch (e) {
-              console.warn('[Android] Error registrando listener de llamadas:', e);
-            }
-          }
+          // ── Android: listener de llamadas FCM ya registrado en useEffect dedicado (early) ──
+          // No re-registrar aquí para evitar duplicados
 
           // ── iOS VoIP PushKit — registrar listener INMEDIATAMENTE ──────────
           if (Platform.OS === 'ios') {
@@ -1117,12 +1387,15 @@ export default function RootLayout() {
                 }
 
                 notifCleanup.current = setupNotificationListeners(
-                  (chatIdOrDeepLink) => {
-                    if (chatIdOrDeepLink.startsWith('__djangue__')) {
+                  (chatIdOrDeepLink, djangueData, messageId) => {
+                    const destination = djangueData && getDjangueNotificationRoute(djangueData);
+                    if (destination) {
+                      router.push(destination as any);
+                    } else if (chatIdOrDeepLink.startsWith('__djangue__')) {
                       const groupId = chatIdOrDeepLink.replace('__djangue__', '');
                       router.push({ pathname: '/djangue-detail', params: { id: groupId } } as any);
-                    } else {
-                      router.push(`/chat/${chatIdOrDeepLink}` as any);
+                    } else if (chatIdOrDeepLink) {
+                      void openChatFromNotification(chatIdOrDeepLink, messageId);
                     }
                   },
                   (callData) => {
@@ -1147,7 +1420,19 @@ export default function RootLayout() {
                 if (lastResp) {
                   const data = lastResp.notification.request.content.data as any;
                   // Esperar a que el router esté completamente montado
-                  const navigateFromNotif = () => {
+                  let quickActionApplied = false;
+                  const navigateFromNotif = async () => {
+                    if (quickActionApplied) return;
+                    // Acción rápida (Responder / Marcar leído / Rechazar) con la
+                    // app cerrada: se aplica una sola vez y no navega al chat.
+                    if (await applyNotificationAction(
+                      lastResp.actionIdentifier,
+                      data,
+                      (lastResp as any).userText,
+                    )) {
+                      quickActionApplied = true;
+                      return;
+                    }
                     if (data?.notificationType === 'incoming_call' && data?.callId) {
                       handleIncomingCall({
                         callId:       data.callId,
@@ -1157,11 +1442,21 @@ export default function RootLayout() {
                         offer:        data.offer,
                       });
                     } else if (data?.chatId) {
-                      router.push(`/chat/${data.chatId}` as any);
+                      await openChatFromNotification(data.chatId);
                     } else if (data?.type === 'djangue_notification' && data?.groupId) {
-                      router.push({ pathname: '/djangue-detail', params: { id: data.groupId } } as any);
+                      const destination = getDjangueNotificationRoute(data);
+                      router.push((destination || { pathname: '/djangue-detail', params: { id: data.groupId } }) as any);
                     } else if (data?.type === 'reaction' && data?.chatId) {
-                      router.push(`/chat/${data.chatId}` as any);
+                      await openChatFromNotification(data.chatId);
+                    } else if (data?.notificationType === 'live_new' && data?.liveId) {
+                      // Push de directo — añadir a notificaciones y navegar a stories
+                      addNotification({
+                        type: 'live',
+                        title: data.title || `🔴 ${data.senderName || 'Un contacto'} está en directo`,
+                        body: data.body || 'Toca para unirte',
+                        liveId: data.liveId,
+                        targetUserId: data.userId || data.hostId,
+                      });
                     }
                   };
                   // Intentar varias veces para asegurar que el router esté listo
@@ -1262,6 +1557,8 @@ export default function RootLayout() {
     })();
   }, [pathname]);
 
+  const isQrRoute = pathname === '/_qr-scanner' || pathname === '/_qr-login';
+
   return (
     <RootErrorBoundary>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -1277,6 +1574,7 @@ export default function RootLayout() {
               <Stack.Screen name="index" />
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="(web)" options={{ headerShown: false }} />
               <Stack.Screen name="chat/[id]" />
               <Stack.Screen name="contacts" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="stories" options={{ presentation: 'fullScreenModal' }} />
@@ -1296,6 +1594,7 @@ export default function RootLayout() {
               <Stack.Screen name="servicios-diarios" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="seguros-salud" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="mitaxi" options={{ presentation: 'fullScreenModal' }} />
+              <Stack.Screen name="taxi-driver" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="new-chat" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
               <Stack.Screen name="ajustes" />
@@ -1325,10 +1624,16 @@ export default function RootLayout() {
             <ToastContainer />
             <LegalConsentGate enabled={!checking} />
             <OfflineBanner />
-            <UpdateBanner />
+            {!isQrRoute && <UpdateBanner />}
             <FloatingCallBar />
+<<<<<<< HEAD
             <FloatingLiaButton />
             <FloatingHomeButton />
+=======
+            <LiveNotificationBanner />
+            {!isQrRoute && <FloatingLiaButton />}
+            {!isQrRoute && <FloatingHomeButton />}
+>>>>>>> origin/main
             {/* ── Overlay llamada entrante (app abierta) ── */}
             {incomingCall && (
               <IncomingCallOverlay
@@ -1357,6 +1662,7 @@ export default function RootLayout() {
                 }}
               />
             )}
+            {MONEY_OPERATIONS_ENABLED && (
             <IncomingTransferModal
               transfer={incomingTransfer}
               onAccepted={(newBalance) => {
@@ -1381,6 +1687,17 @@ export default function RootLayout() {
                 setIncomingTransfer(null);
               }}
               onDismiss={() => setIncomingTransfer(null)}
+            />
+            )}
+            <AccountSuspendedModal
+              visible={suspensionData !== null}
+              reason={suspensionData?.reason}
+              requirements={suspensionData?.requirements || []}
+              onLogout={async () => {
+                setSuspensionData(null);
+                await clearToken();
+                router.replace('/welcome');
+              }}
             />
             </LocalizedAppContent>
             </PaymentPinProvider>

@@ -3,7 +3,13 @@
  * - Toque → navega a home
  * - Pulsación larga → menú para desactivarlo en esta ventana
  * - Arrastrable; la posición se guarda y se restaura
+<<<<<<< HEAD
  * - Se oculta en home, auth, welcome, llamadas y chat (allí ya hay botón propio)
+=======
+ * - Se oculta en home, auth, welcome y llamadas
+ * - Estética clara (azul pasto + anillo blanco); tras IDLE_MS sin
+ *   interacción se atenúa a semitransparente y al tocar vuelve a opaco
+>>>>>>> origin/main
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +17,10 @@ import { router, usePathname } from 'expo-router';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+<<<<<<< HEAD
+=======
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+>>>>>>> origin/main
 import { useThemeContext } from '../theme/ThemeContext';
 import { DarkColors, Colors as ThemeColors } from '../theme';
 import {
@@ -23,6 +33,11 @@ import { t as tr } from '../translations';
 const BTN = 36;
 const MARGIN = 14;
 const BOTTOM = 84;
+<<<<<<< HEAD
+=======
+const IDLE_MS = 9000;
+const IDLE_OPACITY = 0.35;
+>>>>>>> origin/main
 const POS_KEY = 'egchat_floating_pos_home';
 const HOME_ROUTE = '/(tabs)';
 
@@ -72,10 +87,31 @@ const HomeButton = ({ route }: { route: string }) => {
   const { isDark } = useThemeContext();
   const C = isDark ? (DarkColors as unknown as typeof ThemeColors) : ThemeColors;
 
+<<<<<<< HEAD
+=======
+  const insets = useSafeAreaInsets();
+  const minY = insets.top + 84;
+>>>>>>> origin/main
   const { width: SW, height: SH } = Dimensions.get('window');
   const pan = useRef(new Animated.ValueXY({ x: SW - MARGIN - BTN, y: SH - BOTTOM - BTN })).current;
   const moved = useRef(false);
   const pressStart = useRef(0);
+<<<<<<< HEAD
+=======
+  const opacity = useRef(new Animated.Value(1)).current;
+  const lastTouch = useRef(Date.now());
+
+  // Atenuación por inactividad: a los IDLE_MS sin interacción baja a
+  // IDLE_OPACITY; cualquier toque la restaura (ver onPanResponderGrant).
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (Date.now() - lastTouch.current > IDLE_MS) {
+        Animated.timing(opacity, { toValue: IDLE_OPACITY, duration: 600, useNativeDriver: false }).start();
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [opacity]);
+>>>>>>> origin/main
 
   useEffect(() => {
     let active = true;
@@ -86,13 +122,21 @@ const HomeButton = ({ route }: { route: string }) => {
         if (typeof p.x === 'number' && typeof p.y === 'number') {
           pan.setValue({
             x: Math.max(8, Math.min(p.x, SW - BTN - 8)),
+<<<<<<< HEAD
             y: Math.max(60, Math.min(p.y, SH - BTN - 100)),
+=======
+            y: Math.max(minY, Math.min(p.y, SH - BTN - 100)),
+>>>>>>> origin/main
           });
         }
       } catch {}
     });
     return () => { active = false; };
+<<<<<<< HEAD
   }, []);
+=======
+  }, [pan, SW, SH, minY]);
+>>>>>>> origin/main
 
   const navigateHome = () => router.replace(HOME_ROUTE as any);
 
@@ -106,11 +150,20 @@ const HomeButton = ({ route }: { route: string }) => {
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
     onPanResponderGrant: () => {
       pressStart.current = Date.now();
+<<<<<<< HEAD
+=======
+      lastTouch.current = Date.now();
+      Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: false }).start();
+>>>>>>> origin/main
       moved.current = false;
       pan.setOffset({ x: animVal(pan.x), y: animVal(pan.y) });
       pan.setValue({ x: 0, y: 0 });
     },
     onPanResponderMove: (_, g) => {
+<<<<<<< HEAD
+=======
+      lastTouch.current = Date.now();
+>>>>>>> origin/main
       if (Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4) moved.current = true;
       Animated.event([null, { dx: pan.x, dy: pan.y }], { useNativeDriver: false })(_, g);
     },
@@ -122,7 +175,11 @@ const HomeButton = ({ route }: { route: string }) => {
         return;
       }
       const x = Math.max(8, Math.min(animVal(pan.x), SW - BTN - 8));
+<<<<<<< HEAD
       const y = Math.max(60, Math.min(animVal(pan.y), SH - BTN - 100));
+=======
+      const y = Math.max(minY, Math.min(animVal(pan.y), SH - BTN - 100));
+>>>>>>> origin/main
       Animated.spring(pan, { toValue: { x, y }, useNativeDriver: false, damping: 18, stiffness: 200 }).start();
       AsyncStorage.setItem(POS_KEY, JSON.stringify({ x, y })).catch(() => {});
     },
@@ -130,15 +187,26 @@ const HomeButton = ({ route }: { route: string }) => {
 
   return (
     <>
+<<<<<<< HEAD
       <Animated.View style={[st.container, { left: pan.x, top: pan.y }]} {...responder.panHandlers}>
         <LinearGradient
           colors={['#10B981', '#3B82F6']}
+=======
+      <Animated.View style={[st.container, { left: pan.x, top: pan.y, opacity }]} {...responder.panHandlers}>
+        <LinearGradient
+          colors={['#EAF6FF', '#DCEBFB']}
+>>>>>>> origin/main
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={st.gradient}
         >
+<<<<<<< HEAD
           <Svg width={17} height={17} viewBox="0 0 24 24" fill="none"
             stroke="#ffffff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+=======
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none"
+            stroke="#2563EB" strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round">
+>>>>>>> origin/main
             <Path d="M3 9.5l9-7 9 7v10.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             <Polyline points="9 22 9 13 15 13 15 22" />
           </Svg>
@@ -169,13 +237,22 @@ const st = StyleSheet.create({
     height: BTN,
     borderRadius: BTN / 2,
     zIndex: 9999,
-    shadowColor: '#10B981',
+    shadowColor: '#5FA8E8',
     shadowOffset: { width: 0, height: 3 },
+<<<<<<< HEAD
     shadowOpacity: 0.55,
     shadowRadius: 8,
     elevation: 10,
     borderWidth: 1.5,
     borderColor: 'rgba(255,255,255,0.4)',
+=======
+    shadowOpacity: 0.3,
+    shadowRadius: 9,
+    elevation: 8,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#EAF6FF',
+>>>>>>> origin/main
   },
   gradient: {
     width: BTN,

@@ -6,9 +6,10 @@
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { Platform, NativeModules, NativeEventEmitter } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getToken } from './api';
+import { chatAPI, getToken } from './api';
+import { MONEY_OPERATIONS_ENABLED, guardMoneyOperation } from './config/walletConfig';
 import { RichNotifications } from './native/RichNotifications';
 import { playNotification } from './hooks/useSounds';
 import { t as tr } from './translations';
@@ -22,13 +23,16 @@ Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     const data = notification.request.content.data as any;
     const isCall = data?.notificationType === 'incoming_call';
+    // Android: si el módulo rico está en el build, él pinta la notificación
+    // (con avatar y acciones). Mostrar además la de expo duplicaría el aviso.
+    const androidRich = Platform.OS === 'android' && !!NativeModules.EGChatRichNotification;
     return {
       shouldShowAlert: true,
       // Llamadas: en iOS el CallKit las gestiona con su UI nativa.
       // En Android NO hay CallKit → mostramos el banner para que el usuario
       // vea la llamada aunque la app esté en primer plano.
-      shouldShowBanner: Platform.OS === 'ios' ? !isCall : true,
-      shouldShowList: true,
+      shouldShowBanner: Platform.OS === 'ios' ? !isCall : (isCall ? true : !androidRich),
+      shouldShowList: Platform.OS === 'ios' ? true : (isCall ? true : !androidRich),
       // Para mensajes en primer plano: NO reproducir sonido del sistema
       // porque RichNotifications.show() ya da el feedback visual/auditivo
       // Para llamadas: tampoco — el ringtone lo maneja startRingtone()
@@ -185,6 +189,21 @@ export async function ensureIosCategories() {
         identifier: 'EGCHAT_REJECT',
         buttonTitle: 'Rechazar',
         options: { isDestructive: true, opensAppToForeground: false },
+      },
+    ]);
+    // Mensajes: las mismas acciones que la notificación rica de Android
+    // (Responder / Marcar leído). El servidor ya pide esta categoría en el aps.
+    await Notifications.setNotificationCategoryAsync('EGCHAT_MESSAGE', [
+      {
+        identifier: 'REPLY_ACTION',
+        buttonTitle: 'Responder',
+        textInput: { submitButtonTitle: 'Enviar', placeholder: 'Responder…' },
+        options: { opensAppToForeground: false },
+      },
+      {
+        identifier: 'MARK_READ_ACTION',
+        buttonTitle: 'Marcar leído',
+        options: { opensAppToForeground: false },
       },
     ]);
   } catch { /* el NSE puede haber fijado otra categoría; no es crítico */ }
@@ -437,10 +456,23 @@ export async function syncVoIPTokenWithServer(voipToken: string) {
 }
 
 // ── Escuchar notificaciones recibidas (app en primer plano) ─────────────────
+export function getDjangueNotificationRoute(data: Record<string, unknown>) {
+  if (data?.type !== 'djangue_notification' || typeof data.groupId !== 'string') return null;
+  const pathname = data.subtype === 'cycle_completed' ? '/djangue-cycle-decision'
+    : data.subtype === 'invitation' ? '/djangue-accept' : '/djangue-detail';
+  const params: Record<string, string> = { id: data.groupId };
+  if (typeof data.invitationId === 'string') params.invitationId = data.invitationId;
+  return { pathname, params };
+}
+
 export function setupNotificationListeners(
-  onMessage: (chatId: string) => void,
+  onMessage: (chatId: string, djangueData?: Record<string, unknown>, messageId?: string) => void,
   onCall: (callData: { callId: string; callerName: string; callerAvatar?: string; callType: string; offer?: object }) => void
 ) {
+  // Acciones pulsadas desde una notificación Android mientras la app dormía.
+  setupAndroidActionListener();
+  consumeAndroidNotificationActions().catch(() => {});
+
   // Guard anti-duplicado: evita navegar dos veces al mismo callId.
   // Situación problemática: receivedSub dispara onCall cuando llega la push con
   // app abierta, y luego responseSub la vuelve a disparar cuando el usuario toca
@@ -469,10 +501,18 @@ export function setupNotificationListeners(
   const receivedSub = Notifications.addNotificationReceivedListener((notification) => {
     const data = notification.request.content.data as any;
     if (data?.notificationType === 'incoming_call') {
-      // NO llamar startRingtone() aquí en iOS — es redundante con el useEffect
-      // de [callId].tsx (isIncoming) y crea el gap donde el sonido queda activo
-      // si la pantalla no monta (llamada cancelada antes de navegar).
       handleIncomingCall(data);
+    } else if (data?.notificationType === 'live_new' && data?.liveId) {
+      // Importar addNotification dinámicamente para evitar dependencia circular
+      import('./store/appStore').then(({ addNotification }) => {
+        addNotification({
+          type: 'live',
+          title: data.title || `🔴 ${data.senderName || 'Un contacto'} está en directo`,
+          body: data.body || 'Toca para unirte',
+          liveId: data.liveId,
+          targetUserId: data.userId || data.hostId,
+        });
+      }).catch(() => {});
     } else if (data?.chatId) {
       // NO llamar playNotification() aquí — el canal de notificaciones
       // (egchat-messages en Android, APNs en iOS) ya reproduce el tono.
@@ -493,67 +533,40 @@ export function setupNotificationListeners(
     }
   });
 
-  // Usuario tocó la notificación o usó acción rápida
-  const responseSub = Notifications.addNotificationResponseReceivedListener(async (response) => {
+  // Usuario tocó la notificación o usó acción rápida. messageId viaja hasta
+  // el router para mostrar exactamente el mensaje de la notificación.
+  const handleNotificationResponse = async (response: Notifications.NotificationResponse) => {
     const data = response.notification.request.content.data as any;
-    const action = response.actionIdentifier;
+    if (await applyNotificationAction(response.actionIdentifier, data, (response as any).userText)) return;
 
     if (data?.notificationType === 'incoming_call') {
-      if (action === 'EGCHAT_REJECT') {
-        // Rechazar desde el banner: hay que avisar al servidor para que el
-        // llamante deje de timbrar, no basta con cerrar la notificación.
-        // Con la app recién abierta puede no haber sesión → rechazar por API.
-        const { callManager } = await import('./call/CallManager');
-        if (callManager.session?.callId === data?.callId) {
-          callManager.rejectCall().catch(() => {});
-        } else if (data?.callId) {
-          const { callAPI } = await import('./api');
-          callAPI.reject(data.callId).catch(() => {});
-        }
-        return;
-      }
       handleIncomingCall(data);
-
-    } else if (action === 'REPLY_ACTION') {
-      // ── Acción rápida: Responder desde el banner sin abrir la app ──────
-      const replyText = (response as any).userText as string;
-      const chatId = data?.chatId;
-      if (replyText?.trim() && chatId) {
-        try {
-          const { chatAPI } = await import('./api');
-          await chatAPI.sendMessage(chatId, { text: replyText.trim() });
-          // Limpiar badge del chat respondido
-          await clearBadge();
-        } catch (e) {
-          console.warn('[Notif] Error en respuesta rápida:', e);
-        }
-      }
-
-    } else if (action === 'MARK_READ_ACTION') {
-      // ── Acción rápida: Marcar como leído sin abrir la app ──────────────
-      const chatId = data?.chatId;
-      if (chatId) {
-        try {
-          const { getToken } = await import('./api');
-          const token = await getToken();
-          if (token) {
-            await fetch(`${process.env.EXPO_PUBLIC_API_URL || 'https://egchat-api-xlxj.onrender.com'}/api/chats/${chatId}/read-all`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            }).catch(() => {});
-          }
-          await clearBadge();
-        } catch (e) {
-          console.warn('[Notif] Error marcando como leído:', e);
-        }
-      }
-
+    } else if (data?.notificationType === 'live_new' && data?.liveId) {
+      import('./store/appStore').then(({ addNotification }) => {
+        addNotification({
+          type: 'live',
+          title: data.title || `🔴 ${data.senderName || 'Un contacto'} está en directo`,
+          body: data.body || 'Toca para unirte',
+          liveId: data.liveId,
+          targetUserId: data.userId || data.hostId,
+        });
+      }).catch(() => {});
+    } else if (getDjangueNotificationRoute(data)) {
+      onMessage('', data);
     } else if (data?.chatId) {
-      onMessage(data.chatId);
-    } else if (data?.type === 'djangue_notification' && data?.groupId) {
-      onMessage(`__djangue__${data.groupId}`);
+      onMessage(data.chatId, undefined, data.messageId || data.message_id || data.id);
     }
-  });
+  };
+  const responseSub = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+
+  // Si la aplicación estaba completamente cerrada, Expo conserva la última
+  // respuesta hasta que JavaScript está listo. Consumirla aquí evita que el
+  // toque se pierda antes de que se registre el listener.
+  Notifications.getLastNotificationResponseAsync().then(async (response) => {
+    if (!response) return;
+    await handleNotificationResponse(response);
+    await Notifications.clearLastNotificationResponseAsync().catch(() => {});
+  }).catch(() => {});
 
   return () => {
     receivedSub.remove();
@@ -562,6 +575,134 @@ export function setupNotificationListeners(
 }
 
 // ── Limpiar badge ───────────────────────────────────────────────────────────
+// ── Acciones de notificación Android (Responder / Marcar leído) ─────────────
+// Nacen en un BroadcastReceiver nativo para funcionar con la app cerrada y se
+// persisten hasta que hay sesión. Este consumidor las envía y las vacía.
+let androidActionListenerReady = false;
+
+async function guardDjangueNotificationAction(chatId: string): Promise<boolean> {
+  if (MONEY_OPERATIONS_ENABLED) return true;
+  try {
+    if (await chatAPI.isDjangue(chatId)) return guardMoneyOperation();
+  } catch {
+    return guardMoneyOperation();
+  }
+  return true;
+}
+
+export async function consumeAndroidNotificationActions(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  // Sin sesión no se puede responder ni marcar leído: la acción sigue
+  // guardada y se reintenta en el próximo arranque.
+  if (!(await getToken())) return;
+  const raw = await RichNotifications.getAndClearPendingActions();
+  if (!raw || raw === '[]') return;
+
+  let actions: Array<{ chatId?: string; action?: string; text?: string }> = [];
+  try { actions = JSON.parse(raw); } catch { return; }
+
+  for (const item of actions) {
+    const chatId = item?.chatId;
+    if (!chatId) continue;
+    if (!(await guardDjangueNotificationAction(chatId))) continue;
+    try {
+      if (item.action === 'reply' && item.text?.trim()) {
+        const { chatAPI } = await import('./api');
+        await chatAPI.sendMessage(chatId, { text: item.text.trim() });
+      } else if (item.action === 'read') {
+        const token = await getToken();
+        if (token) {
+          await fetch(`${API_BASE}/api/chats/${chatId}/read-all`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          }).catch(() => {});
+        }
+      }
+    } catch (e) {
+      console.warn('[Notif] No se pudo aplicar la acción de la notificación:', e);
+    }
+  }
+  await clearBadge().catch(() => {});
+}
+
+function setupAndroidActionListener(): void {
+  if (androidActionListenerReady || Platform.OS !== 'android') return;
+  if (!NativeModules.EGChatRichNotification) return;
+  androidActionListenerReady = true;
+  try {
+    new NativeEventEmitter(NativeModules.EGChatRichNotification)
+      .addListener('EGChatNotificationAction', () => {
+        consumeAndroidNotificationActions().catch(() => {});
+      });
+  } catch {
+    androidActionListenerReady = false;
+  }
+}
+
+/**
+ * Aplica una acción rápida de notificación (Responder / Marcar leído /
+ * Rechazar llamada) tanto en caliente como al arrancar con la app cerrada.
+ * Devuelve true si la respuesta era una acción rápida y ya se aplicó; en ese
+ * caso no se debe navegar al chat.
+ */
+export async function applyNotificationAction(
+  action: string,
+  data: any,
+  userText?: string,
+): Promise<boolean> {
+  if (data?.notificationType === 'incoming_call' && action === 'EGCHAT_REJECT') {
+    // Rechazar desde el banner: avisar al servidor para que el llamante deje
+    // de timbrar. Con la app recién abierta puede no haber sesión → por API.
+    const { callManager } = await import('./call/CallManager');
+    if (callManager.session?.callId === data?.callId) {
+      callManager.rejectCall().catch(() => {});
+    } else if (data?.callId) {
+      const { callAPI } = await import('./api');
+      callAPI.reject(data.callId).catch(() => {});
+    }
+    return true;
+  }
+
+  if ((action === 'REPLY_ACTION' || action === 'MARK_READ_ACTION') && data?.chatId) {
+    if (!(await guardDjangueNotificationAction(data.chatId))) return true;
+  }
+
+  if (action === 'REPLY_ACTION') {
+    const text = userText?.trim();
+    if (text && data?.chatId) {
+      try {
+        const { chatAPI } = await import('./api');
+        await chatAPI.sendMessage(data.chatId, { text });
+        await clearBadge();
+      } catch (e) {
+        console.warn('[Notif] Error en respuesta rápida:', e);
+      }
+    }
+    return true;
+  }
+
+  if (action === 'MARK_READ_ACTION') {
+    const chatId = data?.chatId;
+    if (chatId) {
+      try {
+        const token = await getToken();
+        if (token) {
+          await fetch(`${API_BASE}/api/chats/${chatId}/read-all`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          }).catch(() => {});
+        }
+        await clearBadge();
+      } catch (e) {
+        console.warn('[Notif] Error marcando como leído:', e);
+      }
+    }
+    return true;
+  }
+
+  return false;
+}
+
 export async function clearBadge() {
   await Notifications.setBadgeCountAsync(0);
 }
