@@ -140,8 +140,7 @@
         "expo-task-manager",
         {}
       ],
-      "./plugins/withNotificationServiceExtension.js",
-      "./plugins/withAndroidNativeParity.js"
+      "./plugins/withNotificationServiceExtension.js"
     ],
     "platforms": [
       "ios",
