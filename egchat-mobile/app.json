@@ -8,12 +8,9 @@
     "updates": {
       "enabled": true,
       "url": "https://u.expo.dev/6ec282e1-bbe9-4f66-98ba-8ece54592e47",
-<<<<<<< HEAD
-=======
       "requestHeaders": {
         "expo-channel-name": "testflight"
       },
->>>>>>> origin/main
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
     },
@@ -143,12 +140,8 @@
         "expo-task-manager",
         {}
       ],
-<<<<<<< HEAD
-      "./plugins/withNotificationServiceExtension.js"
-=======
       "./plugins/withNotificationServiceExtension.js",
       "./plugins/withAndroidNativeParity.js"
->>>>>>> origin/main
     ],
     "platforms": [
       "ios",
