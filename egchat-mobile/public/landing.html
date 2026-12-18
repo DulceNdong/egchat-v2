@@ -3,80 +3,393 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>EGCHAT</title>
+  <title>EGChat — África Central conectada</title>
   <style>
     *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0A0E1A;color:#fff;min-height:100vh}
-    nav{display:flex;align-items:center;justify-content:space-between;padding:16px 40px;background:rgba(10,14,26,0.95);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,0.06)}
-    .nav-logo{display:flex;align-items:center;gap:12px}
-    .nav-icon{width:38px;height:38px;animation:spin 8s linear infinite}
+    :root{
+      --teal:#00C8A0;--blue:#0099C8;--deep:#0060B8;
+      --dark:#050810;--card:#0D1324;--border:rgba(255,255,255,0.08);
+    }
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--dark);color:#fff;min-height:100vh;overflow-x:hidden}
+
+    /* ── NAV ── */
+    nav{display:flex;align-items:center;justify-content:space-between;padding:14px 40px;background:rgba(5,8,16,0.92);backdrop-filter:blur(16px);position:sticky;top:0;z-index:200;border-bottom:1px solid var(--border)}
+    .nav-logo{display:flex;align-items:center;gap:12px;text-decoration:none}
+    .nav-spin{width:40px;height:40px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;animation:spin 10s linear infinite;box-shadow:0 0 20px rgba(0,200,160,0.5)}
+    .nav-spin img{width:32px;height:32px;object-fit:contain;border-radius:50%}
+    .nav-name{font-size:20px;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .nav-links{display:flex;gap:32px;list-style:none}
+    .nav-links a{color:rgba(255,255,255,0.7);text-decoration:none;font-size:14px;font-weight:500;transition:color .2s}
+    .nav-links a:hover{color:#fff}
+    .nav-actions{display:flex;gap:12px}
+    .btn-outline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,0.3);padding:9px 22px;border-radius:8px;font-weight:600;font-size:14px;cursor:pointer;transition:all .2s}
+    .btn-outline:hover{border-color:var(--teal);color:var(--teal)}
+    .btn-cta{background:linear-gradient(135deg,var(--teal),var(--blue));color:#fff;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(0,153,200,0.3)}
+    .btn-cta:hover{transform:translateY(-1px);box-shadow:0 6px 24px rgba(0,153,200,0.5)}
+
+    /* ── HERO ── */
+    .hero{position:relative;overflow:hidden;min-height:90vh;display:flex;align-items:center;justify-content:center;padding:80px 24px}
+    .hero-bg{position:absolute;inset:0;background:linear-gradient(145deg,#001a2e 0%,#00264d 40%,#003366 70%,#002244 100%)}
+    .hero-glow{position:absolute;inset:0;background:radial-gradient(ellipse 60% 60% at 50% 40%,rgba(0,200,160,0.18) 0%,transparent 70%)}
+    .hero-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(0,200,160,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,200,160,0.04) 1px,transparent 1px);background-size:48px 48px}
+    .hero-content{position:relative;text-align:center;max-width:760px}
+    .hero-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,200,160,0.12);border:1px solid rgba(0,200,160,0.3);padding:7px 18px;border-radius:50px;font-size:13px;color:var(--teal);font-weight:600;margin-bottom:36px}
+    .hero-badge span{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:pulse 2s ease-in-out infinite}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.4)}}
+
+    .logo-ring{position:relative;width:200px;height:200px;margin:0 auto 40px}
+    .logo-ring::before{content:'';position:absolute;inset:-8px;border-radius:50%;border:2px solid transparent;border-top-color:var(--teal);border-right-color:var(--blue);animation:spin 4s linear infinite}
+    .logo-ring::after{content:'';position:absolute;inset:-16px;border-radius:50%;border:1.5px solid transparent;border-bottom-color:rgba(0,200,160,0.3);border-left-color:rgba(0,153,200,0.3);animation:spin 8s linear infinite reverse}
+    .logo-circle{width:200px;height:200px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 60px rgba(0,200,160,0.4),0 0 120px rgba(0,153,200,0.2);animation:float 4s ease-in-out infinite}
+    .logo-circle img{width:160px;height:160px;object-fit:contain;border-radius:50%}
+    @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
     @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-    .nav-title{font-size:20px;font-weight:800;letter-spacing:1px}
-    .btn-login{background:#00C853;color:#fff;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;transition:background 0.2s}
-    .btn-login:hover{background:#00994A}
-    .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;background:linear-gradient(160deg,#0A0E1A 0%,#071510 50%,#0A2A18 100%);min-height:70vh;text-align:center}
-    .hero-icon{width:150px;height:150px;animation:spin 8s linear infinite;margin-bottom:28px;filter:drop-shadow(0 0 32px rgba(0,200,255,0.5))}
-    .hero h1{font-size:56px;font-weight:900;letter-spacing:2px;margin-bottom:16px}
-    .hero p{font-size:18px;color:rgba(255,255,255,0.65);margin-bottom:40px;max-width:480px}
-    .ctas{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
-    .cta-primary{background:#00C853;color:#fff;border:none;padding:16px 40px;border-radius:10px;font-weight:800;font-size:16px;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 20px rgba(0,200,83,0.4)}
-    .cta-primary:hover{background:#00994A;transform:translateY(-2px)}
-    .cta-ghost{background:transparent;color:#00C853;border:2px solid #00C853;padding:14px 40px;border-radius:10px;font-weight:800;font-size:16px;cursor:pointer;transition:all 0.2s}
-    .cta-ghost:hover{background:rgba(0,200,83,0.1);transform:translateY(-2px)}
-    .features{padding:80px 40px;max-width:1100px;margin:0 auto}
-    .features h2{text-align:center;font-size:32px;font-weight:800;margin-bottom:48px}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-    @media(max-width:768px){.grid{grid-template-columns:1fr}}
-    .card{background:#101728;border:1px solid rgba(255,255,255,0.07);border-radius:16px;padding:28px;transition:transform 0.2s,box-shadow 0.2s}
-    .card:hover{transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,0.4)}
-    .card-icon{width:52px;height:52px;border-radius:14px;background:#00C853;display:flex;align-items:center;justify-content:center;font-size:26px;margin-bottom:16px}
-    .card-icon.lia{background:transparent;padding:0;overflow:hidden}
-    .card-icon.lia img{width:52px;height:52px;border-radius:14px;object-fit:cover}
-    .card h3{font-size:18px;font-weight:700;margin-bottom:8px}
-    .card p{font-size:14px;color:rgba(255,255,255,0.55);line-height:1.6}
-    footer{text-align:center;padding:32px;color:rgba(255,255,255,0.3);font-size:13px;border-top:1px solid rgba(255,255,255,0.06)}
+
+    .hero h1{font-size:58px;font-weight:900;line-height:1.1;letter-spacing:-1px;margin-bottom:16px}
+    .hero h1 span{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .hero-sub{font-size:20px;color:rgba(255,255,255,0.65);margin-bottom:48px;line-height:1.5}
+    .hero-actions{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:60px}
+    .hero-primary{background:linear-gradient(135deg,var(--teal),var(--blue));color:#fff;border:none;padding:18px 48px;border-radius:50px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 8px 32px rgba(0,153,200,0.4);transition:all .3s;text-decoration:none;display:inline-block}
+    .hero-primary:hover{transform:translateY(-3px);box-shadow:0 16px 48px rgba(0,153,200,0.5)}
+    .hero-secondary{background:rgba(255,255,255,0.08);color:#fff;border:1.5px solid rgba(255,255,255,0.2);padding:16px 48px;border-radius:50px;font-weight:700;font-size:16px;cursor:pointer;backdrop-filter:blur(8px);transition:all .3s;text-decoration:none;display:inline-block}
+    .hero-secondary:hover{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.4);transform:translateY(-3px)}
+
+    .hero-stats{display:flex;gap:48px;justify-content:center;padding-top:16px}
+    .stat{text-align:center}
+    .stat-num{font-size:28px;font-weight:800;background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .stat-label{font-size:12px;color:rgba(255,255,255,0.5);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+
+    /* ── FEATURES ── */
+    .section{padding:96px 40px;max-width:1200px;margin:0 auto}
+    .section-label{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--teal);font-weight:700;margin-bottom:16px;text-align:center}
+    .section-title{font-size:40px;font-weight:900;text-align:center;margin-bottom:16px}
+    .section-sub{font-size:16px;color:rgba(255,255,255,0.55);text-align:center;max-width:560px;margin:0 auto 64px;line-height:1.6}
+    .features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+    .feat-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px;transition:all .3s;position:relative;overflow:hidden}
+    .feat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--teal),var(--blue));opacity:0;transition:opacity .3s}
+    .feat-card:hover{transform:translateY(-4px);border-color:rgba(0,200,160,0.2);box-shadow:0 16px 48px rgba(0,0,0,0.3)}
+    .feat-card:hover::before{opacity:1}
+    .feat-icon{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,rgba(0,200,160,0.15),rgba(0,153,200,0.15));border:1px solid rgba(0,200,160,0.2);display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:20px}
+    .feat-title{font-size:18px;font-weight:700;margin-bottom:10px}
+    .feat-desc{font-size:14px;color:rgba(255,255,255,0.55);line-height:1.6}
+
+    /* ── LIA SECTION ── */
+    .lia-section{background:linear-gradient(135deg,rgba(0,200,160,0.06),rgba(0,96,184,0.06));border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:96px 40px}
+    .lia-inner{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+    .lia-visual{position:relative;display:flex;justify-content:center}
+    .lia-frame{position:relative;width:280px}
+    .lia-glow{position:absolute;inset:-20px;border-radius:50%;background:radial-gradient(circle,rgba(0,200,160,0.2),transparent 70%);animation:pulse 3s ease-in-out infinite}
+    .lia-img{width:280px;height:280px;border-radius:50%;object-fit:cover;border:4px solid rgba(0,200,160,0.4);box-shadow:0 0 60px rgba(0,200,160,0.3);position:relative}
+    .lia-badge{position:absolute;bottom:12px;right:-12px;background:linear-gradient(135deg,var(--teal),var(--blue));border-radius:16px;padding:10px 18px;font-size:13px;font-weight:700;box-shadow:0 4px 20px rgba(0,153,200,0.4);white-space:nowrap}
+    .lia-text .section-label{text-align:left}
+    .lia-text .section-title{text-align:left;font-size:36px;margin-bottom:20px}
+    .lia-text p{color:rgba(255,255,255,0.65);line-height:1.7;margin-bottom:16px;font-size:16px}
+    .lia-chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+    .chip{background:rgba(255,255,255,0.06);border:1px solid var(--border);border-radius:50px;padding:8px 18px;font-size:13px;color:rgba(255,255,255,0.75);font-weight:500}
+
+    /* ── COUNTRIES ── */
+    .countries-section{padding:80px 40px;max-width:1100px;margin:0 auto;text-align:center}
+    .flags-row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:40px}
+    .flag-chip{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 20px;font-size:14px;font-weight:500;transition:all .2s}
+    .flag-chip:hover{border-color:rgba(0,200,160,0.3);background:rgba(0,200,160,0.05)}
+    .flag-chip .fl{font-size:22px}
+
+    /* ── LOGIN SECTION ── */
+    .login-section{padding:96px 24px;background:linear-gradient(145deg,#001a2e,#00264d)}
+    .login-box{max-width:440px;margin:0 auto;background:rgba(13,19,36,0.9);border:1px solid var(--border);border-radius:28px;padding:48px 40px;backdrop-filter:blur(20px);box-shadow:0 32px 80px rgba(0,0,0,0.4)}
+    .login-logo{width:72px;height:72px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;animation:spin 10s linear infinite;box-shadow:0 0 32px rgba(0,200,160,0.4)}
+    .login-logo img{width:58px;height:58px;object-fit:contain;border-radius:50%}
+    .login-box h2{text-align:center;font-size:26px;font-weight:800;margin-bottom:8px}
+    .login-box .sub{text-align:center;font-size:14px;color:rgba(255,255,255,0.5);margin-bottom:36px}
+    .form-group{margin-bottom:20px}
+    .form-group label{display:block;font-size:12px;font-weight:600;color:rgba(255,255,255,0.6);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+    .phone-row{display:flex;gap:8px}
+    .country-sel{background:rgba(255,255,255,0.06);border:1.5px solid var(--border);border-radius:12px;color:#fff;padding:0 12px;font-size:14px;cursor:pointer;min-width:120px;height:52px;-webkit-appearance:none;appearance:none}
+    .country-sel:focus{outline:none;border-color:var(--teal)}
+    .country-sel option{background:#0D1324;color:#fff}
+    .input{width:100%;background:rgba(255,255,255,0.06);border:1.5px solid var(--border);border-radius:12px;color:#fff;padding:0 16px;font-size:15px;height:52px;transition:border-color .2s;font-family:inherit}
+    .input:focus{outline:none;border-color:var(--teal);background:rgba(0,200,160,0.05)}
+    .input::placeholder{color:rgba(255,255,255,0.3)}
+    .input-phone{flex:1}
+    .login-btn{width:100%;background:linear-gradient(135deg,var(--teal),var(--blue));color:#fff;border:none;border-radius:14px;height:54px;font-size:16px;font-weight:800;cursor:pointer;margin-top:8px;transition:all .3s;box-shadow:0 8px 24px rgba(0,153,200,0.3)}
+    .login-btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(0,153,200,0.5)}
+    .login-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+    .login-divider{text-align:center;font-size:13px;color:rgba(255,255,255,0.3);margin:20px 0}
+    .login-footer{text-align:center;font-size:13px;color:rgba(255,255,255,0.4);margin-top:24px}
+    .login-footer a{color:var(--teal);text-decoration:none;font-weight:600}
+    .login-status{margin-top:16px;padding:12px 16px;border-radius:10px;font-size:14px;text-align:center;display:none}
+    .login-status.error{background:rgba(255,80,80,0.12);border:1px solid rgba(255,80,80,0.3);color:#ff8888;display:block}
+    .login-status.success{background:rgba(0,200,160,0.12);border:1px solid rgba(0,200,160,0.3);color:var(--teal);display:block}
+    .login-status.loading{background:rgba(0,153,200,0.1);border:1px solid rgba(0,153,200,0.2);color:rgba(255,255,255,0.7);display:block}
+
+    /* ── FOOTER ── */
+    footer{background:#020408;border-top:1px solid var(--border);padding:48px 40px 32px;text-align:center}
+    .footer-logo{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:24px}
+    .footer-logo-spin{width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;animation:spin 10s linear infinite}
+    .footer-logo-spin img{width:26px;height:26px;object-fit:contain;border-radius:50%}
+    .footer-name{font-size:18px;font-weight:800;background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+    .footer-links{display:flex;gap:24px;justify-content:center;flex-wrap:wrap;margin-bottom:24px}
+    .footer-links a{color:rgba(255,255,255,0.4);text-decoration:none;font-size:13px;transition:color .2s}
+    .footer-links a:hover{color:rgba(255,255,255,0.8)}
+    .footer-copy{font-size:12px;color:rgba(255,255,255,0.2)}
+
+    /* ── RESPONSIVE ── */
+    @media(max-width:768px){
+      nav{padding:12px 20px}
+      .nav-links{display:none}
+      .hero h1{font-size:36px}
+      .hero-sub{font-size:16px}
+      .hero-stats{gap:24px}
+      .features-grid{grid-template-columns:1fr}
+      .lia-inner{grid-template-columns:1fr;gap:40px;text-align:center}
+      .lia-text .section-label,.lia-text .section-title{text-align:center}
+      .lia-chips{justify-content:center}
+      .section{padding:64px 20px}
+      .login-box{padding:32px 24px}
+    }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="nav-logo">
-      <img class="nav-icon" src="/egchat-logo.png?v=2" alt="EGCHAT"/>
-      <span class="nav-title">EGCHAT</span>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="/landing">
+    <div class="nav-spin"><img src="/egchat-logo.png?v=3" alt="EGChat"/></div>
+    <span class="nav-name">EGChat</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#features">Funciones</a></li>
+    <li><a href="#lia">LIA</a></li>
+    <li><a href="#paises">Países</a></li>
+  </ul>
+  <div class="nav-actions">
+    <button class="btn-outline" onclick="document.getElementById('login-section').scrollIntoView({behavior:'smooth'})">Iniciar sesión</button>
+    <button class="btn-cta" onclick="document.getElementById('login-section').scrollIntoView({behavior:'smooth'})">Comenzar gratis</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="hero-badge"><span></span>Disponible en iOS y Android</div>
+    <div class="logo-ring">
+      <div class="logo-circle">
+        <img src="/egchat-logo.png?v=3" alt="EGChat logo"/>
+      </div>
     </div>
-    <button class="btn-login" onclick="window.location='/'">Iniciar Sesión</button>
-  </nav>
-  <div class="hero">
-    <img class="hero-icon" src="/egchat-logo.png?v=2" alt="EGCHAT"/>
-    <h1>EGCHAT</h1>
-    <p>Tu plataforma de pagos y mensajes</p>
-    <div class="ctas">
-      <button class="cta-primary" onclick="window.location='/'">Iniciar Sesión</button>
-      <button class="cta-ghost" onclick="window.location='/'">Registrarse</button>
+    <h1>Bienvenido a <span>EGChat</span></h1>
+    <p class="hero-sub">África Central conectada — mensajería, pagos y servicios<br>en una sola aplicación</p>
+    <div class="hero-actions">
+      <a class="hero-primary" href="#login-section">Iniciar sesión</a>
+      <a class="hero-secondary" href="#features">Explorar funciones</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">28+</div><div class="stat-label">Países</div></div>
+      <div class="stat"><div class="stat-num">XAF</div><div class="stat-label">Moneda CEMAC</div></div>
+      <div class="stat"><div class="stat-num">E2E</div><div class="stat-label">Cifrado</div></div>
+      <div class="stat"><div class="stat-num">24/7</div><div class="stat-label">LIA disponible</div></div>
     </div>
   </div>
-  <div class="features">
-    <h2>Todo en una sola app</h2>
-    <div class="grid">
-      <div class="card">
-        <div class="card-icon">💬</div>
-        <h3>Chats</h3>
-        <p>Mensajes, fotos, audios, llamadas y grupos. Conversa con tus contactos desde el escritorio.</p>
+</section>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <p class="section-label">Funciones principales</p>
+  <h2 class="section-title">Todo lo que necesitas, en un solo lugar</h2>
+  <p class="section-sub">Diseñado específicamente para África Central — velocidad, seguridad y simplicidad.</p>
+  <div class="features-grid">
+    <div class="feat-card">
+      <div class="feat-icon">💬</div>
+      <div class="feat-title">Mensajería instantánea</div>
+      <div class="feat-desc">Chats individuales y grupales con cifrado de extremo a extremo. Envía fotos, vídeos y documentos sin límites.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">💳</div>
+      <div class="feat-title">Monedero digital</div>
+      <div class="feat-desc">Envía y recibe dinero en XAF al instante. Gestiona tu saldo, historial de transacciones y pagos de servicios.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🤖</div>
+      <div class="feat-title">LIA — IA personal</div>
+      <div class="feat-desc">Tu asistente inteligente disponible 24/7. Responde preguntas, analiza imágenes y te ayuda con todo tipo de tareas.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">📞</div>
+      <div class="feat-title">Llamadas HD</div>
+      <div class="feat-desc">Llamadas de voz y vídeo cristalinas usando la última tecnología WebRTC. Sin cargos adicionales.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🏪</div>
+      <div class="feat-title">Djangue digital</div>
+      <div class="feat-desc">Participa en tandas y grupos de ahorro tradicionales de África Central, ahora en formato digital y seguro.</div>
+    </div>
+    <div class="feat-card">
+      <div class="feat-icon">🌍</div>
+      <div class="feat-title">Transferencias CEMAC</div>
+      <div class="feat-desc">Envía dinero a toda la región CEMAC. Tipos de cambio en tiempo real y comisiones transparentes.</div>
+    </div>
+  </div>
+</section>
+
+<!-- LIA SECTION -->
+<section class="lia-section" id="lia">
+  <div class="lia-inner">
+    <div class="lia-visual">
+      <div class="lia-frame">
+        <div class="lia-glow"></div>
+        <img class="lia-img" src="/lia-avatar.jpg?v=2" alt="LIA — tu asistente"/>
+        <div class="lia-badge">🤖 LIA • En línea</div>
       </div>
-      <div class="card">
-        <div class="card-icon">💳</div>
-        <h3>Pagos XAF</h3>
-        <p>Monedero en francos CFA: envía y recibe dinero dentro del chat con tu PIN de pagos.</p>
-      </div>
-      <div class="card">
-        <div class="card-icon lia"><img src="/lia-avatar.jpg?v=2" alt="LIA"/></div>
-        <h3>LIA IA</h3>
-        <p>LIA, la asistente de EGCHAT, te ayuda con mensajes, pagos y consultas dentro de la app.</p>
+    </div>
+    <div class="lia-text">
+      <p class="section-label">Asistente IA</p>
+      <h2 class="section-title">Conoce a LIA, tu compañera inteligente</h2>
+      <p>LIA es la asistente de inteligencia artificial de EGChat. Siempre disponible, siempre aprendiendo. Te ayuda con consultas, traducciones, resúmenes y análisis de imágenes.</p>
+      <p>Habla con LIA en español, francés, inglés o portugués — y entiende el contexto de África Central.</p>
+      <div class="lia-chips">
+        <span class="chip">🗣️ Multilingüe</span>
+        <span class="chip">📸 Visión IA</span>
+        <span class="chip">⚡ Respuesta rápida</span>
+        <span class="chip">🔒 Privada</span>
+        <span class="chip">24/7 disponible</span>
       </div>
     </div>
   </div>
-  <footer>
-    <p>EGCHAT · Tu plataforma de pagos y mensajes</p>
-    <p>© 2026 EGCHAT</p>
-  </footer>
+</section>
+
+<!-- COUNTRIES -->
+<section class="countries-section" id="paises">
+  <p class="section-label">Cobertura regional</p>
+  <h2 class="section-title">África Central y más allá</h2>
+  <p class="section-sub" style="margin-bottom:0">Conectamos Guinea Ecuatorial, Camerún, Gabón, Congo y toda la región CEMAC.</p>
+  <div class="flags-row">
+    <div class="flag-chip"><span class="fl">🇬🇶</span> Guinea Ecuatorial</div>
+    <div class="flag-chip"><span class="fl">🇨🇲</span> Camerún</div>
+    <div class="flag-chip"><span class="fl">🇬🇦</span> Gabón</div>
+    <div class="flag-chip"><span class="fl">🇨🇬</span> Congo</div>
+    <div class="flag-chip"><span class="fl">🇨🇩</span> RD Congo</div>
+    <div class="flag-chip"><span class="fl">🇨🇫</span> R. Centroafricana</div>
+    <div class="flag-chip"><span class="fl">🇹🇩</span> Chad</div>
+    <div class="flag-chip"><span class="fl">🇪🇸</span> España</div>
+    <div class="flag-chip"><span class="fl">🇫🇷</span> Francia</div>
+    <div class="flag-chip"><span class="fl">🇧🇷</span> Brasil</div>
+    <div class="flag-chip"><span class="fl">🇺🇸</span> Estados Unidos</div>
+  </div>
+</section>
+
+<!-- LOGIN -->
+<section class="login-section" id="login-section">
+  <div class="login-box">
+    <div class="login-logo"><img src="/egchat-logo.png?v=3" alt="EGChat"/></div>
+    <h2>Iniciar sesión</h2>
+    <p class="sub">Accede a tu cuenta EGChat</p>
+
+    <div class="form-group">
+      <label>Número de teléfono</label>
+      <div class="phone-row">
+        <select class="country-sel" id="prefix">
+          <option value="+240">🇬🇶 +240</option>
+          <option value="+237">🇨🇲 +237</option>
+          <option value="+241">🇬🇦 +241</option>
+          <option value="+242">🇨🇬 +242</option>
+          <option value="+243">🇨🇩 +243</option>
+          <option value="+236">🇨🇫 +236</option>
+          <option value="+235">🇹🇩 +235</option>
+          <option value="+34">🇪🇸 +34</option>
+          <option value="+33">🇫🇷 +33</option>
+          <option value="+44">🇬🇧 +44</option>
+          <option value="+1">🇺🇸 +1</option>
+          <option value="+55">🇧🇷 +55</option>
+          <option value="+351">🇵🇹 +351</option>
+          <option value="+39">🇮🇹 +39</option>
+          <option value="+49">🇩🇪 +49</option>
+          <option value="+52">🇲🇽 +52</option>
+          <option value="+57">🇨🇴 +57</option>
+        </select>
+        <input class="input input-phone" id="phone" type="tel" placeholder="222 111 111" inputmode="numeric"/>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input class="input" id="password" type="password" placeholder="••••••••"/>
+    </div>
+
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Entrar</button>
+    <div id="login-status" class="login-status"></div>
+    <div class="login-footer">
+      ¿No tienes cuenta? <a href="https://egchat-v2.vercel.app">Descarga la app</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">
+    <div class="footer-logo-spin"><img src="/egchat-logo.png?v=3" alt="EGChat"/></div>
+    <span class="footer-name">EGChat</span>
+  </div>
+  <div class="footer-links">
+    <a href="/ajustes/legal?doc=terms">Términos de servicio</a>
+    <a href="/ajustes/legal?doc=privacy">Privacidad</a>
+    <a href="#features">Funciones</a>
+    <a href="#lia">LIA</a>
+    <a href="mailto:soporte@egchat.app">Contacto</a>
+  </div>
+  <p class="footer-copy">© 2026 EGChat — África Central conectada. Todos los derechos reservados.</p>
+</footer>
+
+<script>
+const API = 'https://egchat-api-xlxj.onrender.com';
+
+async function doLogin() {
+  const prefix = document.getElementById('prefix').value;
+  const phone  = (prefix + document.getElementById('phone').value.replace(/\s/g,'')).trim();
+  const pass   = document.getElementById('password').value;
+  const btn    = document.getElementById('login-btn');
+  const status = document.getElementById('login-status');
+
+  if (!phone || !pass) {
+    status.className = 'login-status error';
+    status.textContent = 'Por favor completa todos los campos.';
+    return;
+  }
+
+  btn.disabled = true;
+  status.className = 'login-status loading';
+  status.textContent = 'Conectando…';
+
+  try {
+    const res = await fetch(API + '/api/auth/login', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({phone, password: pass})
+    });
+    const data = await res.json();
+    if (res.ok && data.token) {
+      status.className = 'login-status success';
+      status.textContent = '✓ Sesión iniciada. Redirigiendo…';
+      localStorage.setItem('token', data.token);
+      if (data.user) localStorage.setItem('user', JSON.stringify(data.user));
+      setTimeout(() => { window.location.href = '/web-app'; }, 1200);
+    } else {
+      status.className = 'login-status error';
+      status.textContent = data.message || data.error || 'Credenciales incorrectas.';
+      btn.disabled = false;
+    }
+  } catch(e) {
+    status.className = 'login-status error';
+    status.textContent = 'Error de conexión. Intenta de nuevo.';
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+</script>
 </body>
 </html>
