@@ -1,5 +1,5 @@
 {
-  "buildCommand": "rm -rf dist && npm run build",
+  "buildCommand": "npm install && npm run build",
   "outputDirectory": "dist",
   "routes": [
     { "src": "/privacy", "dest": "/privacy.html" },
