@@ -75,6 +75,7 @@ import {
 } from './haptics-manager';
 import { increaseBadge, decreaseBadge, clearBadge, syncBadgeWithUnread, requestBadgePermission } from './badge-manager';
 import { initPredictiveBack, pushView, clearHistory } from './predictive-back-manager';
+import { LandingPage } from './LandingPage';
 
 // Helper para rutas de assets — funciona en web, Capacitor y Electron
 const asset = (path: string) => (window.location.protocol === 'file:' ? '.' : '') + path;
@@ -9991,7 +9992,20 @@ const App: React.FC = () => {
     }} />
   );
 
-  if (!isAuthenticated) return <AuthScreen onAuth={(user) => {
+  if (!isAuthenticated) {
+    const _landingSeen = localStorage.getItem('egchat_landing_seen');
+    if (!_landingSeen) {
+      return (
+        <LandingPage
+          onLogin={() => {
+            localStorage.setItem('egchat_landing_seen', '1');
+            // Forzar re-render hacia AuthScreen limpiando el flag
+            window.location.reload();
+          }}
+        />
+      );
+    }
+    return <AuthScreen onAuth={(user) => {
     // ── Garantizar token en localStorage ANTES de cambiar estado ──────────────
     // AuthScreen ya guarda el token, pero en Android WebView hay un frame donde
     // el estado de React se inicializa antes de que localStorage se actualice.
@@ -10074,6 +10088,7 @@ const App: React.FC = () => {
       requestBadgePermission().catch(() => {});
     }, 1200);
   }} />;
+  } // fin if(!isAuthenticated)
 
   return (
     <div
