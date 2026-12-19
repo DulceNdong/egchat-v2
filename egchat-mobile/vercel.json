@@ -5,12 +5,20 @@
   "framework": null,
   "rewrites": [
     { "source": "/landing", "destination": "/landing.html" },
-    { "source": "/egchat-logo.png", "destination": "/egchat-logo.png" },
-    { "source": "/lia-avatar.jpg", "destination": "/lia-avatar.jpg" },
     { "source": "/admin/business", "destination": "/admin/business.html" },
     { "source": "/admin/business/", "destination": "/admin/business.html" },
     { "source": "/admin", "destination": "/admin/index.html" },
     { "source": "/admin/(.*)", "destination": "/admin/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/egchat-logo.png",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    },
+    {
+      "source": "/lia-avatar.jpg",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
   ]
 }
