@@ -9994,13 +9994,6 @@ const App: React.FC = () => {
   );
 
   if (!isAuthenticated) {
-    if (!showAuth) {
-      return (
-        <LandingPage
-          onLogin={() => setShowAuth(true)}
-        />
-      );
-    }
     return <AuthScreen onAuth={(user) => {
     // ── Garantizar token en localStorage ANTES de cambiar estado ──────────────
     // AuthScreen ya guarda el token, pero en Android WebView hay un frame donde
