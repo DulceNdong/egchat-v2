@@ -1144,214 +1144,330 @@ function LiaSection() {
 }
 
 // ─── Services section ─────────────────────────────────────────────────────────
-function ServicesSection() {
-  const services = [
-    { icon: 'exchange', name: 'CEMAC Transfers', desc: 'Transferencias internacionales en la región', grad: GRAD.teal, glow: 'rgba(0,212,170,0.25)' },
-    { icon: 'people', name: 'Djangue', desc: 'Tandas y grupos de ahorro', grad: GRAD.blue, glow: 'rgba(59,130,246,0.25)' },
-    { icon: 'cardId', name: 'ID Digital', desc: 'Verificación de identidad', grad: GRAD.purple, glow: 'rgba(139,92,246,0.25)' },
-    { icon: 'news', name: 'Noticias', desc: 'Actualidad de África Central', grad: 'linear-gradient(135deg,#F59E0B,#EA580C)', glow: 'rgba(245,158,11,0.25)' },
-    { icon: 'car', name: 'MiTaxi', desc: 'Transporte y desplazamientos', grad: 'linear-gradient(135deg,#22C55E,#16A34A)', glow: 'rgba(34,197,94,0.25)' },
-    { icon: 'apps', name: 'Mini-Apps', desc: 'Servicios dentro de EGChat', grad: GRAD.gold, glow: 'rgba(245,158,11,0.25)' },
-  ];
+// ─── SERVICES ───────────────────────────────────────────────────────────────
+const SERVICE_CATS = [
+  { id: 'basicos', label: 'Básicos', emoji: '📱', services: [
+    { id: 'recarga', emoji: '📱', name: 'Recargar Tel.', color: '#07C160' },
+    { id: 'internet', emoji: '🌐', name: 'Internet', color: '#1485EE' },
+    { id: 'tv', emoji: '📺', name: 'Canales TV', color: '#8B5CF6' },
+  ]},
+  { id: 'financieros', label: 'Financieros', emoji: '💰', services: [
+    { id: 'bancos', emoji: '🏦', name: 'Bancos', color: '#1485EE' },
+    { id: 'seguros', emoji: '🛡️', name: 'Seguros', color: '#2E9E6B' },
+    { id: 'facturas', emoji: '🧾', name: 'Facturas', color: '#C47D2A' },
+    { id: 'inversion', emoji: '📈', name: 'Inversión', color: '#6B5BD6' },
+    { id: 'tarjetas', emoji: '💳', name: 'Tarjetas', color: '#C0392B' },
+    { id: 'historial', emoji: '📋', name: 'Historial', color: '#5A7090' },
+  ]},
+  { id: 'publicos', label: 'Públicos', emoji: '🏛️', services: [
+    { id: 'electricidad', emoji: '⚡', name: 'Electricidad', color: '#C47D2A' },
+    { id: 'agua', emoji: '💧', name: 'Agua', color: '#1485EE' },
+    { id: 'salud', emoji: '🏥', name: 'Salud', color: '#C0392B' },
+    { id: 'educacion', emoji: '🎓', name: 'Educación', color: '#6B5BD6' },
+    { id: 'correos', emoji: '📮', name: 'Correos', color: '#C47D2A' },
+    { id: 'impuestos', emoji: '🏛️', name: 'Impuestos', color: '#C0392B' },
+  ]},
+  { id: 'diarios', label: 'Diarios', emoji: '🛒', services: [
+    { id: 'mitaxi', emoji: '🚕', name: 'MiTaxi', color: '#F59E0B' },
+    { id: 'supermercado', emoji: '🛒', name: 'Supermercado', color: '#2E9E6B' },
+    { id: 'comida', emoji: '🍔', name: 'Comida', color: '#C0392B' },
+    { id: 'restaurantes', emoji: '🍽️', name: 'Restaurantes', color: '#C47D2A' },
+    { id: 'hotel', emoji: '🏨', name: 'Hotel', color: '#1485EE' },
+    { id: 'vuelos', emoji: '✈️', name: 'Vuelos', color: '#6B5BD6' },
+    { id: 'barcos', emoji: '⛵', name: 'Barcos', color: '#0EA5E9' },
+    { id: 'gasolineras', emoji: '⛽', name: 'Gasolineras', color: '#C47D2A' },
+    { id: 'tienda', emoji: '🛍️', name: 'Tienda', color: '#2E9E6B' },
+    { id: 'lavanderia', emoji: '👕', name: 'Lavandería', color: '#1485EE' },
+    { id: 'belleza', emoji: '💇', name: 'Belleza', color: '#C0392B' },
+    { id: 'noticias', emoji: '📰', name: 'Noticias', color: '#6B5BD6' },
+  ]},
+  { id: 'herramientas', label: 'Herramientas', emoji: '🔧', services: [
+    { id: 'id_digital', emoji: '🪪', name: 'ID Digital', color: '#6B5BD6' },
+    { id: 'lia', emoji: '🤖', name: 'LIA IA', color: '#1485EE' },
+    { id: 'actividad', emoji: '📊', name: 'Actividad', color: '#0E7FA8' },
+    { id: 'emergencias', emoji: '🚨', name: 'Emergencias', color: '#C0392B' },
+    { id: 'cemac', emoji: '💱', name: 'CEMAC', color: '#00D4AA' },
+  ]},
+];
 
+function ServicesSection() {
+  const [activeCat, setActiveCat] = React.useState('basicos');
+  const cat = SERVICE_CATS.find(c => c.id === activeCat) || SERVICE_CATS[0];
+  if (Platform.OS !== 'web') return null;
   return (
-    <ScrollView style={styles.sectionPad} contentContainerStyle={styles.servicesWrap}>
+    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 32 }}>
       <Text style={styles.servicesTitle}>Servicios</Text>
-      <Text style={styles.servicesSubtitle}>Todo lo que necesitas, en un solo lugar</Text>
-      <View style={styles.servicesGrid}>
-        {services.map((s, i) => (
-          Platform.OS === 'web' ? (
-            // @ts-ignore
-            <div
-              key={i}
-              className="eg-card-hover"
-              style={{
-                background: C.bgCard,
-                borderRadius: 18,
-                padding: '22px 20px',
-                border: `1px solid ${C.border}`,
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                width: 'calc(33.333% - 11px)',
-                minWidth: 210,
-                boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
-              }}
-              onMouseEnter={(e: any) => { e.currentTarget.style.borderColor = C.borderAccent; e.currentTarget.style.background = C.bgHover; }}
-              onMouseLeave={(e: any) => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.background = C.bgCard; }}
-            >
-              {/* @ts-ignore */}
-              <div style={{
-                width: 48, height: 48, borderRadius: 14,
-                background: s.grad,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                marginBottom: 14,
-                boxShadow: `0 4px 16px ${s.glow}`,
-              }}>
-                <SvgIcon d={ICON_PATHS[s.icon]} size={24} color="rgba(255,255,255,0.95)" />
-              </div>
-              {/* @ts-ignore */}
-              <div style={{ color: C.text, fontSize: 16, fontWeight: '700', fontFamily: FONT, marginBottom: 6 }}>{s.name}</div>
-              {/* @ts-ignore */}
-              <div style={{ color: C.textDim, fontSize: 13, fontFamily: FONT, lineHeight: '1.5' }}>{s.desc}</div>
-            </div>
-          ) : (
-            <View key={i} style={styles.serviceCard}>
-              <Text style={{ fontSize: 30, marginBottom: 10 }}>{ICON_EMOJI[s.icon]}</Text>
-              <Text style={styles.serviceCardName}>{s.name}</Text>
-              <Text style={styles.serviceCardDesc}>{s.desc}</Text>
-            </View>
-          )
+      <Text style={styles.servicesSubtitle}>Todo lo que necesitas en un solo lugar</Text>
+      {/* Category tabs */}
+      {/* @ts-ignore */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
+        {SERVICE_CATS.map(c => (
+          // @ts-ignore
+          <button key={c.id} onClick={() => setActiveCat(c.id)} style={{
+            padding: '8px 18px', borderRadius: 999, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 13,
+            background: activeCat === c.id ? 'linear-gradient(135deg,#00D4AA,#0099C8)' : 'rgba(255,255,255,0.06)',
+            color: activeCat === c.id ? '#fff' : 'rgba(240,244,255,0.6)',
+            transition: 'all 0.2s',
+          }}>{c.emoji} {c.label}</button>
         ))}
-      </View>
+      </div>
+      {/* Services grid */}
+      {/* @ts-ignore */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 14 }}>
+        {cat.services.map(s => (
+          // @ts-ignore
+          <div key={s.id} onClick={() => {}} style={{
+            background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)',
+            borderRadius: 16, padding: '20px 12px', display: 'flex', flexDirection: 'column',
+            alignItems: 'center', gap: 10, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)',
+            transition: 'all 0.2s', boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
+          }}
+          onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = s.color + '55'; }}
+          onMouseLeave={(e: any) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}>
+            {/* @ts-ignore */}
+            <div style={{ width: 52, height: 52, borderRadius: 14, background: s.color + '22', border: `1.5px solid ${s.color}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26 }}>{s.emoji}</div>
+            {/* @ts-ignore */}
+            <div style={{ color: '#F0F4FF', fontSize: 12, fontWeight: 600, textAlign: 'center', lineHeight: 1.3 }}>{s.name}</div>
+          </div>
+        ))}
+      </div>
     </ScrollView>
   );
 }
 
-// ─── Settings section (cards + acordeón) ──────────────────────────────────────
-const SETTINGS_CARDS = [
-  {
-    key: 'cuenta',
-    icon: 'user',
-    color: C.accent,
-    title: 'Cuenta',
-    desc: 'Perfil, teléfono e idioma',
-    rows: [
-      { icon: 'user', label: 'Editar perfil' },
-      { icon: 'chat', label: 'Número de teléfono' },
-      { icon: 'apps', label: 'Idioma de la aplicación' },
-    ],
-  },
-  {
-    key: 'seguridad',
-    icon: 'lock',
-    color: C.accentBlue,
-    title: 'Seguridad',
-    desc: 'Contraseña, PIN y sesiones',
-    rows: [
-      { icon: 'lock', label: 'Cambiar contraseña' },
-      { icon: 'shield', label: 'PIN de pagos' },
-      { icon: 'qr', label: 'Dispositivos vinculados' },
-    ],
-  },
-  {
-    key: 'notificaciones',
-    icon: 'bell',
-    color: C.accentPurple,
-    title: 'Notificaciones',
-    desc: 'Mensajes, llamadas y avisos',
-    rows: [
-      { icon: 'chat', label: 'Notificar mensajes nuevos' },
-      { icon: 'bell', label: 'Notificar llamadas' },
-      { icon: 'people', label: 'Notificar invitaciones' },
-    ],
-  },
-  {
-    key: 'privacidad',
-    icon: 'shield',
-    color: C.accentGold,
-    title: 'Privacidad',
-    desc: 'Datos, contactos y bloqueos',
-    rows: [
-      { icon: 'shield', label: 'Quién ve mi teléfono' },
-      { icon: 'user', label: 'Última conexión' },
-      { icon: 'logout', label: 'Contactos bloqueados' },
-    ],
-  },
+// ─── DJANGUE ────────────────────────────────────────────────────────────────
+function DjangueSection() {
+  const [groups, setGroups] = React.useState<any[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  React.useEffect(() => {
+    const API = 'https://egchat-api-xlxj.onrender.com';
+    getToken().then(token => {
+      if (!token) { setLoading(false); return; }
+      fetch(`${API}/api/djangue/my-list`, { headers: { Authorization: `Bearer ${token}` } })
+        .then(r => r.json()).then(d => { setGroups(Array.isArray(d) ? d : []); setLoading(false); })
+        .catch(() => setLoading(false));
+    });
+  }, []);
+  if (Platform.OS !== 'web') return null;
+  return (
+    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 32 }}>
+      <Text style={styles.servicesTitle}>Djangue</Text>
+      <Text style={styles.servicesSubtitle}>Tandas y grupos de ahorro digitales</Text>
+      {loading ? <ActivityIndicator color="#00D4AA" style={{ marginTop: 40 }} /> : groups.length === 0 ? (
+        // @ts-ignore
+        <div style={{ textAlign: 'center', padding: '48px 24px', background: 'rgba(28,38,64,0.8)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+          {/* @ts-ignore */}
+          <div style={{ fontSize: 48, marginBottom: 16 }}>🤝</div>
+          {/* @ts-ignore */}
+          <div style={{ color: '#F0F4FF', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Sin grupos Djangue</div>
+          {/* @ts-ignore */}
+          <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 14, lineHeight: 1.6 }}>Crea o únete a un grupo de ahorro desde la app móvil de EGChat.</div>
+        </div>
+      ) : (
+        // @ts-ignore
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {groups.map((g: any, i: number) => (
+            // @ts-ignore
+            <div key={i} style={{ background: 'rgba(28,38,64,0.8)', borderRadius: 16, padding: '18px 20px', border: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              {/* @ts-ignore */}
+              <div>
+                {/* @ts-ignore */}
+                <div style={{ color: '#F0F4FF', fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{g.name || 'Grupo Djangue'}</div>
+                {/* @ts-ignore */}
+                <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 13 }}>Turno actual: {g.current_turn || '—'} · {g.members_count || 0} miembros</div>
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ background: 'linear-gradient(135deg,#00D4AA,#0099C8)', borderRadius: 10, padding: '6px 14px', color: '#fff', fontSize: 12, fontWeight: 700 }}>{g.status || 'activo'}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </ScrollView>
+  );
+}
+
+// ─── MINI-APPS ───────────────────────────────────────────────────────────────
+const MINI_APPS = [
+  { id: 'supermercado', emoji: '🛒', name: 'Supermercado', color: '#2E9E6B' },
+  { id: 'comida', emoji: '🍔', name: 'Comida a domicilio', color: '#C0392B' },
+  { id: 'juegos', emoji: '🎮', name: 'Juegos', color: '#6B5BD6' },
+  { id: 'musica', emoji: '🎵', name: 'Música', color: '#F59E0B' },
+  { id: 'noticias', emoji: '📰', name: 'Noticias GQ', color: '#1485EE' },
+  { id: 'farmacia', emoji: '💊', name: 'Farmacia', color: '#C0392B' },
+  { id: 'educacion', emoji: '🎓', name: 'Educación', color: '#8B5CF6' },
+  { id: 'transporte', emoji: '🚌', name: 'Transporte', color: '#F59E0B' },
+];
+
+function MiniAppsSection() {
+  if (Platform.OS !== 'web') return null;
+  return (
+    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 32 }}>
+      <Text style={styles.servicesTitle}>Mini-Apps</Text>
+      <Text style={styles.servicesSubtitle}>Aplicaciones integradas en EGChat</Text>
+      {/* @ts-ignore */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 14, marginBottom: 24 }}>
+        {MINI_APPS.map(app => (
+          // @ts-ignore
+          <div key={app.id} style={{
+            background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)',
+            borderRadius: 16, padding: '24px 12px', display: 'flex', flexDirection: 'column',
+            alignItems: 'center', gap: 12, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)',
+            transition: 'all 0.2s',
+          }}
+          onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = app.color + '55'; }}
+          onMouseLeave={(e: any) => { e.currentTarget.style.transform = ''; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}>
+            {/* @ts-ignore */}
+            <div style={{ width: 56, height: 56, borderRadius: 16, background: app.color + '22', border: `1.5px solid ${app.color}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>{app.emoji}</div>
+            {/* @ts-ignore */}
+            <div style={{ color: '#F0F4FF', fontSize: 13, fontWeight: 600, textAlign: 'center' }}>{app.name}</div>
+          </div>
+        ))}
+      </div>
+      {/* @ts-ignore */}
+      <div style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 14, padding: '16px 20px', textAlign: 'center' }}>
+        {/* @ts-ignore */}
+        <div style={{ color: '#F0F4FF', fontSize: 14, fontWeight: 600, marginBottom: 4 }}>💡 Más mini-apps disponibles</div>
+        {/* @ts-ignore */}
+        <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 13 }}>Accede a todas las mini-apps desde la app móvil de EGChat.</div>
+      </div>
+    </ScrollView>
+  );
+}
+
+// ─── SETTINGS ────────────────────────────────────────────────────────────────
+const SETTINGS_SECTIONS = [
+  { key: 'cuenta', label: 'Cuenta', emoji: '👤', color: '#3B82F6', items: [
+    { label: 'Perfil', emoji: '👤', desc: 'Nombre, foto, estado' },
+    { label: 'Seguridad de cuenta', emoji: '🔐', desc: 'Contraseña y verificación' },
+    { label: 'Mi información', emoji: '📋', desc: 'Datos personales' },
+    { label: 'Actualizar KYC', emoji: '🪪', desc: 'Verificación de identidad' },
+    { label: 'Dispositivos vinculados', emoji: '💻', desc: 'Sesiones activas' },
+  ]},
+  { key: 'general', label: 'General', emoji: '⚙️', color: '#00D4AA', items: [
+    { label: 'Idioma', emoji: '🌍', desc: 'ES · FR · EN · PT' },
+    { label: 'Notificaciones', emoji: '🔔', desc: 'Alertas y sonidos' },
+    { label: 'Interfaz y pantalla', emoji: '🎨', desc: 'Tema y apariencia' },
+    { label: 'Permisos de amigos', emoji: '👥', desc: 'Quién puede contactarte' },
+    { label: 'Almacenamiento', emoji: '💾', desc: 'Gestión de archivos' },
+    { label: 'Sonidos', emoji: '🔊', desc: 'Tonos y alertas' },
+  ]},
+  { key: 'funciones', label: 'Funciones', emoji: '✨', color: '#8B5CF6', items: [
+    { label: 'Chat', emoji: '💬', desc: 'Configuración de mensajes' },
+    { label: 'Llamadas', emoji: '📞', desc: 'Audio y vídeo' },
+    { label: 'Historial de llamadas', emoji: '📱', desc: 'Registro de llamadas' },
+    { label: 'Historial de chat', emoji: '📂', desc: 'Respaldo y exportar' },
+    { label: 'Otras funciones', emoji: '🔧', desc: 'Funciones avanzadas' },
+  ]},
+  { key: 'ayuda', label: 'Ayuda', emoji: '❓', color: '#F59E0B', items: [
+    { label: 'Registro de actividad', emoji: '📊', desc: 'Historial de acciones' },
+    { label: 'Comentarios', emoji: '💬', desc: 'Enviar sugerencias' },
+    { label: 'Acerca de EGChat', emoji: 'ℹ️', desc: 'v2.5.5 · Región CEMAC' },
+  ]},
 ];
 
 function SettingsSection({ user, onLogout }: { user: any; onLogout: () => void }) {
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = React.useState<string | null>('cuenta');
   const name = user?.full_name || 'Usuario';
   const phone = user?.phone || '';
   const avatar = user?.avatar_url;
-
-  const toggle = (key: string) => setExpanded(prev => (prev === key ? null : key));
-
+  const toggle = (key: string) => setExpanded(prev => prev === key ? null : key);
+  if (Platform.OS !== 'web') return null;
   return (
-    <ScrollView style={styles.sectionPad} contentContainerStyle={styles.settingsWrap}>
+    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 40 }}>
       {/* Profile card */}
-      {Platform.OS === 'web' ? (
-        // @ts-ignore
-        <div className="eg-glass" style={{ display: 'flex', alignItems: 'center', padding: '22px 24px', marginBottom: 28 }}>
+      {/* @ts-ignore */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '24px', background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 24, boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}>
+        {/* @ts-ignore */}
+        <div style={{ position: 'relative' }}>
           {/* @ts-ignore */}
-          <div style={{ marginRight: 20 }}>
-            <Avatar url={avatar} name={name} size={72} />
-          </div>
-          {/* @ts-ignore */}
-          <div style={{ flex: 1 }}>
-            {/* @ts-ignore */}
-            <div style={{ color: C.text, fontSize: 22, fontWeight: '800', fontFamily: FONT, marginBottom: 4 }}>{name}</div>
-            {/* @ts-ignore */}
-            <div style={{ color: C.textDim, fontSize: 14, fontFamily: FONT, marginBottom: 10 }}>{phone}</div>
-            {/* @ts-ignore */}
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              background: 'rgba(0,212,170,0.12)',
-              border: `1px solid ${C.borderAccent}`,
-              borderRadius: 999, padding: '4px 12px',
-              color: C.accent, fontSize: 12, fontWeight: '700', fontFamily: FONT,
-            }}>
-              <SvgIcon d={ICON_PATHS.check} size={13} color={C.accent} />
-              Verificado
-            </div>
+          <div style={{ width: 72, height: 72, borderRadius: 36, background: 'linear-gradient(135deg,#00D4AA,#3B82F6)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '2px solid rgba(0,212,170,0.4)' }}>
+            {avatar
+              // @ts-ignore
+              ? <img src={avatar} style={{ width: 72, height: 72, borderRadius: 36, objectFit: 'cover' }} />
+              // @ts-ignore
+              : <span style={{ color: '#fff', fontWeight: 800, fontSize: 28 }}>{name[0]?.toUpperCase()}</span>}
           </div>
         </div>
-      ) : (
-        <View style={styles.profileCard}>
-          <Avatar url={avatar} name={name} size={72} />
-          <View style={{ marginLeft: 20 }}>
-            <Text style={styles.profileName}>{name}</Text>
-            <Text style={styles.profilePhone}>{phone}</Text>
-            <View style={styles.profileBadge}>
-              <Text style={styles.profileBadgeText}>✓ Verificado</Text>
-            </View>
-          </View>
-        </View>
-      )}
+        {/* @ts-ignore */}
+        <div style={{ flex: 1 }}>
+          {/* @ts-ignore */}
+          <div style={{ color: '#F0F4FF', fontWeight: 800, fontSize: 20, marginBottom: 4 }}>{name}</div>
+          {/* @ts-ignore */}
+          <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 13, marginBottom: 8 }}>{phone}</div>
+          {/* @ts-ignore */}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 999, padding: '3px 10px' }}>
+            {/* @ts-ignore */}
+            <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#22C55E' }} />
+            {/* @ts-ignore */}
+            <span style={{ color: '#22C55E', fontSize: 12, fontWeight: 600 }}>Verificado</span>
+          </div>
+        </div>
+        {/* @ts-ignore */}
+        <div style={{ textAlign: 'right' }}>
+          {/* @ts-ignore */}
+          <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 11, marginBottom: 4 }}>Versión web</div>
+          {/* @ts-ignore */}
+          <div style={{ color: '#00D4AA', fontWeight: 700, fontSize: 14 }}>2.5.5</div>
+          {/* @ts-ignore */}
+          <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 11, marginTop: 6 }}>Región</div>
+          {/* @ts-ignore */}
+          <div style={{ color: '#F0F4FF', fontWeight: 600, fontSize: 13 }}>CEMAC</div>
+        </div>
+      </div>
 
-      {/* Cards grid 2x2 */}
-      <View style={styles.settingsGrid}>
-        {SETTINGS_CARDS.map(card => {
-          const open = expanded === card.key;
-          return (
-            <View key={card.key} style={styles.settingsCardWrap}>
-              <TouchableOpacity
-                style={[styles.settingsCard, open && styles.settingsCardOpen]}
-                onPress={() => toggle(card.key)}
-                activeOpacity={0.9}
-              >
-                <View style={[styles.settingsCardIcon, { backgroundColor: card.color + '1A' }]}>
-                  <Icon name={card.icon} size={22} color={card.color} />
-                </View>
-                <Text style={styles.settingsCardTitle}>{card.title}</Text>
-                <Text style={styles.settingsCardDesc}>{card.desc}</Text>
-                <Text style={[styles.settingsCardChevron, open && { transform: [{ rotate: '90deg' }] }]}>›</Text>
-              </TouchableOpacity>
-              {open && (
-                <View style={styles.settingsRows}>
-                  {card.rows.map((row, ri) => (
-                    <View key={ri} style={[styles.settingsRow, ri > 0 && styles.settingsRowBorder]}>
-                      <Icon name={row.icon} size={16} color={card.color} />
-                      <Text style={styles.settingsRowLabel}>{row.label}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          );
-        })}
-      </View>
+      {/* Settings sections */}
+      {SETTINGS_SECTIONS.map(sec => (
+        // @ts-ignore
+        <div key={sec.key} style={{ marginBottom: 12, background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+          {/* Section header */}
+          {/* @ts-ignore */}
+          <div onClick={() => toggle(sec.key)} style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', cursor: 'pointer', gap: 12, userSelect: 'none' }}
+            onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+            onMouseLeave={(e: any) => e.currentTarget.style.background = 'transparent'}>
+            {/* @ts-ignore */}
+            <div style={{ width: 36, height: 36, borderRadius: 10, background: sec.color + '22', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>{sec.emoji}</div>
+            {/* @ts-ignore */}
+            <div style={{ flex: 1, color: '#F0F4FF', fontWeight: 700, fontSize: 15 }}>{sec.label}</div>
+            {/* @ts-ignore */}
+            <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 18, transform: expanded === sec.key ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.2s' }}>›</div>
+          </div>
+          {/* Items */}
+          {expanded === sec.key && (
+            // @ts-ignore
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+              {sec.items.map((item, i) => (
+                // @ts-ignore
+                <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 14, borderBottom: i < sec.items.length-1 ? '1px solid rgba(255,255,255,0.04)' : 'none', cursor: 'pointer' }}
+                  onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
+                  onMouseLeave={(e: any) => e.currentTarget.style.background = 'transparent'}>
+                  {/* @ts-ignore */}
+                  <div style={{ fontSize: 20, width: 28, textAlign: 'center' }}>{item.emoji}</div>
+                  {/* @ts-ignore */}
+                  <div style={{ flex: 1 }}>
+                    {/* @ts-ignore */}
+                    <div style={{ color: '#F0F4FF', fontSize: 14, fontWeight: 600 }}>{item.label}</div>
+                    {/* @ts-ignore */}
+                    <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 12, marginTop: 1 }}>{item.desc}</div>
+                  </div>
+                  {/* @ts-ignore */}
+                  <div style={{ color: 'rgba(240,244,255,0.3)', fontSize: 16 }}>›</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
 
-      {/* Logout — discreto, abajo */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={onLogout}>
-        <Icon name="logout" size={16} color={C.red} />
-        <Text style={styles.logoutBtnText}>Cerrar sesión</Text>
-      </TouchableOpacity>
-
-      {/* Footer discreto */}
-      <View style={styles.appFooter}>
-        <Text style={styles.appFooterText}>EGChat Web · versión {APP_VERSION} · región CEMAC</Text>
-      </View>
+      {/* Logout */}
+      {/* @ts-ignore */}
+      <div style={{ marginTop: 16 }}>
+        {/* @ts-ignore */}
+        <button onClick={onLogout} style={{ width: '100%', padding: '14px', borderRadius: 14, border: '1px solid rgba(248,113,113,0.3)', background: 'rgba(248,113,113,0.08)', color: '#F87171', fontSize: 15, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', fontFamily: FONT }}
+          onMouseEnter={(e: any) => { e.currentTarget.style.background = 'rgba(248,113,113,0.15)'; }}
+          onMouseLeave={(e: any) => { e.currentTarget.style.background = 'rgba(248,113,113,0.08)'; }}>
+          Cerrar sesión
+        </button>
+      </div>
     </ScrollView>
   );
 }
@@ -1370,6 +1486,8 @@ function Sidebar({
     { key: 'wallet', icon: 'wallet', label: 'Cartera' },
     { key: 'lia', icon: 'lia', label: 'LIA' },
     { key: 'services', icon: 'services', label: 'Servicios' },
+    { key: 'djangue', icon: 'people', label: 'Djangue' },
+    { key: 'miniapps', icon: 'apps', label: 'Mini-Apps' },
     { key: 'settings', icon: 'settings', label: 'Ajustes' },
   ];
 
@@ -1501,7 +1619,7 @@ function Sidebar({
 
 // ─── Main App shell (authenticated) ──────────────────────────────────────────
 function AppShell({ user: initialUser }: { user: any }) {
-  const [section, setSection] = useState<'chats' | 'wallet' | 'lia' | 'services' | 'settings'>('chats');
+  const [section, setSection] = useState<'chats' | 'wallet' | 'lia' | 'services' | 'djangue' | 'miniapps' | 'settings'>('chats');
   const [user, setUser] = useState(initialUser);
   const [balance, setBalance] = useState<string>('—');
 
@@ -1548,6 +1666,10 @@ function AppShell({ user: initialUser }: { user: any }) {
         return <LiaSection />;
       case 'services':
         return <ServicesSection />;
+      case 'djangue':
+        return <DjangueSection />;
+      case 'miniapps':
+        return <MiniAppsSection />;
       case 'settings':
         return <SettingsSection user={user} onLogout={handleLogout} />;
       default:
