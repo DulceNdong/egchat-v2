@@ -308,6 +308,7 @@ const App: React.FC = () => {
       return true;
     }
   });
+  const [showAuth, setShowAuth] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     // Verificar token y que no esté expirado antes de marcar como autenticado
     try {
@@ -9993,15 +9994,10 @@ const App: React.FC = () => {
   );
 
   if (!isAuthenticated) {
-    const _landingSeen = localStorage.getItem('egchat_landing_seen');
-    if (!_landingSeen) {
+    if (!showAuth) {
       return (
         <LandingPage
-          onLogin={() => {
-            localStorage.setItem('egchat_landing_seen', '1');
-            // Forzar re-render hacia AuthScreen limpiando el flag
-            window.location.reload();
-          }}
+          onLogin={() => setShowAuth(true)}
         />
       );
     }
