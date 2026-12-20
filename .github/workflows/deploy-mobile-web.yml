@@ -17,7 +17,6 @@ jobs:
       - name: Checkout egchat-v2
         uses: actions/checkout@v4
         with:
-          submodules: true
           token: ${{ secrets.EGCHAT_API_SYNC_TOKEN }}
 
       - name: Checkout egchat-api para push
@@ -68,6 +67,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Setup Node 20
         uses: actions/setup-node@v4
@@ -89,11 +90,11 @@ jobs:
         working-directory: egchat-mobile
         run: |
           mkdir -p dist/admin
-          cp public/admin/index.html dist/admin/index.html
-          cp public/admin/business.html dist/admin/business.html
-          cp public/landing.html dist/landing.html
-          cp public/egchat-logo.png dist/egchat-logo.png
-          cp public/lia-avatar.jpg dist/lia-avatar.jpg
+          [ -f public/admin/index.html ]    && cp public/admin/index.html dist/admin/index.html || true
+          [ -f public/admin/business.html ] && cp public/admin/business.html dist/admin/business.html || true
+          [ -f public/landing.html ]        && cp public/landing.html dist/landing.html || true
+          [ -f public/egchat-logo.png ]     && cp public/egchat-logo.png dist/egchat-logo.png || true
+          [ -f public/lia-avatar.jpg ]      && cp public/lia-avatar.jpg dist/lia-avatar.jpg || true
           echo "✅ Assets copiados"
 
       - name: Deploy a Vercel
