@@ -13,51 +13,9 @@ jobs:
   sync-backend:
     name: Sync server → egchat-api → Render
     runs-on: ubuntu-latest
+    if: false   # server/ ya no existe en este repo — deshabilitado
     steps:
-      - name: Checkout egchat-v2
-        uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.EGCHAT_API_SYNC_TOKEN }}
-
-      - name: Checkout egchat-api para push
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.EGCHAT_API_REPO }}
-          token: ${{ secrets.EGCHAT_API_SYNC_TOKEN }}
-          path: api-repo
-
-      - name: Sincronizar server/ → egchat-api
-        run: |
-          rsync -av --delete \
-            --exclude node_modules \
-            --exclude .git \
-            --exclude .env \
-            --exclude '*.log' \
-            --exclude firebase-service-account.json \
-            server/ api-repo/
-
-          cd api-repo
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-
-          if git diff --staged --quiet; then
-            echo "ℹ️  Backend sin cambios respecto a egchat-api"
-          else
-            git commit -m "sync: egchat-v2@${{ github.sha }} [auto]"
-            git push origin HEAD:main
-            echo "✅ Backend sincronizado en egchat-api"
-          fi
-
-      - name: Trigger Render deploy
-        run: |
-          if [ -z "${RENDER_DEPLOY_HOOK:-}" ]; then
-            echo "⚠️  RENDER_DEPLOY_HOOK no configurado — Render usará auto-deploy de egchat-api"
-            exit 0
-          fi
-          curl -sf -X POST "$RENDER_DEPLOY_HOOK" || echo "⚠️  No se pudo disparar el deploy"
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      - run: echo "skipped"
 
   deploy-mobile:
     name: Build y Deploy App Nativa
