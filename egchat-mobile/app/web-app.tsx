@@ -1,7 +1,7 @@
 /**
- * EGChat Web — rediseño escritorio moderno y profesional
+ * EGChat Web — layout 3 columnas estilo mockup profesional
  * Solo se renderiza en Platform.OS === 'web'
- * Lógica de negocio intacta: login (QR + contraseña), chats con polling,
+ * Lógica intacta: login (QR + contraseña), chats con polling,
  * cartera, LIA y sesión persistida.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -18,38 +18,33 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { authAPI, chatAPI, walletAPI, liaAPI, getToken } from '../src/api';
-// QRCode — importación estática para que Expo web lo empaquete correctamente
 import QRCodeLib from 'qrcode';
 import { maxDigitos, nacionalLimpia, nacionalValida } from '../src/utils/phonePlan';
 
-// ─── Paleta (suave y moderna) ────────────────────────────────────────────────
+// ─── Paleta mockup ────────────────────────────────────────────────────────────
 const C = {
-  bg: '#0F1629',
-  bgSidebar: '#0D1526',
-  bgPanel: '#161E35',
-  bgCard: '#1C2640',
-  bgHover: '#232E4A',
-  bgActive: '#1A3A5C',
-  accent: '#00D4AA',
-  accentBlue: '#3B82F6',
-  accentPurple: '#8B5CF6',
-  accentGold: '#F59E0B',
-  green: '#22C55E',
-  red: '#F87171',
-  border: 'rgba(255,255,255,0.06)',
-  borderAccent: 'rgba(0,212,170,0.3)',
-  text: '#F0F4FF',
-  textDim: 'rgba(240,244,255,0.55)',
-  textFaint: 'rgba(240,244,255,0.3)',
+  sidebar:   '#0d1b2e',
+  panel:     '#111827',
+  main:      '#0f172a',
+  bg:        '#0f172a',
+  card:      '#1e293b',
+  hover:     '#1e2a3a',
+  active:    'rgba(0,200,160,0.18)',
+  accent:    '#00c8a0',
+  accentDim: 'rgba(0,200,160,0.5)',
+  red:       '#ef4444',
+  green:     '#22c55e',
+  blue:      '#3b82f6',
+  purple:    '#8b5cf6',
+  gold:      '#f59e0b',
+  border:    'rgba(255,255,255,0.07)',
+  text:      '#f1f5f9',
+  textDim:   'rgba(241,245,249,0.55)',
+  textFaint: 'rgba(241,245,249,0.3)',
 };
-const GRAD = {
-  teal: 'linear-gradient(135deg,#00D4AA,#0099C8)',
-  blue: 'linear-gradient(135deg,#3B82F6,#1D4ED8)',
-  purple: 'linear-gradient(135deg,#8B5CF6,#6D28D9)',
-  gold: 'linear-gradient(135deg,#F59E0B,#D97706)',
-  name: 'linear-gradient(135deg,#00D4AA,#3B82F6)',
-};
+
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+const QR_API = 'https://egchat-api-xlxj.onrender.com';
 
 // ─── Países ──────────────────────────────────────────────────────────────────
 const PREFIXES = [
@@ -83,57 +78,42 @@ const PREFIXES = [
   { code: '+57',  flag: '🇨🇴', name: 'Colombia' },
 ];
 
-const QR_API = 'https://egchat-api-xlxj.onrender.com';
-const APP_VERSION = '2.5.2';
-
-// ─── Iconos SVG inline (web) con fallback emoji (nativo) ─────────────────────
+// ─── SVG icons ────────────────────────────────────────────────────────────────
 const ICON_PATHS: Record<string, string> = {
-  chat: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z',
-  wallet: 'M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
-  lia: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  chat:     'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z',
+  phone:    'M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1-9.4 0-17-7.6-17-17 0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z',
+  video:    'M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z',
+  more:     'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  wallet:   'M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
   services: 'M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z',
+  fun:      'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
   settings: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.57 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
-  search: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
-  send: 'M2.01 21L23 12 2.01 3 2 10l15 2-15 2z',
-  qr: 'M3 3h6v6H3V3zm2 2v2h2V5H5zm8-2h6v6h-6V3zm2 2v2h2V5h-2zM3 11h6v2H3v-2zm0 4h2v2H3v-2zm4 0h4v6H7v-6zm4-4h2v2h-2v-2zm2 2h6v2h-6v-2zm0 4h2v4h-2v-4zm4-6h2v6h-2V9zm2 6h2v2h-2v-2zM3 19h4v2H3v-2z',
-  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z',
-  user: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
-  people: 'M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
-  bell: 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
-  shield: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
-  logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.59L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
-  refresh: 'M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
-  check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
-  chevron: 'M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6z',
-  exchange: 'M7 7h10l-2-2 1.4-1.4L20.8 7 16.4 11.4 15 10l2-2H7V7zm10 10H7l2 2-1.4 1.4L3.2 17l4.4-4.4L9 14l-2 2h10v1z',
-  cardId: 'M3 4h18c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H3c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2zm0 14h18V6H3v12zm2-9h6v5H5V9zm7 0h7v1h-7V9zm0 2h7v1h-7v-1zm0 2h5v1h-5v-1zm7-3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5-1.5-.67-1.5-1.5.67-1.5 1.5-1.5z',
-  news: 'M20 3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H4V7h16v12zM6 9h6v4H6V9zm7 0h7v1h-7V9zm0 2h7v1h-7v-1zm0 2h5v1h-5v-1z',
-  car: 'M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z',
-  apps: 'M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z',
-  arrowUp: 'M12 4l-8 8h5v8h6v-8h5l-8-8z',
-  arrowDown: 'M12 20l8-8h-5V4H9v8H4l8 8z',
+  help:     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z',
+  search:   'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  send:     'M2.01 21L23 12 2.01 3 2 10l15 2-15 2z',
+  qr:       'M3 3h6v6H3V3zm2 2v2h2V5H5zm8-2h6v6h-6V3zm2 2v2h2V5h-2zM3 11h6v2H3v-2zm0 4h2v2H3v-2zm4 0h4v6H7v-6zm4-4h2v2h-2v-2zm2 2h6v2h-6v-2zm0 4h2v4h-2v-4zm4-6h2v6h-2V9zm2 6h2v2h-2v-2zM3 19h4v2H3v-2z',
+  lock:     'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2z',
+  user:     'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  people:   'M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+  refresh:  'M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z',
+  eye:      'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+  arrowUp:  'M12 4l-8 8h5v8h6v-8h5l-8-8z',
+  arrowDown:'M12 20l8-8h-5V4H9v8H4l8 8z',
+  qrScan:   'M9.5 6.5v3h-3v-3h3M11 5H5v6h6V5zm-1.5 9.5v3h-3v-3h3M11 13H5v6h6v-6zm6.5-6.5v3h-3v-3h3M19 5h-6v6h6V5zm-6 8h1.5v1.5H13V13zm1.5 1.5H16V16h-1.5v-1.5zM16 13h1.5v1.5H16V13zm-3 3h1.5v1.5H13V16zm1.5 1.5H16V19h-1.5v-1.5zM16 16h1.5v1.5H16V16zm1.5-1.5H19V16h-1.5v-1.5zm0 3H19V19h-1.5v-1.5zM22 7h-2V4h-3V2h5v5zm0 15v-5h-2v3h-3v2h5zM2 22h5v-2H4v-3H2v5zM2 2v5h2V4h3V2H2z',
+  logout:   'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.59L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
+  bell:     'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
+  shield:   'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z',
+  globe:    'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z',
 };
 
-const ICON_EMOJI: Record<string, string> = {
-  chat: '💬', wallet: '💳', lia: '🤖', services: '🧩', settings: '⚙️',
-  search: '🔍', send: '➤', qr: '▣', lock: '🔒', user: '👤', people: '👥',
-  bell: '🔔', shield: '🛡️', logout: '⎋', refresh: '🔄', check: '✓',
-  chevron: '›', exchange: '⇄', cardId: '🪪', news: '📰', car: '🚕',
-  apps: '▦', arrowUp: '↑', arrowDown: '↓',
-};
 
+// ─── Helper: render SVG or nothing ───────────────────────────────────────────
 function SvgIcon({ d, size = 24, color = '#fff', style }: { d: string; size?: number; color?: string; style?: any }) {
   if (Platform.OS !== 'web') return null;
   return (
     // @ts-ignore
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={color}
-      style={style}
-      dangerouslySetInnerHTML={{ __html: `<path d="${d}"/>` }}
-    />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={color} style={style}
+      dangerouslySetInnerHTML={{ __html: `<path d="${d}"/>` }} />
   );
 }
 
@@ -141,131 +121,91 @@ function Icon({ name, size = 20, color = C.accent }: { name: string; size?: numb
   if (Platform.OS === 'web') {
     return <SvgIcon d={ICON_PATHS[name] || ICON_PATHS.chat} size={size} color={color} style={{ display: 'block', flexShrink: 0 }} />;
   }
-  return (
-    <Text style={{ fontSize: size * 0.9, width: size, textAlign: 'center', color }}>
-      {ICON_EMOJI[name] || '•'}
-    </Text>
-  );
+  return <Text style={{ fontSize: size * 0.9, width: size, textAlign: 'center', color }}>•</Text>;
 }
 
-// ─── CSS global (web) ────────────────────────────────────────────────────────
 function WebStyle({ css }: { css: string }) {
   if (Platform.OS !== 'web') return null;
-  return (
-    // @ts-ignore
-    <style dangerouslySetInnerHTML={{ __html: css }} />
-  );
+  return <style dangerouslySetInnerHTML={{ __html: css }} />;  // @ts-ignore
 }
 
 const GLOBAL_CSS = `
   * { box-sizing: border-box; }
   @keyframes egchat-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-  .egchat-logo-spin { animation: egchat-spin 9s linear infinite; }
-  .egchat-logo-spin:hover { animation-duration: 1.6s; }
-  .eg-glass {
-    backdrop-filter: blur(10px);
-    background: rgba(28,38,64,0.8);
-    border: 1px solid rgba(255,255,255,0.06);
-    box-shadow: 0 4px 24px rgba(0,0,0,0.3);
-    border-radius: 16px;
-    transition: all 0.2s ease;
-  }
-  .eg-card-hover:hover { transform: translateY(-3px); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
-  .egchat-gradient-name {
-    background: ${GRAD.name};
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-  }
-  select option { background: ${C.bgCard}; color: ${C.text}; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  .eg-spin { animation: egchat-spin 9s linear infinite; }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(0,212,170,0.35); border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(0,212,170,0.55); }
-  ::selection { background: rgba(0,212,170,0.3); }
+  ::-webkit-scrollbar-thumb { background: rgba(0,200,160,0.3); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,200,160,0.5); }
+  select option { background: #1e293b; color: #f1f5f9; }
+  ::selection { background: rgba(0,200,160,0.25); }
 `;
 
-// ─── Errores en texto amigable ───────────────────────────────────────────────
+// ─── Error helper ─────────────────────────────────────────────────────────────
 function friendlyError(e: any, fallback: string): string {
   const raw = String(e?.message || e || '');
-  if (/failed to fetch|network|networkerror|load failed/i.test(raw)) {
-    return 'No se pudo conectar con el servidor. Revisa tu conexión.';
-  }
-  if (/invalid|credenciales|incorrectas|401/i.test(raw)) {
-    return 'Credenciales incorrectas. Inténtalo de nuevo.';
-  }
+  if (/failed to fetch|network|networkerror|load failed/i.test(raw)) return 'No se pudo conectar. Revisa tu conexión.';
+  if (/invalid|credenciales|incorrectas|401/i.test(raw)) return 'Credenciales incorrectas.';
   return fallback;
 }
 
-// ─── Logo con giro y fallback ────────────────────────────────────────────────
+// ─── LogoImg ──────────────────────────────────────────────────────────────────
 function LogoImg({ size = 40, spin = true, radius = '50%' }: { size?: number; spin?: boolean; radius?: string }) {
   const [failed, setFailed] = useState(false);
   if (Platform.OS === 'web' && !failed) {
     return (
       // @ts-ignore
-      <img
-        src="/egchat-logo.png?v=3"
-        onError={() => setFailed(true)}
-        className={spin ? 'egchat-logo-spin' : undefined}
+      <img src="/egchat-logo.png?v=3" onError={() => setFailed(true)}
+        className={spin ? 'eg-spin' : undefined}
         style={{ width: size, height: size, borderRadius: radius, objectFit: 'cover', display: 'block', flexShrink: 0 }}
-        alt="EGChat"
-      />
+        alt="EGChat" />
     );
   }
   return (
-    <View style={[styles.logoFallback, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontSize: size * 0.45 }}>💬</Text>
     </View>
   );
 }
 
-// ─── Avatar de LIA con fallback ───────────────────────────────────────────────
+// ─── LIA Avatar ───────────────────────────────────────────────────────────────
 function LiaAvatar({ size = 36 }: { size?: number }) {
   const [failed, setFailed] = useState(false);
   if (Platform.OS === 'web' && !failed) {
     return (
       // @ts-ignore
-      <img
-        src="/lia-avatar.jpg"
-        onError={() => setFailed(true)}
+      <img src="/lia-avatar.jpg" onError={() => setFailed(true)}
         style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', display: 'block', flexShrink: 0 }}
-        alt="LIA"
-      />
+        alt="LIA" />
     );
   }
   return (
-    <View style={[styles.liaFallbackBubble, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.purple, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: '#fff', fontSize: Math.max(10, size * 0.3), fontWeight: '800' }}>LIA</Text>
     </View>
   );
 }
 
-// ─── Avatar genérico ─────────────────────────────────────────────────────────
+// ─── Generic Avatar ───────────────────────────────────────────────────────────
 function Avatar({ url, name, size = 36 }: { url?: string | null; name?: string; size?: number }) {
   const initials = (name || '?').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
   if (url) {
-    return (
-      <Image
-        source={{ uri: url }}
-        style={{ width: size, height: size, borderRadius: size / 2 }}
-      />
-    );
+    return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
   }
   return (
-    <View style={[styles.avatarPlaceholder, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#1a3a5c', alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ color: C.text, fontSize: size * 0.38, fontWeight: '700' }}>{initials}</Text>
     </View>
   );
 }
 
-// ─── QR Login tab ─────────────────────────────────────────────────────────────
+
+// ─── QR Tab ───────────────────────────────────────────────────────────────────
 function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
   const [qrToken, setQrToken] = useState<string | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  // @ts-ignore
   const canvasRef = useRef<any>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -285,16 +225,14 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
       token = data.token || data.qr_token || data.id;
       if (!token) throw new Error('server_error');
     } catch {
-      // Servidor dormido — token local igualmente válido para mostrar QR
       token = `egchat-web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
     }
     setQrToken(token);
-    // Generar QR como data URL usando qrcode npm
     if (Platform.OS === 'web') {
       try {
         const url = await QRCodeLib.toDataURL(`egchat://qr/${token}`, {
-          width: 236, margin: 2,
-          color: { dark: '#0F1629', light: '#FFFFFF' },
+          width: 220, margin: 2,
+          color: { dark: '#0f172a', light: '#FFFFFF' },
         });
         setQrDataUrl(url);
       } catch {
@@ -304,36 +242,28 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
     setLoading(false);
   }, []);
 
-  // Draw QR on canvas when token is ready
   useEffect(() => {
     if (!qrToken || Platform.OS !== 'web') return;
     const draw = async () => {
       try {
-        // Intentar con qrcode npm (siempre disponible en el bundle)
         const QRCode = await import('qrcode');
         const canvas = canvasRef.current;
         if (canvas) {
           await QRCode.toCanvas(canvas, `egchat://qr/${qrToken}`, {
-            width: 236, margin: 2,
-            color: { dark: '#0F1629', light: '#FFFFFF' },
+            width: 220, margin: 2,
+            color: { dark: '#0f172a', light: '#FFFFFF' },
           });
         }
       } catch {
-        // Fallback: window.QRCode si está disponible
         if (canvasRef.current && (window as any).QRCode) {
-          (window as any).QRCode.toCanvas(
-            canvasRef.current,
-            `egchat://qr/${qrToken}`,
-            { width: 236, margin: 2, color: { dark: '#0F1629', light: '#FFFFFF' } },
-            () => {},
-          );
+          (window as any).QRCode.toCanvas(canvasRef.current, `egchat://qr/${qrToken}`,
+            { width: 220, margin: 2, color: { dark: '#0f172a', light: '#FFFFFF' } }, () => {});
         }
       }
     };
     draw();
   }, [qrToken]);
 
-  // Poll for scan
   useEffect(() => {
     if (!qrToken) return;
     if (pollRef.current) clearInterval(pollRef.current);
@@ -358,72 +288,59 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
   useEffect(() => { generateQR(); }, [generateQR]);
 
   return (
-    <View style={styles.qrContainer}>
+    <View style={{ alignItems: 'center', width: '100%' }}>
       {Platform.OS === 'web' ? (
         // @ts-ignore
-        <div className="eg-glass" style={{ padding: '18px', marginBottom: 20, borderRadius: 20 }}>
+        <div style={{ padding: 16, background: 'rgba(255,255,255,0.03)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 18 }}>
           {/* @ts-ignore */}
-          <div style={{
-            width: 260, height: 260, background: '#fff', borderRadius: 16,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
-          }}>
+          <div style={{ width: 252, height: 252, background: '#fff', borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 24px rgba(0,0,0,0.3)' }}>
             {loading && <ActivityIndicator color={C.accent} size="large" />}
             {!loading && qrDataUrl && (
               // @ts-ignore
-              <img src={qrDataUrl} alt="QR EGChat" style={{ width: 236, height: 236, borderRadius: 12, display: 'block' }} />
+              <img src={qrDataUrl} alt="QR EGChat" style={{ width: 220, height: 220, borderRadius: 10, display: 'block' }} />
             )}
             {!loading && !qrDataUrl && (
-              <View style={styles.qrPlaceholder}>
-                <Icon name="qr" size={72} color={C.textFaint} />
+              <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="qr" size={72} color="rgba(15,23,42,0.3)" />
               </View>
             )}
           </div>
         </div>
       ) : (
-        <View style={styles.qrBox}>
+        <View style={{ width: 252, height: 252, backgroundColor: '#fff', borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
           {loading && <ActivityIndicator color={C.accent} size="large" />}
-          {!loading && !qrToken && (
-            <View style={styles.qrPlaceholder}>
-              <Icon name="qr" size={72} color={C.textFaint} />
-            </View>
-          )}
         </View>
       )}
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      <View style={styles.qrSteps}>
-        <Text style={styles.qrStep}>1. Abre EGChat en tu móvil</Text>
-        <Text style={styles.qrStep}>2. Ve a Ajustes → Dispositivos vinculados</Text>
-        <Text style={styles.qrStep}>3. Escanea este código QR</Text>
+      {error ? <Text style={{ color: C.red, fontSize: 13, marginBottom: 10, textAlign: 'center' }}>{error}</Text> : null}
+      <View style={{ marginBottom: 16, width: '100%' }}>
+        <Text style={{ color: C.textDim, fontSize: 13, textAlign: 'center', marginBottom: 4 }}>1. Abre EGChat en tu móvil</Text>
+        <Text style={{ color: C.textDim, fontSize: 13, textAlign: 'center', marginBottom: 4 }}>2. Ve a Ajustes → Dispositivos vinculados</Text>
+        <Text style={{ color: C.textDim, fontSize: 13, textAlign: 'center' }}>3. Escanea este código QR</Text>
       </View>
-      <TouchableOpacity style={styles.qrRefreshBtn} onPress={generateQR}>
+      <TouchableOpacity
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 9, backgroundColor: 'rgba(0,200,160,0.1)', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(0,200,160,0.3)' }}
+        onPress={generateQR}
+      >
         <Icon name="refresh" size={16} color={C.accent} />
-        <Text style={styles.qrRefreshText}>Generar nuevo código</Text>
+        <Text style={{ color: C.accent, fontSize: 13, fontWeight: '700' }}>Generar nuevo código</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
-// ─── Password Login tab ──────────────────────────────────────────────────────
+// ─── Password Tab ─────────────────────────────────────────────────────────────
 function PasswordTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
   const [prefix, setPrefix] = useState('+240');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
   const max = maxDigitos(prefix);
 
   const handleLogin = async () => {
     const limpia = nacionalLimpia(prefix, phone);
-    if (!nacionalValida(prefix, limpia)) {
-      setError('Número de teléfono inválido');
-      return;
-    }
-    if (password.length < 4) {
-      setError('Contraseña demasiado corta');
-      return;
-    }
+    if (!nacionalValida(prefix, limpia)) { setError('Número de teléfono inválido'); return; }
+    if (password.length < 4) { setError('Contraseña demasiado corta'); return; }
     setLoading(true);
     setError('');
     try {
@@ -435,115 +352,87 @@ function PasswordTab({ onLogin }: { onLogin: (user: any, token: string) => void 
         setError('Credenciales incorrectas. Inténtalo de nuevo.');
       }
     } catch (e: any) {
-      setError(friendlyError(e, 'No se pudo iniciar sesión. Inténtalo de nuevo.'));
+      setError(friendlyError(e, 'No se pudo iniciar sesión.'));
     } finally {
       setLoading(false);
     }
   };
 
+  const inputStyle: any = {
+    width: '100%', padding: '11px 14px', background: 'rgba(255,255,255,0.05)',
+    border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, color: '#f1f5f9',
+    fontSize: 15, fontFamily: FONT, outline: 'none', marginBottom: 14, transition: 'border-color 0.2s',
+  };
+
   return (
-    <View style={styles.pwForm}>
-      <Text style={styles.inputLabel}>País</Text>
+    <View style={{ width: '100%' }}>
       {Platform.OS === 'web' ? (
         // @ts-ignore
-        <select
-          value={prefix}
-          onChange={(e: any) => { setPrefix(e.target.value); setPhone(''); }}
-          style={{
-            width: '100%',
-            padding: '10px 14px',
-            background: C.bgCard,
-            border: `1px solid ${C.border}`,
-            borderRadius: 10,
-            color: C.text,
-            fontSize: 14,
-            fontFamily: FONT,
-            marginBottom: 14,
-            cursor: 'pointer',
-            outline: 'none',
-            transition: 'all 0.2s ease',
-          }}
-        >
-          {PREFIXES.map(p => (
+        <div style={{ width: '100%' }}>
+          {/* @ts-ignore */}
+          <div style={{ color: C.textDim, fontSize: 11, fontWeight: 700, marginBottom: 7, textTransform: 'uppercase', letterSpacing: 0.8 }}>País</div>
+          {/* @ts-ignore */}
+          <select value={prefix} onChange={(e: any) => { setPrefix(e.target.value); setPhone(''); }}
+            style={{ ...inputStyle, cursor: 'pointer' }}>
+            {PREFIXES.map(p => (
+              // @ts-ignore
+              <option key={p.code} value={p.code}>{p.flag} {p.name} ({p.code})</option>
+            ))}
+          </select>
+          {/* @ts-ignore */}
+          <div style={{ color: C.textDim, fontSize: 11, fontWeight: 700, marginBottom: 7, textTransform: 'uppercase', letterSpacing: 0.8 }}>Teléfono</div>
+          {/* @ts-ignore */}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            {/* @ts-ignore */}
+            <div style={{ padding: '11px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, color: '#f1f5f9', fontSize: 15, fontFamily: FONT, flexShrink: 0 }}>{prefix}</div>
+            {/* @ts-ignore */}
+            <input type="tel" value={phone}
+              onChange={(e: any) => setPhone(e.target.value.replace(/\D/g, '').slice(0, max))}
+              placeholder="000 000 000"
+              style={{ ...inputStyle, flex: 1, marginBottom: 0 }} />
+          </div>
+          {/* @ts-ignore */}
+          <div style={{ color: C.textDim, fontSize: 11, fontWeight: 700, marginBottom: 7, textTransform: 'uppercase', letterSpacing: 0.8 }}>Contraseña</div>
+          {/* @ts-ignore */}
+          <input type="password" value={password}
+            onChange={(e: any) => setPassword(e.target.value)}
+            onKeyDown={(e: any) => { if (e.key === 'Enter') handleLogin(); }}
+            placeholder="••••••••"
+            style={inputStyle} />
+          {error ? (
             // @ts-ignore
-            <option key={p.code} value={p.code}>
-              {p.flag} {p.name} ({p.code})
-            </option>
-          ))}
-        </select>
-      ) : null}
-
-      <Text style={styles.inputLabel}>Teléfono</Text>
-      <View style={styles.phoneRow}>
-        <View style={styles.prefixBadge}>
-          <Text style={styles.prefixText}>{prefix}</Text>
-        </View>
-        <TextInput
-          style={[styles.input, styles.phoneInput]}
-          placeholder="000 000 000"
-          placeholderTextColor={C.textFaint}
-          keyboardType="phone-pad"
-          value={phone}
-          onChangeText={v => {
-            const d = v.replace(/\D/g, '').slice(0, max);
-            setPhone(d);
-          }}
-          maxLength={max}
-        />
-      </View>
-
-      <Text style={styles.inputLabel}>Contraseña</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="••••••••"
-        placeholderTextColor={C.textFaint}
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-        // @ts-ignore
-        onSubmitEditing={handleLogin}
-      />
-
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-      {Platform.OS === 'web' ? (
-        // @ts-ignore
-        <button
-          onClick={loading ? undefined : handleLogin}
-          disabled={loading}
-          style={{
-            width: '100%',
-            padding: '13px 0',
-            border: 'none',
-            borderRadius: 12,
-            background: loading ? C.bgHover : GRAD.teal,
-            color: '#04121B',
-            fontSize: 15,
-            fontWeight: '700',
-            fontFamily: FONT,
-            cursor: loading ? 'default' : 'pointer',
-            letterSpacing: 0.3,
-            boxShadow: loading ? 'none' : '0 6px 20px rgba(0,212,170,0.28)',
-            transition: 'all 0.2s ease',
-            marginTop: 4,
-          }}
-          // @ts-ignore
-          onMouseEnter={(e: any) => { if (!loading) { e.currentTarget.style.boxShadow = '0 8px 26px rgba(0,212,170,0.42)'; e.currentTarget.style.transform = 'translateY(-1px)'; } }}
-          // @ts-ignore
-          onMouseLeave={(e: any) => { e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,212,170,0.28)'; e.currentTarget.style.transform = 'none'; }}
-        >
-          {loading ? 'Conectando…' : 'Entrar'}
-        </button>
+            <div style={{ color: C.red, fontSize: 13, marginBottom: 12, textAlign: 'center' }}>{error}</div>
+          ) : null}
+          {/* @ts-ignore */}
+          <button onClick={loading ? undefined : handleLogin} disabled={loading}
+            style={{ width: '100%', padding: '13px 0', border: 'none', borderRadius: 12,
+              background: loading ? 'rgba(255,255,255,0.08)' : 'linear-gradient(135deg,#00c8a0,#0099c8)',
+              color: loading ? C.textDim : '#04121b', fontSize: 15, fontWeight: 700,
+              fontFamily: FONT, cursor: loading ? 'default' : 'pointer',
+              boxShadow: loading ? 'none' : '0 4px 16px rgba(0,200,160,0.3)',
+              transition: 'all 0.2s', marginTop: 4 }}>
+            {loading ? 'Conectando…' : 'Entrar'}
+          </button>
+        </div>
       ) : (
-        <TouchableOpacity style={styles.loginBtn} onPress={handleLogin} disabled={loading}>
-          <Text style={styles.loginBtnText}>Entrar</Text>
-        </TouchableOpacity>
+        <View>
+          <TextInput style={{ backgroundColor: C.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, color: C.text, fontSize: 15, marginBottom: 14 }}
+            placeholder="Teléfono" placeholderTextColor={C.textFaint} value={phone}
+            onChangeText={v => setPhone(v.replace(/\D/g, '').slice(0, max))} keyboardType="phone-pad" />
+          <TextInput style={{ backgroundColor: C.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, color: C.text, fontSize: 15, marginBottom: 14 }}
+            placeholder="Contraseña" placeholderTextColor={C.textFaint} secureTextEntry value={password} onChangeText={setPassword} />
+          {error ? <Text style={{ color: C.red, fontSize: 13, marginBottom: 10, textAlign: 'center' }}>{error}</Text> : null}
+          <TouchableOpacity style={{ borderRadius: 12, paddingVertical: 14, alignItems: 'center', backgroundColor: C.accent }} onPress={handleLogin} disabled={loading}>
+            <Text style={{ color: '#04121b', fontWeight: '800', fontSize: 16 }}>{loading ? 'Conectando…' : 'Entrar'}</Text>
+          </TouchableOpacity>
+        </View>
       )}
     </View>
   );
 }
 
-// ─── Login Screen ────────────────────────────────────────────────────────────
+
+// ─── Login Screen ─────────────────────────────────────────────────────────────
 function LoginScreen({ onLogin }: { onLogin: (user: any) => void }) {
   const [tab, setTab] = useState<'pass' | 'qr'>('pass');
 
@@ -555,66 +444,57 @@ function LoginScreen({ onLogin }: { onLogin: (user: any) => void }) {
   }, [onLogin]);
 
   return (
-    <View style={styles.loginBg}>
+    <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', minHeight: 600 }}>
       {Platform.OS === 'web' && (
         // @ts-ignore
-        <div style={{
-          position: 'fixed', inset: 0,
-          background: `radial-gradient(ellipse at 25% 15%, rgba(0,212,170,0.08) 0%, transparent 50%),
-                       radial-gradient(ellipse at 75% 85%, rgba(59,130,246,0.08) 0%, transparent 50%),
-                       radial-gradient(ellipse at 60% 40%, rgba(139,92,246,0.05) 0%, transparent 45%),
-                       linear-gradient(160deg, ${C.bg} 0%, #0C1930 55%, #0A1B33 100%)`,
-          zIndex: -1,
-        }} />
+        <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(ellipse at 20% 20%,rgba(0,200,160,0.07) 0%,transparent 50%), radial-gradient(ellipse at 80% 80%,rgba(59,130,246,0.07) 0%,transparent 50%), linear-gradient(160deg,#0d1b2e 0%,#0f172a 60%,#0a1628 100%)', zIndex: -1 }} />
       )}
       <WebStyle css={GLOBAL_CSS} />
-
-      <View style={styles.loginCard}>
-        <View style={styles.logoWrap}>
-          <LogoImg size={76} />
-        </View>
-
-        {Platform.OS === 'web' ? (
-          // @ts-ignore
-          <div className="egchat-gradient-name" style={{ fontSize: 30, fontWeight: '800', fontFamily: FONT, letterSpacing: -0.5, marginBottom: 6 }}>
-            EGChat
+      {Platform.OS === 'web' ? (
+        // @ts-ignore
+        <div style={{ background: 'rgba(17,24,39,0.95)', backdropFilter: 'blur(20px)', borderRadius: 24, padding: 40, width: 400, maxWidth: '90vw', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 24px 64px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: FONT }}>
+          {/* Logo */}
+          {/* @ts-ignore */}
+          <div style={{ marginBottom: 18 }}>
+            <LogoImg size={72} />
           </div>
-        ) : (
-          <Text style={styles.loginTitle}>EGChat</Text>
-        )}
-        <Text style={styles.loginSubtitle}>Tu plataforma de pagos y mensajes</Text>
-
-        {/* Tabs */}
-        <View style={styles.tabRow}>
-          <TouchableOpacity
-            style={[styles.tabBtn, tab === 'pass' && styles.tabBtnActive]}
-            onPress={() => setTab('pass')}
-          >
-            <Icon name="lock" size={16} color={tab === 'pass' ? C.accent : C.textDim} />
-            <Text style={[styles.tabBtnText, tab === 'pass' && styles.tabBtnTextActive]}>Contraseña</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.tabBtn, tab === 'qr' && styles.tabBtnActive]}
-            onPress={() => setTab('qr')}
-          >
-            <Icon name="qr" size={16} color={tab === 'qr' ? C.accent : C.textDim} />
-            <Text style={[styles.tabBtnText, tab === 'qr' && styles.tabBtnTextActive]}>Código QR</Text>
-          </TouchableOpacity>
+          {/* @ts-ignore */}
+          <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5, marginBottom: 6, background: 'linear-gradient(135deg,#00c8a0,#3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>EGChat</div>
+          {/* @ts-ignore */}
+          <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Tu plataforma de pagos y mensajes</div>
+          {/* Tabs */}
+          {/* @ts-ignore */}
+          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: 12, padding: 4, marginBottom: 24, width: '100%', gap: 4 }}>
+            {(['pass', 'qr'] as const).map(t => (
+              // @ts-ignore
+              <button key={t} onClick={() => setTab(t)} style={{ flex: 1, padding: '9px 0', border: 'none', borderRadius: 9, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontFamily: FONT, fontSize: 13, fontWeight: 600, transition: 'all 0.2s',
+                background: tab === t ? 'rgba(0,200,160,0.15)' : 'transparent',
+                color: tab === t ? '#f1f5f9' : C.textDim,
+                borderWidth: tab === t ? 1 : 0,
+                borderStyle: 'solid',
+                borderColor: tab === t ? 'rgba(0,200,160,0.3)' : 'transparent' }}>
+                <SvgIcon d={ICON_PATHS[t === 'pass' ? 'lock' : 'qr']} size={15} color={tab === t ? C.accent : C.textDim} />
+                {t === 'pass' ? 'Contraseña' : 'Código QR'}
+              </button>
+            ))}
+          </div>
+          {tab === 'pass' ? <PasswordTab onLogin={handleLogin} /> : <QRTab onLogin={handleLogin} />}
+          {/* @ts-ignore */}
+          <div style={{ color: C.textFaint, fontSize: 12, marginTop: 20 }}>¿No tienes cuenta? Descarga la app móvil</div>
+        </div>
+      ) : (
+        <View style={{ backgroundColor: 'rgba(17,24,39,0.95)', borderRadius: 24, padding: 32, width: 360, maxWidth: '90%', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center' }}>
+          <LogoImg size={64} />
+          <Text style={{ color: C.text, fontSize: 26, fontWeight: '800', marginTop: 14, marginBottom: 6 }}>EGChat</Text>
+          <Text style={{ color: C.textDim, fontSize: 14, marginBottom: 24 }}>Tu plataforma de pagos y mensajes</Text>
+          <PasswordTab onLogin={handleLogin} />
         </View>
-
-        {tab === 'pass'
-          ? <PasswordTab onLogin={handleLogin} />
-          : <QRTab onLogin={handleLogin} />}
-
-        <Text style={styles.loginFooter}>
-          ¿No tienes cuenta? Descarga la app móvil
-        </Text>
-      </View>
+      )}
     </View>
   );
 }
 
-// ─── Chat list item ──────────────────────────────────────────────────────────
+// ─── Chat list item ───────────────────────────────────────────────────────────
 function ChatListItem({ chat, active, onPress }: { chat: any; active: boolean; onPress: () => void }) {
   const name = chat.name || chat.other_user?.full_name || 'Chat';
   const avatar = chat.avatar_url || chat.other_user?.avatar_url;
@@ -624,23 +504,57 @@ function ChatListItem({ chat, active, onPress }: { chat: any; active: boolean; o
     ? new Date(chat.last_message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : '';
 
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div onClick={onPress} style={{
+        display: 'flex', alignItems: 'center', padding: '12px 16px', cursor: 'pointer',
+        background: active ? 'rgba(0,200,160,0.1)' : 'transparent',
+        borderLeft: active ? '3px solid #00c8a0' : '3px solid transparent',
+        transition: 'background 0.15s',
+      }}
+        onMouseEnter={(e: any) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}
+        onMouseLeave={(e: any) => { if (!active) e.currentTarget.style.background = 'transparent'; }}>
+        <Avatar url={avatar} name={name} size={42} />
+        {/* @ts-ignore */}
+        <div style={{ flex: 1, marginLeft: 12, minWidth: 0 }}>
+          {/* @ts-ignore */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+            {/* @ts-ignore */}
+            <div style={{ color: active ? '#fff' : '#f1f5f9', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{name}</div>
+            {/* @ts-ignore */}
+            <div style={{ color: 'rgba(241,245,249,0.35)', fontSize: 11, marginLeft: 8, flexShrink: 0 }}>{time}</div>
+          </div>
+          {/* @ts-ignore */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            {/* @ts-ignore */}
+            <div style={{ color: 'rgba(241,245,249,0.5)', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>{lastMsg}</div>
+            {unread > 0 && (
+              // @ts-ignore
+              <div style={{ background: '#ef4444', borderRadius: 10, minWidth: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#fff', padding: '0 5px', marginLeft: 8, flexShrink: 0 }}>
+                {unread > 99 ? '99+' : unread}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <TouchableOpacity
-      style={[styles.chatItem, active && styles.chatItemActive]}
-      onPress={onPress}
-      activeOpacity={0.8}
-    >
+    <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', padding: 12, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: active ? 'rgba(0,200,160,0.1)' : 'transparent' }}
+      onPress={onPress} activeOpacity={0.8}>
       <Avatar url={avatar} name={name} size={42} />
-      <View style={styles.chatItemInfo}>
-        <View style={styles.chatItemHeader}>
-          <Text style={[styles.chatItemName, active && { color: '#fff' }]} numberOfLines={1}>{name}</Text>
-          <Text style={styles.chatItemTime}>{time}</Text>
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 3 }}>
+          <Text style={{ color: C.text, fontSize: 14, fontWeight: '600', flex: 1 }} numberOfLines={1}>{name}</Text>
+          <Text style={{ color: C.textFaint, fontSize: 11 }}>{time}</Text>
         </View>
-        <View style={styles.chatItemFooter}>
-          <Text style={styles.chatItemLast} numberOfLines={1}>{lastMsg}</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ color: C.textDim, fontSize: 12, flex: 1 }} numberOfLines={1}>{lastMsg}</Text>
           {unread > 0 && (
-            <View style={styles.unreadBadge}>
-              <Text style={styles.unreadText}>{unread > 99 ? '99+' : unread}</Text>
+            <View style={{ backgroundColor: C.red, borderRadius: 10, minWidth: 20, height: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5, marginLeft: 6 }}>
+              <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{unread > 99 ? '99+' : unread}</Text>
             </View>
           )}
         </View>
@@ -649,62 +563,65 @@ function ChatListItem({ chat, active, onPress }: { chat: any; active: boolean; o
   );
 }
 
-// ─── Message bubble ──────────────────────────────────────────────────────────
+
+// ─── Message bubble ───────────────────────────────────────────────────────────
 function MsgBubble({ msg, isMine }: { msg: any; isMine: boolean }) {
   const time = msg.created_at
     ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : '';
 
-  if (Platform.OS === 'web' && isMine) {
+  if (Platform.OS === 'web') {
     return (
       // @ts-ignore
-      <div style={{
-        alignSelf: 'flex-end',
-        maxWidth: '65%',
-        margin: '3px 0',
-        padding: '10px 14px',
-        borderRadius: '16px 16px 4px 16px',
-        background: GRAD.teal,
-        color: '#04121B',
-        fontFamily: FONT,
-        boxShadow: '0 2px 12px rgba(0,212,170,0.2)',
-      }}>
+      <div style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start', margin: '3px 0' }}>
         {/* @ts-ignore */}
-        <div style={{ fontSize: 14, lineHeight: '20px', whiteSpace: 'pre-wrap', fontWeight: '500' }}>
-          {msg.text || msg.content || ''}
+        <div style={{ maxWidth: '65%', padding: '10px 14px',
+          borderRadius: isMine ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+          background: isMine ? '#00c8a0' : 'rgba(255,255,255,0.08)',
+          color: isMine ? '#04121b' : '#f1f5f9',
+          fontFamily: FONT, fontSize: 14, lineHeight: '20px' }}>
+          {/* @ts-ignore */}
+          <div style={{ whiteSpace: 'pre-wrap', fontWeight: isMine ? 500 : 400 }}>{msg.text || msg.content || ''}</div>
+          {/* @ts-ignore */}
+          <div style={{ fontSize: 10, textAlign: 'right', marginTop: 3, opacity: 0.6 }}>{time}</div>
         </div>
-        {/* @ts-ignore */}
-        <div style={{ fontSize: 10, textAlign: 'right', marginTop: 3, opacity: 0.65 }}>{time}</div>
       </div>
     );
   }
 
   return (
-    <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs]}>
-      <Text style={[styles.bubbleText, isMine && { color: '#04121B' }]}>{msg.text || msg.content || ''}</Text>
-      <Text style={styles.bubbleTime}>{time}</Text>
+    <View style={{ maxWidth: '65%' as any, marginVertical: 3, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 14,
+      alignSelf: isMine ? 'flex-end' : 'flex-start',
+      backgroundColor: isMine ? C.accent : 'rgba(255,255,255,0.08)' }}>
+      <Text style={{ color: isMine ? '#04121b' : C.text, fontSize: 14, lineHeight: 20 }}>{msg.text || msg.content || ''}</Text>
+      <Text style={{ color: isMine ? 'rgba(4,18,27,0.6)' : C.textFaint, fontSize: 10, textAlign: 'right', marginTop: 3 }}>{time}</Text>
     </View>
   );
 }
 
-// ─── Chat panel ───────────────────────────────────────────────────────────────
+// ─── Chat panel (right column) ────────────────────────────────────────────────
 function ChatPanel({ chat, userId }: { chat: any; userId: string }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+  const msgEndRef = useRef<any>(null);
 
   const fetchMessages = useCallback(async () => {
     if (!chat?.id) return;
     try {
       const msgs = await chatAPI.getMessages(chat.id, 1, 50);
       setMessages(Array.isArray(msgs) ? msgs : []);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 100);
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: false });
+        if (Platform.OS === 'web' && msgEndRef.current) {
+          msgEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 100);
     } catch {}
   }, [chat?.id]);
 
   useEffect(() => { fetchMessages(); }, [fetchMessages]);
-
   useEffect(() => {
     const iv = setInterval(fetchMessages, 4000);
     return () => clearInterval(iv);
@@ -724,73 +641,97 @@ function ChatPanel({ chat, userId }: { chat: any; userId: string }) {
 
   const chatName = chat?.name || chat?.other_user?.full_name || 'Chat';
   const chatAvatar = chat?.avatar_url || chat?.other_user?.avatar_url;
+  const isGroup = chat?.type === 'group';
+
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: C.main, height: '100%' }}>
+        {/* Header */}
+        {/* @ts-ignore */}
+        <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', borderBottom: `1px solid ${C.border}`, background: '#111827', flexShrink: 0 }}>
+          <Avatar url={chatAvatar} name={chatName} size={40} />
+          {/* @ts-ignore */}
+          <div style={{ marginLeft: 12, flex: 1 }}>
+            {/* @ts-ignore */}
+            <div style={{ color: '#f1f5f9', fontSize: 15, fontWeight: 700, fontFamily: FONT }}>{chatName}</div>
+            {/* @ts-ignore */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2 }}>
+              {/* @ts-ignore */}
+              <div style={{ width: 7, height: 7, borderRadius: '50%', background: C.green }} />
+              {/* @ts-ignore */}
+              <div style={{ color: C.textDim, fontSize: 12, fontFamily: FONT }}>
+                {isGroup ? `${chat?.member_count || ''} miembros` : 'En línea'}
+              </div>
+            </div>
+          </div>
+          {/* Action icons */}
+          {/* @ts-ignore */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            {[{ n: 'video', t: 'Videollamada' }, { n: 'phone', t: 'Llamada' }, { n: 'more', t: 'Más' }].map(a => (
+              // @ts-ignore
+              <div key={a.n} title={a.t} style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'background 0.15s' }}
+                onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+                onMouseLeave={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}>
+                <SvgIcon d={ICON_PATHS[a.n]} size={18} color={C.textDim} />
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Messages */}
+        {/* @ts-ignore */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '18px 24px', display: 'flex', flexDirection: 'column' }}>
+          {messages.map((m, i) => <MsgBubble key={m.id || i} msg={m} isMine={m.sender_id === userId} />)}
+          {/* @ts-ignore */}
+          <div ref={msgEndRef} />
+        </div>
+        {/* Input */}
+        {/* @ts-ignore */}
+        <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', borderTop: `1px solid ${C.border}`, background: '#111827', gap: 10, flexShrink: 0 }}>
+          {/* @ts-ignore */}
+          <input value={text} onChange={(e: any) => setText(e.target.value)}
+            onKeyDown={(e: any) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } }}
+            placeholder="Escribe un mensaje..."
+            style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 22, padding: '11px 18px', color: '#f1f5f9', fontSize: 14, fontFamily: FONT, outline: 'none' }} />
+          {/* @ts-ignore */}
+          <button onClick={sendMsg} disabled={!text.trim() || sending}
+            style={{ width: 42, height: 42, borderRadius: 14, background: (text.trim() && !sending) ? '#00c8a0' : 'rgba(0,200,160,0.3)', border: 'none', cursor: (text.trim() && !sending) ? 'pointer' : 'default', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'background 0.2s' }}>
+            <SvgIcon d={ICON_PATHS.send} size={16} color={(text.trim() && !sending) ? '#04121b' : 'rgba(241,245,249,0.4)'} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <View style={styles.chatPanel}>
-      {/* Header */}
-      <View style={styles.chatPanelHeader}>
+    <View style={{ flex: 1, flexDirection: 'column', backgroundColor: C.main }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingHorizontal: 20, backgroundColor: C.panel, borderBottomWidth: 1, borderBottomColor: C.border }}>
         <Avatar url={chatAvatar} name={chatName} size={38} />
         <View style={{ marginLeft: 12, flex: 1 }}>
-          <Text style={styles.chatPanelName}>{chatName}</Text>
-          <View style={styles.statusRow}>
-            <View style={styles.statusDot} />
-            <Text style={styles.chatPanelSub}>
-              {chat?.type === 'group' ? `${chat?.member_count || ''} miembros` : 'En línea'}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.headerActions}>
-          <View style={styles.headerActionBtn}>
-            <Icon name="search" size={17} color={C.textDim} />
-          </View>
-          <View style={styles.headerActionBtn}>
-            <Icon name="user" size={17} color={C.textDim} />
+          <Text style={{ color: C.text, fontSize: 15, fontWeight: '700' }}>{chatName}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.green }} />
+            <Text style={{ color: C.textDim, fontSize: 12 }}>En línea</Text>
           </View>
         </View>
       </View>
-
-      {/* Messages */}
-      <ScrollView
-        ref={scrollRef}
-        style={styles.msgArea}
-        contentContainerStyle={styles.msgAreaContent}
-        showsVerticalScrollIndicator
-      >
-        {messages.map((m, i) => (
-          <MsgBubble key={m.id || i} msg={m} isMine={m.sender_id === userId} />
-        ))}
+      <ScrollView ref={scrollRef} style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingVertical: 18 }}>
+        {messages.map((m, i) => <MsgBubble key={m.id || i} msg={m} isMine={m.sender_id === userId} />)}
       </ScrollView>
-
-      {/* Input */}
-      <View style={styles.msgInputRow}>
-        <TextInput
-          style={styles.msgInput}
-          placeholder="Escribe un mensaje…"
-          placeholderTextColor={C.textFaint}
-          value={text}
-          onChangeText={setText}
-          multiline
-          // @ts-ignore
-          onKeyPress={(e: any) => {
-            if (Platform.OS === 'web' && e.nativeEvent?.key === 'Enter' && !e.nativeEvent?.shiftKey) {
-              e.preventDefault?.();
-              sendMsg();
-            }
-          }}
-        />
-        <TouchableOpacity
-          style={[styles.sendBtn, (!text.trim() || sending) && { opacity: 0.4 }]}
-          onPress={sendMsg}
-          disabled={!text.trim() || sending}
-        >
-          <Icon name="send" size={16} color="#04121B" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingHorizontal: 20, backgroundColor: C.panel, borderTopWidth: 1, borderTopColor: C.border, gap: 10 }}>
+        <TextInput style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, color: C.text, fontSize: 14, maxHeight: 100 }}
+          placeholder="Escribe un mensaje..." placeholderTextColor={C.textFaint} value={text} onChangeText={setText} multiline />
+        <TouchableOpacity style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: text.trim() ? C.accent : 'rgba(0,200,160,0.3)', alignItems: 'center', justifyContent: 'center' }}
+          onPress={sendMsg} disabled={!text.trim() || sending}>
+          <Icon name="send" size={16} color={text.trim() ? '#04121b' : 'rgba(241,245,249,0.4)'} />
         </TouchableOpacity>
       </View>
     </View>
   );
 }
 
-// ─── Chats section ───────────────────────────────────────────────────────────
+
+// ─── Chats Section (3-col: sidebar + list 340px + main) ──────────────────────
 function ChatsSection({ userId }: { userId: string }) {
   const [chats, setChats] = useState<any[]>([]);
   const [active, setActive] = useState<any>(null);
@@ -819,66 +760,100 @@ function ChatsSection({ userId }: { userId: string }) {
       })
     : chats;
 
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ display: 'flex', flex: 1, height: '100%', overflow: 'hidden' }}>
+        {/* Chat list panel 340px */}
+        {/* @ts-ignore */}
+        <div style={{ width: 340, flexShrink: 0, background: '#111827', borderRight: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column' }}>
+          {/* Header */}
+          {/* @ts-ignore */}
+          <div style={{ padding: '16px 18px', borderBottom: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+            {/* @ts-ignore */}
+            <div style={{ color: '#f1f5f9', fontSize: 17, fontWeight: 800, flex: 1, fontFamily: FONT }}>Mensajes</div>
+            {/* @ts-ignore */}
+            <div style={{ background: 'rgba(0,200,160,0.15)', borderRadius: 8, padding: '2px 8px', color: C.accent, fontSize: 12, fontWeight: 700, fontFamily: FONT }}>{visible.length}</div>
+          </div>
+          {/* Search */}
+          {/* @ts-ignore */}
+          <div style={{ padding: '10px 14px', flexShrink: 0 }}>
+            {/* @ts-ignore */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(255,255,255,0.05)', borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)', padding: '8px 12px' }}>
+              <SvgIcon d={ICON_PATHS.search} size={16} color={C.textFaint} />
+              {/* @ts-ignore */}
+              <input value={query} onChange={(e: any) => setQuery(e.target.value)} placeholder="Buscar conversación"
+                style={{ flex: 1, background: 'transparent', border: 'none', color: '#f1f5f9', fontSize: 13, fontFamily: FONT, outline: 'none' }} />
+            </div>
+          </div>
+          {/* List */}
+          {/* @ts-ignore */}
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            {visible.length === 0 && (
+              // @ts-ignore
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48, gap: 10 }}>
+                <SvgIcon d={ICON_PATHS.chat} size={34} color={C.textFaint} />
+                {/* @ts-ignore */}
+                <div style={{ color: C.textDim, fontSize: 14, fontFamily: FONT }}>{q ? 'Sin resultados' : 'No hay chats aún'}</div>
+              </div>
+            )}
+            {visible.map(c => (
+              <ChatListItem key={c.id} chat={c} active={active?.id === c.id} onPress={() => setActive(c)} />
+            ))}
+          </div>
+        </div>
+        {/* Main chat window */}
+        {/* @ts-ignore */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: C.main, minWidth: 0 }}>
+          {active ? (
+            <ChatPanel chat={active} userId={userId} />
+          ) : (
+            // @ts-ignore
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+              {/* @ts-ignore */}
+              <div style={{ padding: 22, borderRadius: 32, background: 'rgba(255,255,255,0.04)', border: `1px solid ${C.border}`, marginBottom: 18 }}>
+                <LogoImg size={80} spin={false} radius="24px" />
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ color: C.text, fontSize: 16, fontWeight: 600, fontFamily: FONT }}>Selecciona una conversación</div>
+              {/* @ts-ignore */}
+              <div style={{ color: C.textFaint, fontSize: 13, marginTop: 6, fontFamily: FONT }}>o empieza una nueva desde tu móvil</div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <View style={styles.chatsLayout}>
-      {/* Chat list */}
-      <View style={styles.chatListCol}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Mensajes</Text>
-          <Text style={styles.sectionCount}>{visible.length}</Text>
-        </View>
-        <View style={styles.searchRow}>
-          <Icon name="search" size={16} color={C.textFaint} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Buscar conversación"
-            placeholderTextColor={C.textFaint}
-            value={query}
-            onChangeText={setQuery}
-          />
+    <View style={{ flex: 1, flexDirection: 'row' }}>
+      <View style={{ width: 300, backgroundColor: C.panel, borderRightWidth: 1, borderRightColor: C.border }}>
+        <View style={{ padding: 16, borderBottomWidth: 1, borderBottomColor: C.border }}>
+          <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>Mensajes</Text>
         </View>
         <ScrollView style={{ flex: 1 }}>
-          {visible.length === 0 && (
-            <View style={styles.chatListEmpty}>
-              <Icon name="chat" size={34} color={C.textFaint} />
-              <Text style={styles.emptyText}>{q ? 'Sin resultados' : 'No hay chats aún'}</Text>
-            </View>
-          )}
-          {visible.map(c => (
-            <ChatListItem
-              key={c.id}
-              chat={c}
-              active={active?.id === c.id}
-              onPress={() => setActive(c)}
-            />
-          ))}
+          {visible.map(c => <ChatListItem key={c.id} chat={c} active={active?.id === c.id} onPress={() => setActive(c)} />)}
         </ScrollView>
       </View>
-
-      {/* Chat window */}
-      <View style={styles.chatWindowCol}>
-        {active
-          ? <ChatPanel chat={active} userId={userId} />
-          : (
-            <View style={styles.noChatSelected}>
-              <View style={styles.noChatArt}>
-                <LogoImg size={84} spin={false} radius="28px" />
-              </View>
-              <Text style={styles.noChatText}>Selecciona una conversación</Text>
-              <Text style={styles.noChatSub}>o empieza una nueva desde tu móvil</Text>
-            </View>
-          )}
+      <View style={{ flex: 1 }}>
+        {active ? <ChatPanel chat={active} userId={userId} /> : (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: C.textDim, fontSize: 15 }}>Selecciona una conversación</Text>
+          </View>
+        )}
       </View>
     </View>
   );
 }
 
-// ─── Wallet section ──────────────────────────────────────────────────────────
+
+// ─── EGPay Section ────────────────────────────────────────────────────────────
 function WalletSection() {
   const [balance, setBalance] = useState<number | null>(null);
   const [currency, setCurrency] = useState('XAF');
   const [txs, setTxs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hideBalance, setHideBalance] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -897,141 +872,147 @@ function WalletSection() {
   const fmtAmount = (n: number) =>
     new Intl.NumberFormat('es-GQ', { style: 'decimal', minimumFractionDigits: 0 }).format(Math.abs(n));
 
-  const walletBtn = (label: string, icon: string, grad: string, glow: string) => (
-    Platform.OS === 'web' ? (
-      // @ts-ignore
-      <div
-        className="eg-card-hover"
-        style={{
-          flex: 1,
-          padding: '14px 0',
-          borderRadius: 14,
-          background: grad,
-          color: '#fff',
-          textAlign: 'center',
-          fontSize: 15,
-          fontWeight: '700',
-          fontFamily: FONT,
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          boxShadow: glow,
-          transition: 'all 0.2s ease',
-        }}
-      >
-        {/* @ts-ignore */}
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-          <SvgIcon d={ICON_PATHS[icon]} size={17} color="rgba(255,255,255,0.95)" />
-          {label}
-        </span>
-      </div>
-    ) : (
-      <View style={styles.walletActionBtn}>
-        <Text style={styles.walletActionText}>{label}</Text>
-      </View>
-    )
-  );
+  const EGPayBtns = [
+    { label: 'Enviar',       icon: 'arrowUp',   bg: 'linear-gradient(135deg,#00c8a0,#0099c8)', glow: 'rgba(0,200,160,0.3)' },
+    { label: 'Recibir',      icon: 'arrowDown',  bg: 'linear-gradient(135deg,#3b82f6,#1d4ed8)', glow: 'rgba(59,130,246,0.3)' },
+    { label: 'Pagar con QR', icon: 'qrScan',     bg: 'linear-gradient(135deg,#8b5cf6,#6d28d9)', glow: 'rgba(139,92,246,0.3)' },
+    { label: 'Recargar',     icon: 'arrowDown',  bg: 'linear-gradient(135deg,#f59e0b,#d97706)', glow: 'rgba(245,158,11,0.3)' },
+  ];
 
-  return (
-    <ScrollView style={styles.sectionPad}>
-      {/* Balance card */}
-      {Platform.OS === 'web' ? (
-        // @ts-ignore
-        <div style={{
-          background: GRAD.gold,
-          borderRadius: 20,
-          padding: '32px 28px',
-          marginBottom: 24,
-          boxShadow: '0 10px 36px rgba(245,158,11,0.28)',
-          position: 'relative',
-          overflow: 'hidden',
-        }}>
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+        {/* Header */}
+        {/* @ts-ignore */}
+        <div style={{ marginBottom: 24 }}>
           {/* @ts-ignore */}
-          <div style={{
-            position: 'absolute', right: -40, top: -40, width: 200, height: 200,
-            background: 'rgba(255,255,255,0.08)', borderRadius: '50%',
-          }} />
+          <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, letterSpacing: -0.4 }}>EGPay</div>
           {/* @ts-ignore */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-            <SvgIcon d={ICON_PATHS.wallet} size={20} color="rgba(255,255,255,0.9)" />
+          <div style={{ color: C.textDim, fontSize: 14, marginTop: 4 }}>Tu cartera digital segura</div>
+        </div>
+        {/* Balance card */}
+        {/* @ts-ignore */}
+        <div style={{ background: 'linear-gradient(135deg,#1e3a5f,#0f2a45)', borderRadius: 20, padding: '28px 28px', marginBottom: 24, border: '1px solid rgba(0,200,160,0.2)', position: 'relative', overflow: 'hidden' }}>
+          {/* @ts-ignore */}
+          <div style={{ position: 'absolute', right: -30, top: -30, width: 180, height: 180, borderRadius: '50%', background: 'rgba(0,200,160,0.06)' }} />
+          {/* @ts-ignore */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+            <SvgIcon d={ICON_PATHS.wallet} size={18} color="rgba(241,245,249,0.7)" />
             {/* @ts-ignore */}
-            <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600', fontFamily: FONT, letterSpacing: 0.5 }}>
-              SALDO DISPONIBLE
+            <div style={{ color: 'rgba(241,245,249,0.7)', fontSize: 13, fontWeight: 600, letterSpacing: 0.5 }}>SALDO DISPONIBLE</div>
+            {/* @ts-ignore */}
+            <div onClick={() => setHideBalance(h => !h)} style={{ marginLeft: 'auto', cursor: 'pointer', display: 'flex', alignItems: 'center', opacity: 0.6 }}>
+              <SvgIcon d={ICON_PATHS.eye} size={18} color="rgba(241,245,249,0.7)" />
             </div>
           </div>
           {/* @ts-ignore */}
-          <div style={{ color: '#fff', fontSize: 44, fontWeight: '800', fontFamily: FONT, letterSpacing: -1.5 }}>
-            {loading ? '—' : `${fmtAmount(balance ?? 0)} ${currency}`}
+          <div style={{ color: '#fff', fontSize: 44, fontWeight: 800, letterSpacing: -1.5, fontFamily: FONT }}>
+            {loading ? '—' : hideBalance ? '• • • • •' : `${fmtAmount(balance ?? 0)} ${currency}`}
           </div>
           {/* @ts-ignore */}
-          <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 8, fontFamily: FONT }}>
-            Cartera EGChat · seguro y disponible al instante
-          </div>
+          <div style={{ color: 'rgba(241,245,249,0.5)', fontSize: 12, marginTop: 8 }}>Cartera EGChat · disponible al instante</div>
         </div>
-      ) : (
-        <View style={styles.balanceCardFallback}>
-          <Text style={styles.balanceLabelFallback}>Saldo disponible</Text>
-          <Text style={styles.balanceAmtFallback}>
-            {loading ? '—' : `${fmtAmount(balance ?? 0)} ${currency}`}
-          </Text>
-        </View>
-      )}
+        {/* 4 action buttons */}
+        {/* @ts-ignore */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginBottom: 28 }}>
+          {EGPayBtns.map(b => (
+            // @ts-ignore
+            <div key={b.label} style={{ padding: '14px 8px', borderRadius: 14, background: b.bg, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, cursor: 'pointer', boxShadow: `0 4px 16px ${b.glow}`, transition: 'transform 0.15s, box-shadow 0.15s' }}
+              onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = `0 8px 24px ${b.glow}`; }}
+              onMouseLeave={(e: any) => { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = `0 4px 16px ${b.glow}`; }}>
+              <SvgIcon d={ICON_PATHS[b.icon] || ICON_PATHS.arrowUp} size={22} color="#fff" />
+              {/* @ts-ignore */}
+              <div style={{ color: '#fff', fontSize: 12, fontWeight: 700, textAlign: 'center', fontFamily: FONT }}>{b.label}</div>
+            </div>
+          ))}
+        </div>
+        {/* Transactions */}
+        {/* @ts-ignore */}
+        <div style={{ color: '#f1f5f9', fontSize: 15, fontWeight: 700, marginBottom: 14 }}>Últimas transacciones</div>
+        {loading && <ActivityIndicator color={C.accent} style={{ marginTop: 20 }} />}
+        {txs.map((tx, i) => {
+          const isOut = tx.amount < 0 || tx.type === 'debit' || tx.direction === 'out';
+          const amt = typeof tx.amount === 'number' ? tx.amount : 0;
+          const date = tx.created_at ? new Date(tx.created_at).toLocaleDateString('es-GQ') : '';
+          return (
+            // @ts-ignore
+            <div key={tx.id || i} style={{ display: 'flex', alignItems: 'center', background: 'rgba(255,255,255,0.04)', borderRadius: 14, padding: '14px 16px', marginBottom: 10, border: '1px solid rgba(255,255,255,0.06)' }}>
+              {/* @ts-ignore */}
+              <div style={{ width: 42, height: 42, borderRadius: 13, background: isOut ? 'rgba(239,68,68,0.1)' : 'rgba(0,200,160,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginRight: 14, flexShrink: 0 }}>
+                <SvgIcon d={ICON_PATHS[isOut ? 'arrowUp' : 'arrowDown']} size={20} color={isOut ? C.red : C.accent} />
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                {/* @ts-ignore */}
+                <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {tx.description || tx.concept || (isOut ? 'Envío' : 'Recarga')}
+                </div>
+                {/* @ts-ignore */}
+                <div style={{ color: C.textFaint, fontSize: 12, marginTop: 2 }}>{date}</div>
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ color: isOut ? C.red : C.accent, fontSize: 14, fontWeight: 700, flexShrink: 0 }}>
+                {isOut ? '−' : '+'}{fmtAmount(Math.abs(amt))} {tx.currency || currency}
+              </div>
+            </div>
+          );
+        })}
+        {!loading && txs.length === 0 && (
+          // @ts-ignore
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48, gap: 10 }}>
+            <SvgIcon d={ICON_PATHS.wallet} size={36} color={C.textFaint} />
+            {/* @ts-ignore */}
+            <div style={{ color: C.textDim, fontSize: 14, fontFamily: FONT }}>No hay transacciones</div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
-      {/* Action buttons */}
-      <View style={styles.walletActions}>
-        {walletBtn('Enviar', 'arrowUp', GRAD.teal, '0 6px 20px rgba(0,212,170,0.25)')}
-        {walletBtn('Recargar', 'arrowDown', GRAD.blue, '0 6px 20px rgba(59,130,246,0.25)')}
+  return (
+    <ScrollView style={{ flex: 1, padding: 24 }}>
+      <Text style={{ color: C.text, fontSize: 22, fontWeight: '800', marginBottom: 4 }}>EGPay</Text>
+      <Text style={{ color: C.textDim, fontSize: 14, marginBottom: 24 }}>Tu cartera digital segura</Text>
+      <View style={{ backgroundColor: '#1e3a5f', borderRadius: 20, padding: 28, marginBottom: 24 }}>
+        <Text style={{ color: 'rgba(241,245,249,0.7)', fontSize: 13, fontWeight: '600', marginBottom: 12 }}>SALDO DISPONIBLE</Text>
+        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '800' }}>{loading ? '—' : `${fmtAmount(balance ?? 0)} ${currency}`}</Text>
       </View>
-
-      {/* Transactions */}
-      <Text style={styles.subsectionTitle}>Últimas transacciones</Text>
-      {loading && <ActivityIndicator color={C.accent} style={{ marginTop: 20 }} />}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
+        {EGPayBtns.map(b => (
+          <TouchableOpacity key={b.label} style={{ flex: 1, minWidth: 130, backgroundColor: C.accent, borderRadius: 14, padding: 14, alignItems: 'center' }}>
+            <Text style={{ color: '#04121b', fontWeight: '700', fontSize: 14 }}>{b.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
       {txs.map((tx, i) => {
         const isOut = tx.amount < 0 || tx.type === 'debit' || tx.direction === 'out';
-        const amt = typeof tx.amount === 'number' ? tx.amount : 0;
-        const date = tx.created_at ? new Date(tx.created_at).toLocaleDateString('es-GQ') : '';
         return (
-          <View key={tx.id || i} style={styles.txRow}>
-            <View style={[styles.txIcon, { backgroundColor: isOut ? 'rgba(248,113,113,0.12)' : 'rgba(0,212,170,0.12)' }]}>
-              <Icon name={isOut ? 'arrowUp' : 'arrowDown'} size={18} color={isOut ? C.red : C.accent} />
-            </View>
-            <View style={styles.txInfo}>
-              <Text style={styles.txConcept} numberOfLines={1}>
-                {tx.description || tx.concept || (isOut ? 'Envío' : 'Recarga')}
-              </Text>
-              <Text style={styles.txDate}>{date}</Text>
-            </View>
-            <Text style={[styles.txAmount, { color: isOut ? C.red : C.accent }]}>
-              {isOut ? '−' : '+'}{fmtAmount(Math.abs(amt))} {tx.currency || currency}
-            </Text>
+          <View key={tx.id || i} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 14, padding: 14, marginBottom: 10 }}>
+            <Text style={{ flex: 1, color: C.text, fontSize: 14 }}>{tx.description || (isOut ? 'Envío' : 'Recarga')}</Text>
+            <Text style={{ color: isOut ? C.red : C.accent, fontWeight: '700' }}>{isOut ? '−' : '+'}{Math.abs(tx.amount)}</Text>
           </View>
         );
       })}
-      {!loading && txs.length === 0 && (
-        <View style={styles.chatListEmpty}>
-          <Icon name="wallet" size={34} color={C.textFaint} />
-          <Text style={styles.emptyText}>No hay transacciones</Text>
-        </View>
-      )}
     </ScrollView>
   );
 }
 
-// ─── LIA section ──────────────────────────────────────────────────────────────
+
+// ─── LIA Section ─────────────────────────────────────────────────────────────
 function LiaSection() {
   const [messages, setMessages] = useState<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+  const msgEndRef = useRef<any>(null);
 
   useEffect(() => {
     const loadHistory = async () => {
       try {
         const h = await liaAPI.history(20);
         if (h.messages && h.messages.length > 0) {
-          setMessages(h.messages.map(m => ({ role: m.role, content: m.content })));
+          setMessages(h.messages.map((m: any) => ({ role: m.role, content: m.content })));
         }
       } catch {}
     };
@@ -1044,129 +1025,122 @@ function LiaSection() {
     setInput('');
     setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
     setLoading(true);
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+      if (Platform.OS === 'web' && msgEndRef.current) msgEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
     try {
       const res = await liaAPI.chat(userMsg, messages.slice(-10));
       setMessages(prev => [...prev, { role: 'assistant', content: res.reply }]);
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
-    } catch (e: any) {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Lo siento, no pude responder ahora mismo. Inténtalo de nuevo en un momento.' }]);
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+        if (Platform.OS === 'web' && msgEndRef.current) msgEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      }, 50);
+    } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Lo siento, no pude responder ahora mismo.' }]);
     }
     setLoading(false);
   };
 
-  const liaBubble = (content: string, key: any) => (
-    Platform.OS === 'web' ? (
+  if (Platform.OS === 'web') {
+    return (
       // @ts-ignore
-      <div key={key} style={{ display: 'flex', alignItems: 'flex-end', gap: 10, margin: '6px 0', maxWidth: '75%' }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: C.main, height: '100%', fontFamily: FONT }}>
+        {/* LIA header */}
         {/* @ts-ignore */}
-        <div style={{ flexShrink: 0 }}>
-          <LiaAvatar size={30} />
-        </div>
-        {/* @ts-ignore */}
-        <div style={{
-          background: GRAD.purple,
-          color: '#fff',
-          padding: '10px 14px',
-          borderRadius: '16px 4px 16px 16px',
-          fontSize: 14,
-          lineHeight: '21px',
-          fontFamily: FONT,
-          whiteSpace: 'pre-wrap',
-          boxShadow: '0 3px 16px rgba(139,92,246,0.25)',
-        }}>
-          {content}
-        </div>
-      </div>
-    ) : (
-      <View key={key} style={[styles.liaMsgWrap, styles.liaMsgAssistant]}>
-        <Text style={styles.liaMsgText}>{content}</Text>
-      </View>
-    )
-  );
-
-  return (
-    <View style={styles.liaLayout}>
-      {/* LIA header */}
-      {Platform.OS === 'web' ? (
-        // @ts-ignore
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          padding: '16px 22px',
-          background: GRAD.purple,
-          boxShadow: '0 4px 24px rgba(139,92,246,0.25)',
-        }}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '16px 22px', background: 'linear-gradient(135deg,#4c1d95,#6d28d9)', borderBottom: `1px solid rgba(139,92,246,0.3)`, flexShrink: 0 }}>
+          <LiaAvatar size={44} />
           {/* @ts-ignore */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <LiaAvatar size={44} />
+          <div style={{ marginLeft: 12 }}>
             {/* @ts-ignore */}
-            <div>
-              {/* @ts-ignore */}
-              <div style={{ color: '#fff', fontSize: 16, fontWeight: '800', fontFamily: FONT }}>LIA</div>
-              {/* @ts-ignore */}
-              <div style={{ color: 'rgba(255,255,255,0.8)', fontSize: 12, fontFamily: FONT, marginTop: 2 }}>
-                Tu asistente inteligente de EGChat
-              </div>
-            </div>
+            <div style={{ color: '#fff', fontSize: 16, fontWeight: 800 }}>LIA</div>
+            {/* @ts-ignore */}
+            <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 }}>Tu asistente inteligente de EGChat</div>
           </div>
         </div>
-      ) : (
-        <View style={styles.liaBanner}>
-          <View style={styles.liaAvatarFallback}>
-            <Icon name="lia" size={24} color={C.accentPurple} />
-          </View>
-          <View>
-            <Text style={styles.liaName}>LIA</Text>
-            <Text style={styles.liaTag}>Asistente de EGChat</Text>
-          </View>
-        </View>
-      )}
+        {/* Messages */}
+        {/* @ts-ignore */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '18px 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {messages.length === 0 && (
+            // @ts-ignore
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48, gap: 12 }}>
+              <LiaAvatar size={64} />
+              {/* @ts-ignore */}
+              <div style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700 }}>Hola, soy LIA</div>
+              {/* @ts-ignore */}
+              <div style={{ color: C.textDim, fontSize: 14, textAlign: 'center', maxWidth: 320, lineHeight: 1.6 }}>Pregúntame lo que necesites: saldos, transferencias, contactos o ayuda con la app.</div>
+            </div>
+          )}
+          {messages.map((m, i) => (
+            // @ts-ignore
+            <div key={i} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start', alignItems: 'flex-end', gap: 8 }}>
+              {m.role === 'assistant' && (
+                // @ts-ignore
+                <div style={{ flexShrink: 0 }}>
+                  <LiaAvatar size={28} />
+                </div>
+              )}
+              {/* @ts-ignore */}
+              <div style={{ maxWidth: '70%', padding: '10px 14px',
+                borderRadius: m.role === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px',
+                background: m.role === 'user' ? 'rgba(0,200,160,0.15)' : 'linear-gradient(135deg,#4c1d95,#6d28d9)',
+                color: '#f1f5f9', fontSize: 14, lineHeight: '21px', whiteSpace: 'pre-wrap' }}>
+                {m.content}
+              </div>
+            </div>
+          ))}
+          {loading && (
+            // @ts-ignore
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+              <LiaAvatar size={28} />
+              {/* @ts-ignore */}
+              <div style={{ padding: '12px 16px', background: 'linear-gradient(135deg,#4c1d95,#6d28d9)', borderRadius: '16px 16px 16px 4px', display: 'flex', gap: 5 }}>
+                {[0,1,2].map(j => (
+                  // @ts-ignore
+                  <div key={j} style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(255,255,255,0.7)', animation: `pulse 1.2s ${j*0.2}s infinite` }} />
+                ))}
+              </div>
+            </div>
+          )}
+          {/* @ts-ignore */}
+          <div ref={msgEndRef} />
+        </div>
+        {/* Input */}
+        {/* @ts-ignore */}
+        <div style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', borderTop: `1px solid ${C.border}`, background: '#111827', gap: 10, flexShrink: 0 }}>
+          {/* @ts-ignore */}
+          <input value={input} onChange={(e: any) => setInput(e.target.value)}
+            onKeyDown={(e: any) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
+            placeholder="Pregunta a LIA…"
+            style={{ flex: 1, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(139,92,246,0.3)', borderRadius: 22, padding: '11px 18px', color: '#f1f5f9', fontSize: 14, fontFamily: FONT, outline: 'none' }} />
+          {/* @ts-ignore */}
+          <button onClick={send} disabled={loading || !input.trim()}
+            style={{ width: 42, height: 42, borderRadius: 14, background: (input.trim() && !loading) ? 'linear-gradient(135deg,#8b5cf6,#6d28d9)' : 'rgba(139,92,246,0.3)', border: 'none', cursor: (input.trim() && !loading) ? 'pointer' : 'default', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, transition: 'background 0.2s' }}>
+            <SvgIcon d={ICON_PATHS.send} size={16} color="#fff" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-      <ScrollView ref={scrollRef} style={styles.liaMessages} contentContainerStyle={styles.liaMessagesContent}>
-        {messages.length === 0 && (
-          <View style={styles.liaWelcome}>
-            <LiaAvatar size={64} />
-            <Text style={styles.liaWelcomeTitle}>Hola, soy LIA</Text>
-            <Text style={styles.liaWelcomeText}>Pregúntame lo que necesites: saldos, transferencias, contactos o ayuda con la app.</Text>
-          </View>
-        )}
+  return (
+    <View style={{ flex: 1, flexDirection: 'column', backgroundColor: C.main }}>
+      <View style={{ padding: 16, paddingHorizontal: 20, backgroundColor: C.purple, borderBottomWidth: 1, borderBottomColor: 'rgba(139,92,246,0.3)' }}>
+        <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>LIA</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 2 }}>Asistente de EGChat</Text>
+      </View>
+      <ScrollView ref={scrollRef} style={{ flex: 1, paddingHorizontal: 20 }} contentContainerStyle={{ paddingVertical: 18 }}>
         {messages.map((m, i) => (
-          m.role === 'user'
-            ? (
-              <View key={i} style={[styles.liaMsgWrap, styles.liaMsgUser]}>
-                <Text style={styles.liaMsgText}>{m.content}</Text>
-              </View>
-            )
-            : liaBubble(m.content, i)
-        ))}
-        {loading && (
-          <View style={[styles.liaMsgWrap, styles.liaMsgAssistant, { alignItems: 'center' }]}>
-            <ActivityIndicator color={C.accentPurple} size="small" />
+          <View key={i} style={{ maxWidth: '70%' as any, marginVertical: 4, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start', backgroundColor: m.role === 'user' ? 'rgba(0,200,160,0.15)' : C.purple }}>
+            <Text style={{ color: C.text, fontSize: 14, lineHeight: 21 }}>{m.content}</Text>
           </View>
-        )}
+        ))}
       </ScrollView>
-
-      <View style={styles.msgInputRow}>
-        <TextInput
-          style={styles.msgInput}
-          placeholder="Pregunta a LIA…"
-          placeholderTextColor={C.textFaint}
-          value={input}
-          onChangeText={setInput}
-          // @ts-ignore
-          onKeyPress={(e: any) => {
-            if (Platform.OS === 'web' && e.nativeEvent?.key === 'Enter' && !e.nativeEvent?.shiftKey) {
-              e.preventDefault?.();
-              send();
-            }
-          }}
-        />
-        <TouchableOpacity
-          style={[styles.sendBtn, styles.sendBtnPurple, (loading || !input.trim()) && { opacity: 0.4 }]}
-          onPress={send}
-          disabled={loading || !input.trim()}
-        >
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: C.border, gap: 10 }}>
+        <TextInput style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(139,92,246,0.3)', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 11, color: C.text, fontSize: 14, maxHeight: 100 }}
+          placeholder="Pregunta a LIA…" placeholderTextColor={C.textFaint} value={input} onChangeText={setInput} multiline />
+        <TouchableOpacity style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: C.purple, alignItems: 'center', justifyContent: 'center' }}
+          onPress={send} disabled={loading || !input.trim()}>
           <Icon name="send" size={16} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -1174,99 +1148,71 @@ function LiaSection() {
   );
 }
 
-// ─── Services section ─────────────────────────────────────────────────────────
-// ─── SERVICES ───────────────────────────────────────────────────────────────
-const SERVICE_CATS = [
-  { id: 'basicos', label: 'Básicos', emoji: '📱', services: [
-    { id: 'recarga', emoji: '📱', name: 'Recargar Tel.', color: '#07C160' },
-    { id: 'internet', emoji: '🌐', name: 'Internet', color: '#1485EE' },
-    { id: 'tv', emoji: '📺', name: 'Canales TV', color: '#8B5CF6' },
-  ]},
-  { id: 'financieros', label: 'Financieros', emoji: '💰', services: [
-    { id: 'bancos', emoji: '🏦', name: 'Bancos', color: '#1485EE' },
-    { id: 'seguros', emoji: '🛡️', name: 'Seguros', color: '#2E9E6B' },
-    { id: 'facturas', emoji: '🧾', name: 'Facturas', color: '#C47D2A' },
-    { id: 'inversion', emoji: '📈', name: 'Inversión', color: '#6B5BD6' },
-    { id: 'tarjetas', emoji: '💳', name: 'Tarjetas', color: '#C0392B' },
-    { id: 'historial', emoji: '📋', name: 'Historial', color: '#5A7090' },
-  ]},
-  { id: 'publicos', label: 'Públicos', emoji: '🏛️', services: [
-    { id: 'electricidad', emoji: '⚡', name: 'Electricidad', color: '#C47D2A' },
-    { id: 'agua', emoji: '💧', name: 'Agua', color: '#1485EE' },
-    { id: 'salud', emoji: '🏥', name: 'Salud', color: '#C0392B' },
-    { id: 'educacion', emoji: '🎓', name: 'Educación', color: '#6B5BD6' },
-    { id: 'correos', emoji: '📮', name: 'Correos', color: '#C47D2A' },
-    { id: 'impuestos', emoji: '🏛️', name: 'Impuestos', color: '#C0392B' },
-  ]},
-  { id: 'diarios', label: 'Diarios', emoji: '🛒', services: [
-    { id: 'mitaxi', emoji: '🚕', name: 'MiTaxi', color: '#F59E0B' },
-    { id: 'supermercado', emoji: '🛒', name: 'Supermercado', color: '#2E9E6B' },
-    { id: 'comida', emoji: '🍔', name: 'Comida', color: '#C0392B' },
-    { id: 'restaurantes', emoji: '🍽️', name: 'Restaurantes', color: '#C47D2A' },
-    { id: 'hotel', emoji: '🏨', name: 'Hotel', color: '#1485EE' },
-    { id: 'vuelos', emoji: '✈️', name: 'Vuelos', color: '#6B5BD6' },
-    { id: 'barcos', emoji: '⛵', name: 'Barcos', color: '#0EA5E9' },
-    { id: 'gasolineras', emoji: '⛽', name: 'Gasolineras', color: '#C47D2A' },
-    { id: 'tienda', emoji: '🛍️', name: 'Tienda', color: '#2E9E6B' },
-    { id: 'lavanderia', emoji: '👕', name: 'Lavandería', color: '#1485EE' },
-    { id: 'belleza', emoji: '💇', name: 'Belleza', color: '#C0392B' },
-    { id: 'noticias', emoji: '📰', name: 'Noticias', color: '#6B5BD6' },
-  ]},
-  { id: 'herramientas', label: 'Herramientas', emoji: '🔧', services: [
-    { id: 'id_digital', emoji: '🪪', name: 'ID Digital', color: '#6B5BD6' },
-    { id: 'lia', emoji: '🤖', name: 'LIA IA', color: '#1485EE' },
-    { id: 'actividad', emoji: '📊', name: 'Actividad', color: '#0E7FA8' },
-    { id: 'emergencias', emoji: '🚨', name: 'Emergencias', color: '#C0392B' },
-    { id: 'cemac', emoji: '💱', name: 'CEMAC', color: '#00D4AA' },
-  ]},
+
+// ─── Services Section ─────────────────────────────────────────────────────────
+const SERVICES_GRID = [
+  { id: 'taxi',      emoji: '🚕', name: 'MiTaxi',       sub: 'Pide un taxi',       bg: '#fef3c7', accent: '#d97706' },
+  { id: 'tv',        emoji: '📺', name: 'TV & Canales',  sub: 'Entretenimiento',    bg: '#dbeafe', accent: '#2563eb' },
+  { id: 'educacion', emoji: '🎓', name: 'Educación',     sub: 'Cursos y recursos',  bg: '#d1fae5', accent: '#059669' },
+  { id: 'pagos',     emoji: '💳', name: 'Pagos',         sub: 'Facturas y servicios',bg: '#ede9fe', accent: '#7c3aed' },
+  { id: 'viajes',    emoji: '✈️',  name: 'Viajes',        sub: 'Vuelos y hoteles',   bg: '#e0f2fe', accent: '#0284c7' },
+  { id: 'salud',     emoji: '🏥', name: 'Salud',         sub: 'Médicos y farmacias',bg: '#fce7f3', accent: '#db2777' },
+  { id: 'admin',     emoji: '🏛️', name: 'Administración',sub: 'Trámites oficiales', bg: '#f1f5f9', accent: '#475569' },
+  { id: 'mas',       emoji: '➕', name: 'Más servicios', sub: 'Ver todo',           bg: '#f0fdf4', accent: '#16a34a' },
 ];
 
 function ServicesSection() {
-  const [activeCat, setActiveCat] = React.useState('basicos');
-  const cat = SERVICE_CATS.find(c => c.id === activeCat) || SERVICE_CATS[0];
-  if (Platform.OS !== 'web') return null;
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+        {/* @ts-ignore */}
+        <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, letterSpacing: -0.4, marginBottom: 4 }}>Servicios</div>
+        {/* @ts-ignore */}
+        <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Todo lo que necesitas en un solo lugar</div>
+        {/* @ts-ignore */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px,1fr))', gap: 16 }}>
+          {SERVICES_GRID.map(s => (
+            // @ts-ignore
+            <div key={s.id} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18, padding: '24px 18px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s' }}
+              onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = s.accent + '55'; e.currentTarget.style.background = 'rgba(255,255,255,0.07)'; }}
+              onMouseLeave={(e: any) => { e.currentTarget.style.transform = ''; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; e.currentTarget.style.background = 'rgba(255,255,255,0.04)'; }}>
+              {/* @ts-ignore */}
+              <div style={{ width: 60, height: 60, borderRadius: 18, background: s.bg + '22', border: `1.5px solid ${s.accent}33`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30 }}>
+                {s.emoji}
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ textAlign: 'center' }}>
+                {/* @ts-ignore */}
+                <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{s.name}</div>
+                {/* @ts-ignore */}
+                <div style={{ color: C.textDim, fontSize: 12 }}>{s.sub}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 32 }}>
-      <Text style={styles.servicesTitle}>Servicios</Text>
-      <Text style={styles.servicesSubtitle}>Todo lo que necesitas en un solo lugar</Text>
-      {/* Category tabs */}
-      {/* @ts-ignore */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 24, flexWrap: 'wrap' }}>
-        {SERVICE_CATS.map(c => (
-          // @ts-ignore
-          <button key={c.id} onClick={() => setActiveCat(c.id)} style={{
-            padding: '8px 18px', borderRadius: 999, border: 'none', cursor: 'pointer', fontWeight: 600, fontSize: 13,
-            background: activeCat === c.id ? 'linear-gradient(135deg,#00D4AA,#0099C8)' : 'rgba(255,255,255,0.06)',
-            color: activeCat === c.id ? '#fff' : 'rgba(240,244,255,0.6)',
-            transition: 'all 0.2s',
-          }}>{c.emoji} {c.label}</button>
+    <ScrollView style={{ flex: 1, padding: 24 }}>
+      <Text style={{ color: C.text, fontSize: 22, fontWeight: '800', marginBottom: 4 }}>Servicios</Text>
+      <Text style={{ color: C.textDim, fontSize: 14, marginBottom: 24 }}>Todo lo que necesitas en un solo lugar</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+        {SERVICES_GRID.map(s => (
+          <View key={s.id} style={{ width: '45%', backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 18, padding: 20, alignItems: 'center', marginBottom: 4 }}>
+            <Text style={{ fontSize: 32, marginBottom: 10 }}>{s.emoji}</Text>
+            <Text style={{ color: C.text, fontSize: 14, fontWeight: '700', textAlign: 'center', marginBottom: 4 }}>{s.name}</Text>
+            <Text style={{ color: C.textDim, fontSize: 12, textAlign: 'center' }}>{s.sub}</Text>
+          </View>
         ))}
-      </div>
-      {/* Services grid */}
-      {/* @ts-ignore */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 14 }}>
-        {cat.services.map(s => (
-          // @ts-ignore
-          <div key={s.id} onClick={() => {}} style={{
-            background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)',
-            borderRadius: 16, padding: '20px 12px', display: 'flex', flexDirection: 'column',
-            alignItems: 'center', gap: 10, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)',
-            transition: 'all 0.2s', boxShadow: '0 4px 16px rgba(0,0,0,0.2)',
-          }}
-          onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = s.color + '55'; }}
-          onMouseLeave={(e: any) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}>
-            {/* @ts-ignore */}
-            <div style={{ width: 52, height: 52, borderRadius: 14, background: s.color + '22', border: `1.5px solid ${s.color}44`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26 }}>{s.emoji}</div>
-            {/* @ts-ignore */}
-            <div style={{ color: '#F0F4FF', fontSize: 12, fontWeight: 600, textAlign: 'center', lineHeight: 1.3 }}>{s.name}</div>
-          </div>
-        ))}
-      </div>
+      </View>
     </ScrollView>
   );
 }
 
-// ─── DJANGUE ────────────────────────────────────────────────────────────────
+// ─── Djangue Section (preserved) ─────────────────────────────────────────────
 function DjangueSection() {
   const [groups, setGroups] = React.useState<any[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -1281,331 +1227,289 @@ function DjangueSection() {
   }, []);
   if (Platform.OS !== 'web') return null;
   return (
-    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 32 }}>
-      <Text style={styles.servicesTitle}>Djangue</Text>
-      <Text style={styles.servicesSubtitle}>Tandas y grupos de ahorro digitales</Text>
-      {loading ? <ActivityIndicator color="#00D4AA" style={{ marginTop: 40 }} /> : groups.length === 0 ? (
+    // @ts-ignore
+    <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+      {/* @ts-ignore */}
+      <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Djangue</div>
+      {/* @ts-ignore */}
+      <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Tandas y grupos de ahorro digitales</div>
+      {loading ? <ActivityIndicator color="#00c8a0" style={{ marginTop: 40 }} /> : groups.length === 0 ? (
         // @ts-ignore
-        <div style={{ textAlign: 'center', padding: '48px 24px', background: 'rgba(28,38,64,0.8)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div style={{ textAlign: 'center', padding: '48px 24px', background: 'rgba(255,255,255,0.04)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.08)' }}>
           {/* @ts-ignore */}
           <div style={{ fontSize: 48, marginBottom: 16 }}>🤝</div>
           {/* @ts-ignore */}
-          <div style={{ color: '#F0F4FF', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Sin grupos Djangue</div>
+          <div style={{ color: '#f1f5f9', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Sin grupos Djangue</div>
           {/* @ts-ignore */}
-          <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 14, lineHeight: 1.6 }}>Crea o únete a un grupo de ahorro desde la app móvil de EGChat.</div>
+          <div style={{ color: 'rgba(241,245,249,0.5)', fontSize: 14 }}>Crea o únete a un grupo desde la app móvil.</div>
         </div>
       ) : (
         // @ts-ignore
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {groups.map((g: any, i: number) => (
             // @ts-ignore
-            <div key={i} style={{ background: 'rgba(28,38,64,0.8)', borderRadius: 16, padding: '18px 20px', border: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div key={i} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 16, padding: '18px 20px', border: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               {/* @ts-ignore */}
               <div>
                 {/* @ts-ignore */}
-                <div style={{ color: '#F0F4FF', fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{g.name || 'Grupo Djangue'}</div>
+                <div style={{ color: '#f1f5f9', fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{g.name || 'Grupo Djangue'}</div>
                 {/* @ts-ignore */}
-                <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 13 }}>Turno actual: {g.current_turn || '—'} · {g.members_count || 0} miembros</div>
+                <div style={{ color: 'rgba(241,245,249,0.5)', fontSize: 13 }}>Turno: {g.current_turn || '—'} · {g.members_count || 0} miembros</div>
               </div>
               {/* @ts-ignore */}
-              <div style={{ background: 'linear-gradient(135deg,#00D4AA,#0099C8)', borderRadius: 10, padding: '6px 14px', color: '#fff', fontSize: 12, fontWeight: 700 }}>{g.status || 'activo'}</div>
+              <div style={{ background: 'linear-gradient(135deg,#00c8a0,#0099c8)', borderRadius: 10, padding: '6px 14px', color: '#fff', fontSize: 12, fontWeight: 700 }}>{g.status || 'activo'}</div>
             </div>
           ))}
         </div>
       )}
-    </ScrollView>
+    </div>
   );
 }
 
-// ─── MINI-APPS ───────────────────────────────────────────────────────────────
+// ─── Mini-Apps Section ────────────────────────────────────────────────────────
 const MINI_APPS = [
-  { id: 'supermercado', emoji: '🛒', name: 'Supermercado', color: '#2E9E6B' },
-  { id: 'comida', emoji: '🍔', name: 'Comida a domicilio', color: '#C0392B' },
-  { id: 'juegos', emoji: '🎮', name: 'Juegos', color: '#6B5BD6' },
-  { id: 'musica', emoji: '🎵', name: 'Música', color: '#F59E0B' },
-  { id: 'noticias', emoji: '📰', name: 'Noticias GQ', color: '#1485EE' },
-  { id: 'farmacia', emoji: '💊', name: 'Farmacia', color: '#C0392B' },
-  { id: 'educacion', emoji: '🎓', name: 'Educación', color: '#8B5CF6' },
-  { id: 'transporte', emoji: '🚌', name: 'Transporte', color: '#F59E0B' },
+  { id: 'supermercado', emoji: '🛒', name: 'Supermercado', color: '#059669' },
+  { id: 'comida', emoji: '🍔', name: 'Comida a domicilio', color: '#dc2626' },
+  { id: 'juegos', emoji: '🎮', name: 'Juegos', color: '#7c3aed' },
+  { id: 'musica', emoji: '🎵', name: 'Música', color: '#d97706' },
+  { id: 'noticias', emoji: '📰', name: 'Noticias GQ', color: '#2563eb' },
+  { id: 'farmacia', emoji: '💊', name: 'Farmacia', color: '#dc2626' },
+  { id: 'educacion', emoji: '🎓', name: 'Educación', color: '#7c3aed' },
+  { id: 'transporte', emoji: '🚌', name: 'Transporte', color: '#d97706' },
 ];
 
 function MiniAppsSection() {
   if (Platform.OS !== 'web') return null;
   return (
-    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 32 }}>
-      <Text style={styles.servicesTitle}>Mini-Apps</Text>
-      <Text style={styles.servicesSubtitle}>Aplicaciones integradas en EGChat</Text>
+    // @ts-ignore
+    <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
       {/* @ts-ignore */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 14, marginBottom: 24 }}>
+      <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Mini-Apps</div>
+      {/* @ts-ignore */}
+      <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Aplicaciones integradas en EGChat</div>
+      {/* @ts-ignore */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px,1fr))', gap: 16 }}>
         {MINI_APPS.map(app => (
           // @ts-ignore
-          <div key={app.id} style={{
-            background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)',
-            borderRadius: 16, padding: '24px 12px', display: 'flex', flexDirection: 'column',
-            alignItems: 'center', gap: 12, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.06)',
-            transition: 'all 0.2s',
-          }}
-          onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = app.color + '55'; }}
-          onMouseLeave={(e: any) => { e.currentTarget.style.transform = ''; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.06)'; }}>
+          <div key={app.id} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18, padding: '24px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s' }}
+            onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = app.color + '55'; }}
+            onMouseLeave={(e: any) => { e.currentTarget.style.transform = ''; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}>
             {/* @ts-ignore */}
             <div style={{ width: 56, height: 56, borderRadius: 16, background: app.color + '22', border: `1.5px solid ${app.color}55`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>{app.emoji}</div>
             {/* @ts-ignore */}
-            <div style={{ color: '#F0F4FF', fontSize: 13, fontWeight: 600, textAlign: 'center' }}>{app.name}</div>
+            <div style={{ color: '#f1f5f9', fontSize: 13, fontWeight: 600, textAlign: 'center' }}>{app.name}</div>
           </div>
         ))}
       </div>
-      {/* @ts-ignore */}
-      <div style={{ background: 'rgba(59,130,246,0.1)', border: '1px solid rgba(59,130,246,0.2)', borderRadius: 14, padding: '16px 20px', textAlign: 'center' }}>
-        {/* @ts-ignore */}
-        <div style={{ color: '#F0F4FF', fontSize: 14, fontWeight: 600, marginBottom: 4 }}>💡 Más mini-apps disponibles</div>
-        {/* @ts-ignore */}
-        <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 13 }}>Accede a todas las mini-apps desde la app móvil de EGChat.</div>
-      </div>
-    </ScrollView>
+    </div>
   );
 }
 
-// ─── SETTINGS ────────────────────────────────────────────────────────────────
-const SETTINGS_SECTIONS = [
-  { key: 'cuenta', label: 'Cuenta', emoji: '👤', color: '#3B82F6', items: [
-    { label: 'Perfil', emoji: '👤', desc: 'Nombre, foto, estado' },
-    { label: 'Seguridad de cuenta', emoji: '🔐', desc: 'Contraseña y verificación' },
-    { label: 'Mi información', emoji: '📋', desc: 'Datos personales' },
-    { label: 'Actualizar KYC', emoji: '🪪', desc: 'Verificación de identidad' },
-    { label: 'Dispositivos vinculados', emoji: '💻', desc: 'Sesiones activas' },
-  ]},
-  { key: 'general', label: 'General', emoji: '⚙️', color: '#00D4AA', items: [
-    { label: 'Idioma', emoji: '🌍', desc: 'ES · FR · EN · PT' },
-    { label: 'Notificaciones', emoji: '🔔', desc: 'Alertas y sonidos' },
-    { label: 'Interfaz y pantalla', emoji: '🎨', desc: 'Tema y apariencia' },
-    { label: 'Permisos de amigos', emoji: '👥', desc: 'Quién puede contactarte' },
-    { label: 'Almacenamiento', emoji: '💾', desc: 'Gestión de archivos' },
-    { label: 'Sonidos', emoji: '🔊', desc: 'Tonos y alertas' },
-  ]},
-  { key: 'funciones', label: 'Funciones', emoji: '✨', color: '#8B5CF6', items: [
-    { label: 'Chat', emoji: '💬', desc: 'Configuración de mensajes' },
-    { label: 'Llamadas', emoji: '📞', desc: 'Audio y vídeo' },
-    { label: 'Historial de llamadas', emoji: '📱', desc: 'Registro de llamadas' },
-    { label: 'Historial de chat', emoji: '📂', desc: 'Respaldo y exportar' },
-    { label: 'Otras funciones', emoji: '🔧', desc: 'Funciones avanzadas' },
-  ]},
-  { key: 'ayuda', label: 'Ayuda', emoji: '❓', color: '#F59E0B', items: [
-    { label: 'Registro de actividad', emoji: '📊', desc: 'Historial de acciones' },
-    { label: 'Comentarios', emoji: '💬', desc: 'Enviar sugerencias' },
-    { label: 'Acerca de EGChat', emoji: 'ℹ️', desc: 'v2.5.5 · Región CEMAC' },
-  ]},
+
+// ─── Settings / Profile Section ───────────────────────────────────────────────
+const PROFILE_OPTS = [
+  { label: 'Información Personal', emoji: '👤', desc: 'Nombre, foto, estado' },
+  { label: 'Notificaciones',       emoji: '🔔', desc: 'Alertas y sonidos' },
+  { label: 'Privacidad y Seguridad', emoji: '🛡️', desc: 'Contraseña y permisos' },
+  { label: 'Idioma',               emoji: '🌍', desc: 'ES · FR · EN · PT' },
+  { label: 'Tema',                 emoji: '🎨', desc: 'Claro / Oscuro / Sistema' },
 ];
 
 function SettingsSection({ user, onLogout }: { user: any; onLogout: () => void }) {
-  const [expanded, setExpanded] = React.useState<string | null>('cuenta');
   const name = user?.full_name || 'Usuario';
   const phone = user?.phone || '';
+  const email = user?.email || '';
   const avatar = user?.avatar_url;
-  const toggle = (key: string) => setExpanded(prev => prev === key ? null : key);
-  if (Platform.OS !== 'web') return null;
-  return (
-    <ScrollView style={styles.sectionPad} contentContainerStyle={{ paddingBottom: 40 }}>
-      {/* Profile card */}
-      {/* @ts-ignore */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 20, padding: '24px', background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)', borderRadius: 20, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 24, boxShadow: '0 8px 32px rgba(0,0,0,0.3)' }}>
-        {/* @ts-ignore */}
-        <div style={{ position: 'relative' }}>
-          {/* @ts-ignore */}
-          <div style={{ width: 72, height: 72, borderRadius: 36, background: 'linear-gradient(135deg,#00D4AA,#3B82F6)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '2px solid rgba(0,212,170,0.4)' }}>
-            {avatar
-              // @ts-ignore
-              ? <img src={avatar} style={{ width: 72, height: 72, borderRadius: 36, objectFit: 'cover' }} />
-              // @ts-ignore
-              : <span style={{ color: '#fff', fontWeight: 800, fontSize: 28 }}>{name[0]?.toUpperCase()}</span>}
-          </div>
-        </div>
-        {/* @ts-ignore */}
-        <div style={{ flex: 1 }}>
-          {/* @ts-ignore */}
-          <div style={{ color: '#F0F4FF', fontWeight: 800, fontSize: 20, marginBottom: 4 }}>{name}</div>
-          {/* @ts-ignore */}
-          <div style={{ color: 'rgba(240,244,255,0.5)', fontSize: 13, marginBottom: 8 }}>{phone}</div>
-          {/* @ts-ignore */}
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 999, padding: '3px 10px' }}>
-            {/* @ts-ignore */}
-            <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#22C55E' }} />
-            {/* @ts-ignore */}
-            <span style={{ color: '#22C55E', fontSize: 12, fontWeight: 600 }}>Verificado</span>
-          </div>
-        </div>
-        {/* @ts-ignore */}
-        <div style={{ textAlign: 'right' }}>
-          {/* @ts-ignore */}
-          <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 11, marginBottom: 4 }}>Versión web</div>
-          {/* @ts-ignore */}
-          <div style={{ color: '#00D4AA', fontWeight: 700, fontSize: 14 }}>2.5.5</div>
-          {/* @ts-ignore */}
-          <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 11, marginTop: 6 }}>Región</div>
-          {/* @ts-ignore */}
-          <div style={{ color: '#F0F4FF', fontWeight: 600, fontSize: 13 }}>CEMAC</div>
-        </div>
-      </div>
-
-      {/* Settings sections */}
-      {SETTINGS_SECTIONS.map(sec => (
-        // @ts-ignore
-        <div key={sec.key} style={{ marginBottom: 12, background: 'rgba(28,38,64,0.8)', backdropFilter: 'blur(10px)', borderRadius: 16, border: '1px solid rgba(255,255,255,0.06)', overflow: 'hidden' }}>
-          {/* Section header */}
-          {/* @ts-ignore */}
-          <div onClick={() => toggle(sec.key)} style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', cursor: 'pointer', gap: 12, userSelect: 'none' }}
-            onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
-            onMouseLeave={(e: any) => e.currentTarget.style.background = 'transparent'}>
-            {/* @ts-ignore */}
-            <div style={{ width: 36, height: 36, borderRadius: 10, background: sec.color + '22', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>{sec.emoji}</div>
-            {/* @ts-ignore */}
-            <div style={{ flex: 1, color: '#F0F4FF', fontWeight: 700, fontSize: 15 }}>{sec.label}</div>
-            {/* @ts-ignore */}
-            <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 18, transform: expanded === sec.key ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.2s' }}>›</div>
-          </div>
-          {/* Items */}
-          {expanded === sec.key && (
-            // @ts-ignore
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-              {sec.items.map((item, i) => (
-                // @ts-ignore
-                <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '14px 20px', gap: 14, borderBottom: i < sec.items.length-1 ? '1px solid rgba(255,255,255,0.04)' : 'none', cursor: 'pointer' }}
-                  onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.03)'}
-                  onMouseLeave={(e: any) => e.currentTarget.style.background = 'transparent'}>
-                  {/* @ts-ignore */}
-                  <div style={{ fontSize: 20, width: 28, textAlign: 'center' }}>{item.emoji}</div>
-                  {/* @ts-ignore */}
-                  <div style={{ flex: 1 }}>
-                    {/* @ts-ignore */}
-                    <div style={{ color: '#F0F4FF', fontSize: 14, fontWeight: 600 }}>{item.label}</div>
-                    {/* @ts-ignore */}
-                    <div style={{ color: 'rgba(240,244,255,0.4)', fontSize: 12, marginTop: 1 }}>{item.desc}</div>
-                  </div>
-                  {/* @ts-ignore */}
-                  <div style={{ color: 'rgba(240,244,255,0.3)', fontSize: 16 }}>›</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      ))}
-
-      {/* Logout */}
-      {/* @ts-ignore */}
-      <div style={{ marginTop: 16 }}>
-        {/* @ts-ignore */}
-        <button onClick={onLogout} style={{ width: '100%', padding: '14px', borderRadius: 14, border: '1px solid rgba(248,113,113,0.3)', background: 'rgba(248,113,113,0.08)', color: '#F87171', fontSize: 15, fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', fontFamily: FONT }}
-          onMouseEnter={(e: any) => { e.currentTarget.style.background = 'rgba(248,113,113,0.15)'; }}
-          onMouseLeave={(e: any) => { e.currentTarget.style.background = 'rgba(248,113,113,0.08)'; }}>
-          Cerrar sesión
-        </button>
-      </div>
-    </ScrollView>
-  );
-}
-
-// ─── Sidebar ──────────────────────────────────────────────────────────────────
-function Sidebar({
-  section, setSection, user, balance,
-}: {
-  section: string;
-  setSection: (s: any) => void;
-  user: any;
-  balance: string;
-}) {
-  const NAV = [
-    { key: 'chats', icon: 'chat', label: 'Chats' },
-    { key: 'wallet', icon: 'wallet', label: 'Cartera' },
-    { key: 'lia', icon: 'lia', label: 'LIA' },
-    { key: 'services', icon: 'services', label: 'Servicios' },
-    { key: 'djangue', icon: 'people', label: 'Djangue' },
-    { key: 'miniapps', icon: 'apps', label: 'Mini-Apps' },
-    { key: 'settings', icon: 'settings', label: 'Ajustes' },
-  ];
 
   if (Platform.OS === 'web') {
     return (
       // @ts-ignore
-      <div style={{
-        width: 264,
-        flexShrink: 0,
-        background: C.bgSidebar,
-        borderRight: `1px solid ${C.border}`,
-        display: 'flex',
-        flexDirection: 'column',
-        fontFamily: FONT,
-      }}>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+        {/* Profile card */}
+        {/* @ts-ignore */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '32px 24px', background: 'rgba(255,255,255,0.04)', borderRadius: 24, border: '1px solid rgba(255,255,255,0.08)', marginBottom: 28 }}>
+          {/* Avatar */}
+          {/* @ts-ignore */}
+          <div style={{ position: 'relative', marginBottom: 16 }}>
+            {/* @ts-ignore */}
+            <div style={{ width: 90, height: 90, borderRadius: '50%', overflow: 'hidden', border: '3px solid rgba(0,200,160,0.4)', background: 'linear-gradient(135deg,#00c8a0,#3b82f6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              {avatar
+                // @ts-ignore
+                ? <img src={avatar} style={{ width: 90, height: 90, objectFit: 'cover' }} />
+                // @ts-ignore
+                : <span style={{ color: '#fff', fontWeight: 800, fontSize: 36 }}>{(name[0] || '?').toUpperCase()}</span>}
+            </div>
+          </div>
+          {/* @ts-ignore */}
+          <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, marginBottom: 4, textAlign: 'center' }}>{name}</div>
+          {phone && (
+            // @ts-ignore
+            <div style={{ color: C.textDim, fontSize: 14, marginBottom: 4 }}>{phone}</div>
+          )}
+          {email && (
+            // @ts-ignore
+            <div style={{ color: C.textDim, fontSize: 14, marginBottom: 12 }}>{email}</div>
+          )}
+          {/* Premium badge */}
+          {/* @ts-ignore */}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: 'linear-gradient(135deg,rgba(245,158,11,0.2),rgba(217,119,6,0.2))', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 999, padding: '5px 14px' }}>
+            {/* @ts-ignore */}
+            <span style={{ fontSize: 14 }}>⭐</span>
+            {/* @ts-ignore */}
+            <span style={{ color: '#f59e0b', fontSize: 13, fontWeight: 700 }}>Premium</span>
+          </div>
+        </div>
+        {/* Options list */}
+        {/* @ts-ignore */}
+        <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 18, border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 16 }}>
+          {PROFILE_OPTS.map((opt, i) => (
+            // @ts-ignore
+            <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', cursor: 'pointer', borderBottom: i < PROFILE_OPTS.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none', transition: 'background 0.15s' }}
+              onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
+              onMouseLeave={(e: any) => e.currentTarget.style.background = 'transparent'}>
+              {/* @ts-ignore */}
+              <div style={{ fontSize: 20, width: 32, textAlign: 'center', marginRight: 14 }}>{opt.emoji}</div>
+              {/* @ts-ignore */}
+              <div style={{ flex: 1 }}>
+                {/* @ts-ignore */}
+                <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 600 }}>{opt.label}</div>
+                {/* @ts-ignore */}
+                <div style={{ color: C.textDim, fontSize: 12, marginTop: 2 }}>{opt.desc}</div>
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ color: 'rgba(241,245,249,0.3)', fontSize: 18 }}>›</div>
+            </div>
+          ))}
+        </div>
+        {/* Logout */}
+        {/* @ts-ignore */}
+        <button onClick={onLogout} style={{ width: '100%', padding: '14px', borderRadius: 14, border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)', color: '#ef4444', fontSize: 15, fontWeight: 700, cursor: 'pointer', transition: 'background 0.2s', fontFamily: FONT }}
+          onMouseEnter={(e: any) => { e.currentTarget.style.background = 'rgba(239,68,68,0.15)'; }}
+          onMouseLeave={(e: any) => { e.currentTarget.style.background = 'rgba(239,68,68,0.08)'; }}>
+          Cerrar sesión
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <ScrollView style={{ flex: 1, padding: 24 }}>
+      <View style={{ alignItems: 'center', marginBottom: 28 }}>
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#1a3a5c', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800' }}>{(name[0] || '?').toUpperCase()}</Text>
+        </View>
+        <Text style={{ color: C.text, fontSize: 20, fontWeight: '800', marginBottom: 4 }}>{name}</Text>
+        {phone ? <Text style={{ color: C.textDim, fontSize: 14, marginBottom: 4 }}>{phone}</Text> : null}
+      </View>
+      {PROFILE_OPTS.map((opt, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 14, marginBottom: 8 }}>
+          <Text style={{ fontSize: 20, marginRight: 14 }}>{opt.emoji}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: C.text, fontSize: 14, fontWeight: '600' }}>{opt.label}</Text>
+            <Text style={{ color: C.textDim, fontSize: 12, marginTop: 2 }}>{opt.desc}</Text>
+          </View>
+        </View>
+      ))}
+      <TouchableOpacity style={{ marginTop: 16, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(239,68,68,0.3)', backgroundColor: 'rgba(239,68,68,0.08)', alignItems: 'center' }}
+        onPress={onLogout}>
+        <Text style={{ color: C.red, fontSize: 15, fontWeight: '700' }}>Cerrar sesión</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+}
+
+
+// ─── Sidebar (220px, fondo #0d1b2e) ──────────────────────────────────────────
+const NAV_ITEMS = [
+  { key: 'chats',    icon: 'chat',     label: 'Chats',          badge: 0 },
+  { key: 'calls',    icon: 'phone',    label: 'Llamadas',        badge: 0 },
+  { key: 'wallet',   icon: 'wallet',   label: 'EGPay',           badge: 0 },
+  { key: 'services', icon: 'services', label: 'Servicios',       badge: 0 },
+  { key: 'fun',      icon: 'fun',      label: 'Entretenimiento', badge: 0 },
+  { key: 'settings', icon: 'settings', label: 'Ajustes',         badge: 0 },
+  { key: 'help',     icon: 'help',     label: 'Ayuda',           badge: 0 },
+];
+
+function Sidebar({ section, setSection, user, balance, unreadTotal }: {
+  section: string;
+  setSection: (s: any) => void;
+  user: any;
+  balance: string;
+  unreadTotal: number;
+}) {
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ width: 220, flexShrink: 0, background: '#0d1b2e', borderRight: `1px solid rgba(255,255,255,0.07)`, display: 'flex', flexDirection: 'column', fontFamily: FONT }}>
         {/* Logo */}
         {/* @ts-ignore */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 18px 16px', borderBottom: `1px solid ${C.border}` }}>
-          <LogoImg size={40} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '20px 18px 16px', borderBottom: 'rgba(255,255,255,0.07) 1px solid' }}>
+          <LogoImg size={36} />
           {/* @ts-ignore */}
-          <div className="egchat-gradient-name" style={{ fontSize: 21, fontWeight: '800', letterSpacing: -0.3 }}>
+          <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.3, background: 'linear-gradient(135deg,#00c8a0,#3b82f6)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
             EGChat
           </div>
         </div>
-
         {/* Nav */}
         {/* @ts-ignore */}
-        <div style={{ flex: 1, padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {NAV.map(item => {
+        <div style={{ flex: 1, padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {NAV_ITEMS.map(item => {
             const active = section === item.key;
+            const showBadge = item.key === 'chats' && unreadTotal > 0;
             return (
               // @ts-ignore
-              <div
-                key={item.key}
-                onClick={() => setSection(item.key)}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 12,
-                  padding: '11px 14px',
-                  borderRadius: 10,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  background: active ? C.bgActive : 'transparent',
-                  borderLeft: active ? '3px solid #00D4AA' : '3px solid transparent',
-                  color: active ? '#fff' : C.textDim,
-                  fontSize: 14,
-                  fontWeight: active ? '700' : '500',
-                }}
-                onMouseEnter={(e: any) => { if (!active) e.currentTarget.style.background = C.bgHover; }}
-                onMouseLeave={(e: any) => { if (!active) e.currentTarget.style.background = 'transparent'; }}
-              >
-                <SvgIcon
-                  d={ICON_PATHS[item.icon]}
-                  size={20}
-                  color={active ? C.accent : (item.key === 'lia' ? C.accentPurple : C.textDim)}
-                />
-                {item.label}
+              <div key={item.key} onClick={() => setSection(item.key)} style={{
+                display: 'flex', alignItems: 'center', gap: 11,
+                padding: '11px 13px', borderRadius: 10, cursor: 'pointer',
+                transition: 'all 0.15s',
+                background: active ? 'rgba(0,200,160,0.18)' : 'transparent',
+                borderLeft: active ? '3px solid #00c8a0' : '3px solid transparent',
+                color: active ? '#f1f5f9' : 'rgba(241,245,249,0.55)',
+                fontSize: 14, fontWeight: active ? 700 : 500,
+              }}
+              onMouseEnter={(e: any) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
+              onMouseLeave={(e: any) => { if (!active) e.currentTarget.style.background = 'transparent'; }}>
+                <SvgIcon d={ICON_PATHS[item.icon] || ICON_PATHS.chat} size={19}
+                  color={active ? '#00c8a0' : 'rgba(241,245,249,0.5)'} />
+                {/* @ts-ignore */}
+                <span style={{ flex: 1 }}>{item.label}</span>
+                {showBadge && (
+                  // @ts-ignore
+                  <div style={{ background: '#ef4444', borderRadius: 10, minWidth: 20, height: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#fff', padding: '0 5px' }}>
+                    {unreadTotal > 99 ? '99+' : unreadTotal}
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
-
-        {/* Usuario + saldo */}
+        {/* Bottom: balance + user */}
         {/* @ts-ignore */}
-        <div style={{ padding: '14px 14px 18px', borderTop: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ padding: '12px 12px 18px', borderTop: 'rgba(255,255,255,0.07) 1px solid', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {/* Balance pill */}
           {/* @ts-ignore */}
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            padding: '9px 14px',
-            borderRadius: 999,
-            background: 'rgba(0,212,170,0.1)',
-            border: `1px solid ${C.borderAccent}`,
-          }}>
-            <SvgIcon d={ICON_PATHS.wallet} size={15} color={C.accent} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 999, background: 'rgba(0,200,160,0.1)', border: '1px solid rgba(0,200,160,0.25)' }}>
+            <SvgIcon d={ICON_PATHS.wallet} size={14} color="#00c8a0" />
             {/* @ts-ignore */}
-            <div style={{ color: C.textDim, fontSize: 12, flex: 1 }}>Saldo</div>
+            <div style={{ color: 'rgba(241,245,249,0.6)', fontSize: 11, flex: 1 }}>Saldo</div>
             {/* @ts-ignore */}
-            <div style={{ color: C.accent, fontSize: 13, fontWeight: '700' }}>{balance}</div>
+            <div style={{ color: '#00c8a0', fontSize: 12, fontWeight: 700 }}>{balance}</div>
           </div>
+          {/* User row */}
           {/* @ts-ignore */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-            <Avatar url={user?.avatar_url} name={user?.full_name} size={32} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '0 4px' }}>
+            <Avatar url={user?.avatar_url} name={user?.full_name} size={30} />
             {/* @ts-ignore */}
-            <div style={{
-              color: C.text, fontSize: 13, fontWeight: '600',
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1,
-            }}>
-              {user?.full_name || 'Usuario'}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {/* @ts-ignore */}
+              <div style={{ color: '#f1f5f9', fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user?.full_name || 'Usuario'}</div>
+              {/* @ts-ignore */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                {/* @ts-ignore */}
+                <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#22c55e', flexShrink: 0 }} />
+                {/* @ts-ignore */}
+                <div style={{ color: 'rgba(241,245,249,0.45)', fontSize: 11 }}>En línea</div>
+              </div>
             </div>
           </div>
         </div>
@@ -1613,46 +1517,146 @@ function Sidebar({
     );
   }
 
-  // Fallback nativo (no se usa en web)
+  // Native fallback
   return (
-    <View style={styles.sidebar}>
-      <View style={styles.sidebarLogo}>
+    <View style={{ width: 220, backgroundColor: '#0d1b2e', borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.07)', flexDirection: 'column' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 18, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)', gap: 10 }}>
         <LogoImg size={32} spin={false} />
-        <Text style={styles.sidebarLogoText}>EGChat</Text>
+        <Text style={{ color: C.text, fontSize: 18, fontWeight: '800' }}>EGChat</Text>
       </View>
-      <View style={styles.sidebarNav}>
-        {NAV.map(item => (
-          <TouchableOpacity
-            key={item.key}
-            style={[styles.navItem, section === item.key && styles.navItemActive]}
-            onPress={() => setSection(item.key)}
-          >
-            <Icon name={item.icon} size={18} color={section === item.key ? C.accent : C.textDim} />
-            <Text style={[styles.navLabel, section === item.key && styles.navLabelActive]}>{item.label}</Text>
+      <View style={{ flex: 1, padding: 10 }}>
+        {NAV_ITEMS.map(item => (
+          <TouchableOpacity key={item.key}
+            style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, paddingVertical: 11, borderRadius: 10, marginBottom: 2, gap: 11, backgroundColor: section === item.key ? 'rgba(0,200,160,0.18)' : 'transparent', borderLeftWidth: 3, borderLeftColor: section === item.key ? '#00c8a0' : 'transparent' }}
+            onPress={() => setSection(item.key)}>
+            <Icon name={item.icon} size={19} color={section === item.key ? '#00c8a0' : 'rgba(241,245,249,0.5)'} />
+            <Text style={{ color: section === item.key ? '#f1f5f9' : 'rgba(241,245,249,0.55)', fontSize: 14, fontWeight: section === item.key ? '700' : '500' }}>{item.label}</Text>
           </TouchableOpacity>
         ))}
       </View>
-      <View style={styles.sidebarBottom}>
-        <View style={styles.sidebarBalanceRow}>
-          <Text style={styles.sidebarBalanceLabel}>Saldo</Text>
-          <Text style={styles.sidebarBalanceVal}>{balance}</Text>
+      <View style={{ padding: 12, paddingBottom: 18, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 10, borderRadius: 999, backgroundColor: 'rgba(0,200,160,0.1)', borderWidth: 1, borderColor: 'rgba(0,200,160,0.25)' }}>
+          <Text style={{ color: 'rgba(241,245,249,0.6)', fontSize: 11 }}>Saldo</Text>
+          <Text style={{ color: '#00c8a0', fontSize: 12, fontWeight: '700' }}>{balance}</Text>
         </View>
-        <View style={styles.sidebarUserRow}>
-          <Avatar url={user?.avatar_url} name={user?.full_name} size={32} />
-          <Text style={styles.sidebarUserName} numberOfLines={1}>
-            {user?.full_name || 'Usuario'}
-          </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <Avatar url={user?.avatar_url} name={user?.full_name} size={30} />
+          <Text style={{ color: C.text, fontSize: 12, fontWeight: '600', flex: 1 }} numberOfLines={1}>{user?.full_name || 'Usuario'}</Text>
         </View>
       </View>
     </View>
   );
 }
 
-// ─── Main App shell (authenticated) ──────────────────────────────────────────
+
+// ─── Calls Section (placeholder) ─────────────────────────────────────────────
+function CallsSection() {
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+        {/* @ts-ignore */}
+        <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Llamadas</div>
+        {/* @ts-ignore */}
+        <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Historial de llamadas recientes</div>
+        {/* @ts-ignore */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: 48, gap: 12 }}>
+          <SvgIcon d={ICON_PATHS.phone} size={48} color={C.textFaint} />
+          {/* @ts-ignore */}
+          <div style={{ color: C.textDim, fontSize: 16, fontFamily: FONT }}>Historial de llamadas disponible en la app</div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: C.textDim, fontSize: 15 }}>Llamadas</Text>
+    </View>
+  );
+}
+
+// ─── Fun / Entertainment placeholder ─────────────────────────────────────────
+function FunSection() {
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+        {/* @ts-ignore */}
+        <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Entretenimiento</div>
+        {/* @ts-ignore */}
+        <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Música, noticias, juegos y más</div>
+        {/* @ts-ignore */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px,1fr))', gap: 16 }}>
+          {[{ emoji: '🎵', name: 'Música' }, { emoji: '📰', name: 'Noticias' }, { emoji: '🎮', name: 'Juegos' }, { emoji: '📺', name: 'TV' }, { emoji: '🎬', name: 'Películas' }, { emoji: '🎤', name: 'Podcasts' }].map(it => (
+            // @ts-ignore
+            <div key={it.name} style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18, padding: '24px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s' }}
+              onMouseEnter={(e: any) => { e.currentTarget.style.transform = 'translateY(-3px)'; }}
+              onMouseLeave={(e: any) => { e.currentTarget.style.transform = ''; }}>
+              {/* @ts-ignore */}
+              <div style={{ fontSize: 36 }}>{it.emoji}</div>
+              {/* @ts-ignore */}
+              <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 600 }}>{it.name}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: C.textDim, fontSize: 15 }}>Entretenimiento</Text>
+    </View>
+  );
+}
+
+// ─── Help Section placeholder ─────────────────────────────────────────────────
+function HelpSection() {
+  if (Platform.OS === 'web') {
+    return (
+      // @ts-ignore
+      <div style={{ flex: 1, overflowY: 'auto', padding: '28px 32px', background: C.main, fontFamily: FONT }}>
+        {/* @ts-ignore */}
+        <div style={{ color: '#f1f5f9', fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Ayuda</div>
+        {/* @ts-ignore */}
+        <div style={{ color: C.textDim, fontSize: 14, marginBottom: 28 }}>Centro de soporte de EGChat</div>
+        {/* @ts-ignore */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {[{ emoji: '📖', title: 'Guía de usuario', desc: 'Aprende a usar EGChat' }, { emoji: '💬', title: 'Chat de soporte', desc: 'Habla con un agente' }, { emoji: 'ℹ️', title: 'Acerca de EGChat', desc: `v2.5.2 · Región CEMAC` }].map((it, i) => (
+            // @ts-ignore
+            <div key={i} style={{ display: 'flex', alignItems: 'center', padding: '16px 20px', background: 'rgba(255,255,255,0.04)', borderRadius: 14, border: '1px solid rgba(255,255,255,0.08)', cursor: 'pointer', gap: 14, transition: 'background 0.15s' }}
+              onMouseEnter={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.07)'}
+              onMouseLeave={(e: any) => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}>
+              {/* @ts-ignore */}
+              <div style={{ fontSize: 24 }}>{it.emoji}</div>
+              {/* @ts-ignore */}
+              <div style={{ flex: 1 }}>
+                {/* @ts-ignore */}
+                <div style={{ color: '#f1f5f9', fontSize: 14, fontWeight: 600 }}>{it.title}</div>
+                {/* @ts-ignore */}
+                <div style={{ color: C.textDim, fontSize: 12, marginTop: 2 }}>{it.desc}</div>
+              </div>
+              {/* @ts-ignore */}
+              <div style={{ color: 'rgba(241,245,249,0.3)', fontSize: 18 }}>›</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: C.textDim, fontSize: 15 }}>Ayuda</Text>
+    </View>
+  );
+}
+
+
+// ─── App Shell (authenticated) ───────────────────────────────────────────────
 function AppShell({ user: initialUser }: { user: any }) {
-  const [section, setSection] = useState<'chats' | 'wallet' | 'lia' | 'services' | 'djangue' | 'miniapps' | 'settings'>('chats');
+  const [section, setSection] = useState<string>('chats');
   const [user, setUser] = useState(initialUser);
   const [balance, setBalance] = useState<string>('—');
+  const [unreadTotal, setUnreadTotal] = useState(0);
 
   useEffect(() => {
     const loadUser = async () => {
@@ -1679,6 +1683,20 @@ function AppShell({ user: initialUser }: { user: any }) {
     return () => clearInterval(iv);
   }, []);
 
+  useEffect(() => {
+    const loadUnread = async () => {
+      try {
+        const list = await chatAPI.getChats();
+        const arr = Array.isArray(list) ? list : [];
+        const total = arr.reduce((s: number, c: any) => s + (c.unread_count || 0), 0);
+        setUnreadTotal(total);
+      } catch {}
+    };
+    loadUnread();
+    const iv = setInterval(loadUnread, 15000);
+    return () => clearInterval(iv);
+  }, []);
+
   const handleLogout = async () => {
     try { await authAPI.logout(); } catch {}
     if (Platform.OS === 'web') {
@@ -1689,43 +1707,45 @@ function AppShell({ user: initialUser }: { user: any }) {
 
   const renderSection = () => {
     switch (section) {
-      case 'chats':
-        return <ChatsSection userId={user?.id || ''} />;
-      case 'wallet':
-        return <WalletSection />;
-      case 'lia':
-        return <LiaSection />;
-      case 'services':
-        return <ServicesSection />;
-      case 'djangue':
-        return <DjangueSection />;
-      case 'miniapps':
-        return <MiniAppsSection />;
-      case 'settings':
-        return <SettingsSection user={user} onLogout={handleLogout} />;
-      default:
-        return null;
+      case 'chats':    return <ChatsSection userId={user?.id || ''} />;
+      case 'calls':    return <CallsSection />;
+      case 'wallet':   return <WalletSection />;
+      case 'services': return <ServicesSection />;
+      case 'fun':      return <FunSection />;
+      case 'settings': return <SettingsSection user={user} onLogout={handleLogout} />;
+      case 'help':     return <HelpSection />;
+      // Legacy keys still supported
+      case 'lia':      return <LiaSection />;
+      case 'djangue':  return <DjangueSection />;
+      case 'miniapps': return <MiniAppsSection />;
+      default:         return <ChatsSection userId={user?.id || ''} />;
     }
   };
 
   return (
-    <View style={styles.shell}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg, minHeight: 600 }}>
       <WebStyle css={GLOBAL_CSS} />
-      <Sidebar section={section} setSection={setSection} user={user} balance={balance} />
-      <View style={styles.mainContent}>
-        {renderSection()}
-      </View>
+      <Sidebar section={section} setSection={setSection} user={user} balance={balance} unreadTotal={unreadTotal} />
+      {Platform.OS === 'web' ? (
+        // @ts-ignore
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+          {renderSection()}
+        </div>
+      ) : (
+        <View style={{ flex: 1, overflow: 'hidden' }}>
+          {renderSection()}
+        </View>
+      )}
     </View>
   );
 }
 
-// ─── Root component ──────────────────────────────────────────────────────────
+// ─── Root ─────────────────────────────────────────────────────────────────────
 export default function WebApp() {
   const router = useRouter();
   const [checking, setChecking] = useState(true);
   const [user, setUser] = useState<any>(null);
 
-  // Redirect on narrow screen
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const check = () => {
@@ -1738,7 +1758,6 @@ export default function WebApp() {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // Check existing session
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -1755,9 +1774,9 @@ export default function WebApp() {
 
   if (checking) {
     return (
-      <View style={styles.loadingScreen}>
+      <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={C.accent} size="large" />
-        <Text style={[styles.textDim, { marginTop: 16 }]}>Cargando EGChat…</Text>
+        <Text style={{ color: C.textDim, fontSize: 15, marginTop: 16 }}>Cargando EGChat…</Text>
       </View>
     );
   }
@@ -1769,943 +1788,3 @@ export default function WebApp() {
   return <AppShell user={user} />;
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
-const styles = StyleSheet.create({
-  loadingScreen: {
-    flex: 1,
-    backgroundColor: C.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textDim: {
-    color: C.textDim,
-    fontSize: 15,
-  },
-  logoFallback: {
-    backgroundColor: C.bgCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  liaFallbackBubble: {
-    backgroundColor: C.accentPurple,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Login
-  loginBg: {
-    flex: 1,
-    backgroundColor: C.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 600,
-  },
-  loginCard: {
-    backgroundColor: 'rgba(22,30,53,0.9)',
-    borderRadius: 24,
-    padding: 40,
-    width: 410,
-    maxWidth: '90%' as any,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 24 },
-    shadowOpacity: 0.45,
-    shadowRadius: 48,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  logoWrap: {
-    marginBottom: 18,
-  },
-  loginTitle: {
-    color: C.text,
-    fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    marginBottom: 6,
-  },
-  loginSubtitle: {
-    color: C.textDim,
-    fontSize: 14,
-    marginBottom: 26,
-  },
-  tabRow: {
-    flexDirection: 'row',
-    backgroundColor: C.bgCard,
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 24,
-    width: '100%',
-  },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 9,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  tabBtnActive: {
-    backgroundColor: C.bgActive,
-    borderWidth: 1,
-    borderColor: C.borderAccent,
-  },
-  tabBtnText: {
-    color: C.textDim,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  tabBtnTextActive: {
-    color: C.text,
-  },
-  loginFooter: {
-    color: C.textFaint,
-    fontSize: 12,
-    marginTop: 22,
-    textAlign: 'center',
-  },
-
-  // Password form
-  pwForm: {
-    width: '100%',
-  },
-  inputLabel: {
-    color: C.textDim,
-    fontSize: 11,
-    fontWeight: '700',
-    marginBottom: 7,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-  },
-  input: {
-    backgroundColor: C.bgCard,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: C.text,
-    fontSize: 15,
-    marginBottom: 14,
-    width: '100%',
-  },
-  phoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  prefixBadge: {
-    backgroundColor: C.bgCard,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    marginRight: 8,
-  },
-  prefixText: {
-    color: C.text,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  phoneInput: {
-    flex: 1,
-    marginBottom: 0,
-  },
-  errorText: {
-    color: C.red,
-    fontSize: 13,
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  loginBtn: {
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: 4,
-    width: '100%',
-    backgroundColor: C.accent,
-  },
-  loginBtnText: {
-    color: '#04121B',
-    fontWeight: '800',
-    fontSize: 16,
-    letterSpacing: 0.3,
-  },
-
-  // QR
-  qrContainer: {
-    alignItems: 'center',
-    width: '100%',
-  },
-  qrBox: {
-    width: 256,
-    height: 256,
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-    overflow: 'hidden',
-  },
-  qrPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  qrSteps: {
-    marginBottom: 16,
-    width: '100%',
-  },
-  qrStep: {
-    color: C.textDim,
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  qrRefreshBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 9,
-    backgroundColor: C.bgCard,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.borderAccent,
-  },
-  qrRefreshText: {
-    color: C.accent,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  // Avatar
-  avatarPlaceholder: {
-    backgroundColor: C.bgActive,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Shell layout
-  shell: {
-    flex: 1,
-    flexDirection: 'row',
-    backgroundColor: C.bg,
-    minHeight: 600,
-  },
-  sidebar: {
-    width: 264,
-    backgroundColor: C.bgSidebar,
-    borderRightWidth: 1,
-    borderRightColor: C.border,
-    flexDirection: 'column',
-  },
-  sidebarLogo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 20,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    gap: 10,
-  },
-  sidebarLogoText: {
-    color: C.text,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  sidebarNav: {
-    flex: 1,
-    paddingTop: 8,
-    paddingHorizontal: 10,
-  },
-  navItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 10,
-    marginBottom: 2,
-    gap: 12,
-  },
-  navItemActive: {
-    backgroundColor: C.bgActive,
-    borderLeftWidth: 3,
-    borderLeftColor: C.accent,
-  },
-  navLabel: {
-    color: C.textDim,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  navLabelActive: {
-    color: '#fff',
-    fontWeight: '700',
-  },
-  sidebarBottom: {
-    padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-  },
-  sidebarBalanceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    backgroundColor: 'rgba(0,212,170,0.1)',
-    borderRadius: 999,
-    padding: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: C.borderAccent,
-  },
-  sidebarBalanceLabel: {
-    color: C.textDim,
-    fontSize: 12,
-  },
-  sidebarBalanceVal: {
-    color: C.accent,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  sidebarUserRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  sidebarUserName: {
-    color: C.text,
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 10,
-    flex: 1,
-  },
-  mainContent: {
-    flex: 1,
-    backgroundColor: C.bg,
-    overflow: 'hidden',
-  },
-
-  // Section shared
-  sectionHeader: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: {
-    color: C.text,
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
-  sectionCount: {
-    color: C.accent,
-    fontSize: 12,
-    fontWeight: '700',
-    backgroundColor: 'rgba(0,212,170,0.12)',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: C.bgCard,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginHorizontal: 14,
-    marginBottom: 10,
-    paddingHorizontal: 12,
-  },
-  searchInput: {
-    flex: 1,
-    color: C.text,
-    fontSize: 13,
-    paddingVertical: 9,
-  },
-  sectionPad: {
-    flex: 1,
-    padding: 28,
-  },
-  subsectionTitle: {
-    color: C.text,
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 14,
-    marginTop: 4,
-  },
-  emptyText: {
-    color: C.textDim,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  chatListEmpty: {
-    alignItems: 'center',
-    marginTop: 48,
-  },
-
-  // Chats
-  chatsLayout: {
-    flex: 1,
-    flexDirection: 'row',
-  },
-  chatListCol: {
-    width: 300,
-    backgroundColor: C.bgPanel,
-    borderRightWidth: 1,
-    borderRightColor: C.border,
-  },
-  chatWindowCol: {
-    flex: 1,
-    backgroundColor: C.bg,
-  },
-  chatItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    paddingHorizontal: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  chatItemActive: {
-    backgroundColor: C.bgActive,
-    borderLeftWidth: 3,
-    borderLeftColor: C.accent,
-  },
-  chatItemInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  chatItemHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 3,
-  },
-  chatItemName: {
-    color: C.text,
-    fontSize: 14,
-    fontWeight: '600',
-    flex: 1,
-  },
-  chatItemTime: {
-    color: C.textFaint,
-    fontSize: 11,
-    marginLeft: 6,
-  },
-  chatItemFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  chatItemLast: {
-    color: C.textDim,
-    fontSize: 12,
-    flex: 1,
-  },
-  unreadBadge: {
-    backgroundColor: C.accent,
-    borderRadius: 10,
-    minWidth: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
-    marginLeft: 6,
-  },
-  unreadText: {
-    color: '#04121B',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  noChatSelected: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  noChatArt: {
-    padding: 22,
-    borderRadius: 32,
-    backgroundColor: C.bgCard,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginBottom: 18,
-  },
-  noChatText: {
-    color: C.text,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  noChatSub: {
-    color: C.textFaint,
-    fontSize: 13,
-    marginTop: 6,
-  },
-
-  // Chat panel
-  chatPanel: {
-    flex: 1,
-    flexDirection: 'column',
-  },
-  chatPanelHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    paddingHorizontal: 20,
-    backgroundColor: C.bgPanel,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
-  },
-  chatPanelName: {
-    color: C.text,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: C.green,
-  },
-  chatPanelSub: {
-    color: C.textDim,
-    fontSize: 12,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  headerActionBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: C.bgCard,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  msgArea: {
-    flex: 1,
-    paddingHorizontal: 20,
-  },
-  msgAreaContent: {
-    paddingVertical: 18,
-  },
-  bubble: {
-    maxWidth: '65%' as any,
-    marginVertical: 3,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 14,
-  },
-  bubbleMine: {
-    alignSelf: 'flex-end',
-    backgroundColor: C.accent,
-    borderBottomRightRadius: 4,
-  },
-  bubbleTheirs: {
-    alignSelf: 'flex-start',
-    backgroundColor: C.bgCard,
-    borderBottomLeftRadius: 4,
-  },
-  bubbleText: {
-    color: C.text,
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  bubbleTime: {
-    color: C.textFaint,
-    fontSize: 10,
-    textAlign: 'right',
-    marginTop: 3,
-  },
-  msgInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    paddingHorizontal: 20,
-    backgroundColor: C.bgPanel,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    gap: 10,
-  },
-  msgInput: {
-    flex: 1,
-    backgroundColor: C.bgCard,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    color: C.text,
-    fontSize: 14,
-    maxHeight: 100,
-  },
-  sendBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: C.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendBtnPurple: {
-    backgroundColor: C.accentPurple,
-  },
-  sendBtnText: {
-    color: '#04121B',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-
-  // Wallet
-  balanceCardFallback: {
-    backgroundColor: C.accentGold,
-    borderRadius: 20,
-    padding: 28,
-    marginBottom: 24,
-  },
-  balanceLabelFallback: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 13,
-    marginBottom: 8,
-    fontWeight: '600',
-  },
-  balanceAmtFallback: {
-    color: '#fff',
-    fontSize: 38,
-    fontWeight: '800',
-  },
-  walletActions: {
-    flexDirection: 'row',
-    gap: 14,
-    marginBottom: 28,
-  },
-  walletActionBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-    backgroundColor: C.accent,
-  },
-  walletActionText: {
-    color: '#fff',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  txRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.bgCard,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  txIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  txInfo: {
-    flex: 1,
-  },
-  txConcept: {
-    color: C.text,
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  txDate: {
-    color: C.textFaint,
-    fontSize: 12,
-  },
-  txAmount: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-
-  // LIA
-  liaLayout: {
-    flex: 1,
-    flexDirection: 'column',
-  },
-  liaBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    paddingHorizontal: 20,
-    backgroundColor: C.accentPurple,
-  },
-  liaAvatarFallback: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  liaName: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  liaTag: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 12,
-    marginTop: 1,
-  },
-  liaMessages: {
-    flex: 1,
-    paddingHorizontal: 24,
-    backgroundColor: C.bg,
-  },
-  liaMessagesContent: {
-    paddingVertical: 18,
-    alignItems: 'flex-start',
-  },
-  liaWelcome: {
-    alignItems: 'center',
-    marginTop: 48,
-    paddingHorizontal: 40,
-  },
-  liaWelcomeTitle: {
-    color: C.text,
-    fontSize: 18,
-    fontWeight: '700',
-    marginTop: 16,
-  },
-  liaWelcomeText: {
-    color: C.textDim,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 21,
-  },
-  liaMsgWrap: {
-    maxWidth: '70%' as any,
-    marginVertical: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
-    minHeight: 36,
-    justifyContent: 'center',
-  },
-  liaMsgUser: {
-    alignSelf: 'flex-end',
-    backgroundColor: C.bgActive,
-    borderBottomRightRadius: 4,
-  },
-  liaMsgAssistant: {
-    alignSelf: 'flex-start',
-    backgroundColor: C.accentPurple,
-    borderBottomLeftRadius: 4,
-  },
-  liaMsgText: {
-    color: C.text,
-    fontSize: 14,
-    lineHeight: 21,
-  },
-
-  // Services
-  servicesWrap: {
-    alignItems: 'flex-start',
-  },
-  servicesTitle: {
-    color: C.text,
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  servicesSubtitle: {
-    color: C.textDim,
-    fontSize: 14,
-    marginTop: 4,
-    marginBottom: 24,
-  },
-  servicesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-    width: '100%',
-  },
-  serviceCard: {
-    backgroundColor: C.bgCard,
-    borderRadius: 18,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: C.border,
-    width: 220,
-    minWidth: 200,
-  },
-  serviceCardName: {
-    color: C.text,
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 6,
-  },
-  serviceCardDesc: {
-    color: C.textDim,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-
-  // Settings
-  settingsWrap: {
-    alignItems: 'stretch',
-  },
-  profileCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.bgCard,
-    borderRadius: 18,
-    padding: 22,
-    marginBottom: 28,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  profileName: {
-    color: C.text,
-    fontSize: 22,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  profilePhone: {
-    color: C.textDim,
-    fontSize: 14,
-    marginBottom: 10,
-  },
-  profileBadge: {
-    backgroundColor: 'rgba(0,212,170,0.12)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: C.borderAccent,
-  },
-  profileBadgeText: {
-    color: C.accent,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  settingsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-    width: '100%',
-  },
-  settingsCardWrap: {
-    width: '48%' as any,
-    minWidth: 280,
-    flexGrow: 1,
-  },
-  settingsCard: {
-    backgroundColor: C.bgCard,
-    borderRadius: 18,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: C.border,
-    position: 'relative',
-    minHeight: 130,
-  },
-  settingsCardOpen: {
-    borderColor: C.borderAccent,
-    backgroundColor: C.bgHover,
-  },
-  settingsCardIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  settingsCardTitle: {
-    color: C.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  settingsCardDesc: {
-    color: C.textDim,
-    fontSize: 13,
-    lineHeight: 19,
-  },
-  settingsCardChevron: {
-    position: 'absolute',
-    top: 20,
-    right: 18,
-    color: C.textFaint,
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  settingsRows: {
-    marginTop: 4,
-    backgroundColor: C.bgPanel,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: C.border,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-  },
-  settingsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
-  },
-  settingsRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-  },
-  settingsRowLabel: {
-    color: C.text,
-    fontSize: 14,
-    flex: 1,
-  },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(248,113,113,0.08)',
-    borderRadius: 12,
-    paddingVertical: 13,
-    marginTop: 28,
-    borderWidth: 1,
-    borderColor: 'rgba(248,113,113,0.2)',
-  },
-  logoutBtnText: {
-    color: C.red,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  appFooter: {
-    alignItems: 'center',
-    marginTop: 22,
-  },
-  appFooterText: {
-    color: C.textFaint,
-    fontSize: 12,
-  },
-});
