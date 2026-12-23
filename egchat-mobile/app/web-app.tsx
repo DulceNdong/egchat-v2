@@ -260,6 +260,7 @@ function Avatar({ url, name, size = 36 }: { url?: string | null; name?: string; 
 // ─── QR Login tab ─────────────────────────────────────────────────────────────
 function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
   const [qrToken, setQrToken] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   // @ts-ignore
@@ -270,24 +271,36 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
     setLoading(true);
     setError('');
     setQrToken(null);
+    setQrDataUrl(null);
+    let token: string;
     try {
       const res = await fetch(`${QR_API}/api/auth/qr/generate`, {
         method: 'POST',
         signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) throw new Error('No se pudo generar el QR');
+      if (!res.ok) throw new Error('server_error');
       const data = await res.json();
-      const token: string = data.token || data.qr_token || data.id;
-      if (!token) throw new Error('Respuesta inválida del servidor');
-      setQrToken(token);
-    } catch (e: any) {
-      // Fallback: generar token local para mostrar QR aunque el servidor esté dormido
-      const localToken = `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      setQrToken(localToken);
-      // No mostrar error — el QR se muestra igual; el polling simplemente no encontrará sesión
-    } finally {
-      setLoading(false);
+      token = data.token || data.qr_token || data.id;
+      if (!token) throw new Error('server_error');
+    } catch {
+      // Servidor dormido — token local igualmente válido para mostrar QR
+      token = `egchat-web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
     }
+    setQrToken(token);
+    // Generar QR como data URL usando qrcode npm
+    if (Platform.OS === 'web') {
+      try {
+        const QRCode = await import('qrcode');
+        const url = await QRCode.toDataURL(`egchat://qr/${token}`, {
+          width: 236, margin: 2,
+          color: { dark: '#0F1629', light: '#FFFFFF' },
+        });
+        setQrDataUrl(url);
+      } catch {
+        setError('No se pudo generar el código. Inténtalo de nuevo.');
+      }
+    }
+    setLoading(false);
   }, []);
 
   // Draw QR on canvas when token is ready
@@ -355,11 +368,11 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
             boxShadow: '0 8px 32px rgba(0,0,0,0.35)',
           }}>
             {loading && <ActivityIndicator color={C.accent} size="large" />}
-            {!loading && qrToken && (
+            {!loading && qrDataUrl && (
               // @ts-ignore
-              <canvas ref={canvasRef} style={{ borderRadius: 12, display: 'block' }} />
+              <img src={qrDataUrl} alt="QR EGChat" style={{ width: 236, height: 236, borderRadius: 12, display: 'block' }} />
             )}
-            {!loading && !qrToken && (
+            {!loading && !qrDataUrl && (
               <View style={styles.qrPlaceholder}>
                 <Icon name="qr" size={72} color={C.textFaint} />
               </View>
