@@ -18,6 +18,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { authAPI, chatAPI, walletAPI, liaAPI, getToken } from '../src/api';
+// QRCode — importación estática para que Expo web lo empaquete correctamente
+import QRCodeLib from 'qrcode';
 import { maxDigitos, nacionalLimpia, nacionalValida } from '../src/utils/phonePlan';
 
 // ─── Paleta (suave y moderna) ────────────────────────────────────────────────
@@ -290,8 +292,7 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
     // Generar QR como data URL usando qrcode npm
     if (Platform.OS === 'web') {
       try {
-        const QRCode = await import('qrcode');
-        const url = await QRCode.toDataURL(`egchat://qr/${token}`, {
+        const url = await QRCodeLib.toDataURL(`egchat://qr/${token}`, {
           width: 236, margin: 2,
           color: { dark: '#0F1629', light: '#FFFFFF' },
         });
