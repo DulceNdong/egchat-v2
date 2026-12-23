@@ -293,16 +293,27 @@ function QRTab({ onLogin }: { onLogin: (user: any, token: string) => void }) {
   // Draw QR on canvas when token is ready
   useEffect(() => {
     if (!qrToken || Platform.OS !== 'web') return;
-    const draw = () => {
-      if (canvasRef.current && (window as any).QRCode) {
-        (window as any).QRCode.toCanvas(
-          canvasRef.current,
-          `egchat://qr/${qrToken}`,
-          { width: 236, margin: 2, color: { dark: '#0F1629', light: '#FFFFFF' } },
-          () => {},
-        );
-      } else {
-        setTimeout(draw, 300);
+    const draw = async () => {
+      try {
+        // Intentar con qrcode npm (siempre disponible en el bundle)
+        const QRCode = await import('qrcode');
+        const canvas = canvasRef.current;
+        if (canvas) {
+          await QRCode.toCanvas(canvas, `egchat://qr/${qrToken}`, {
+            width: 236, margin: 2,
+            color: { dark: '#0F1629', light: '#FFFFFF' },
+          });
+        }
+      } catch {
+        // Fallback: window.QRCode si está disponible
+        if (canvasRef.current && (window as any).QRCode) {
+          (window as any).QRCode.toCanvas(
+            canvasRef.current,
+            `egchat://qr/${qrToken}`,
+            { width: 236, margin: 2, color: { dark: '#0F1629', light: '#FFFFFF' } },
+            () => {},
+          );
+        }
       }
     };
     draw();
