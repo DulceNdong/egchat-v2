@@ -733,7 +733,9 @@ export const reportAPI = {
 export const callAPI = {
   offer: (data: { callId: string; offer: object; targetUserId: string; type: string; groupId?: string; chatId?: string }) =>
     post<{ ok: boolean; idempotent?: boolean }>('/api/call/offer', data),
-  answer: (data: { callId: string; answer: object }) =>
+  // `null` es un ACK temprano: detiene el timbre remoto antes de que cámara y
+  // micrófono terminen de generar el SDP de una videollamada.
+  answer: (data: { callId: string; answer: object | null }) =>
     post<{ ok: boolean; idempotent?: boolean }>('/api/call/answer', data),
   get:    (callId: string) => get<any>(`/api/call/${callId}`),
   end:    (callId: string, reason?: string) =>

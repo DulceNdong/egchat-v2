@@ -121,6 +121,15 @@ class EGChatFirebaseMessagingService : FirebaseMessagingService() {
     val data = message.data
     if (data["notificationType"] == "incoming_call" && !data["callId"].isNullOrBlank()) {
       EGChatCallNotifier.showIncomingCall(this, data)
+      return
+    }
+    // La aceptación/finalización también llega por FCM cuando la app está
+    // suspendida. Sin esta limpieza, la notificación entrante seguía sonando
+    // aunque el otro teléfono ya hubiera contestado o colgado.
+    if (data["notificationType"] in setOf(
+        "call_answered", "call_ended", "call_rejected", "call_cancelled", "call_missed"
+      ) && !data["callId"].isNullOrBlank()) {
+      EGChatCallNotifier.clear(this, data["callId"]!!)
     }
   }
 

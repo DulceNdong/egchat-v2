@@ -52,6 +52,33 @@
         <data android:scheme="exp+egchat-frontend"/>
       </intent-filter>
     </activity>
+    <!--
+      Las llamadas llegan como FCM data-only de prioridad alta.  Sin declarar
+      explícitamente este servicio Android entrega el mensaje al SDK por
+      defecto, pero nunca ejecuta EGChatFirebaseMessagingService: por eso no
+      se mostraba el aviso de contestar con la aplicación en segundo plano.
+    -->
+    <service
+      android:name=".EGChatFirebaseMessagingService"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+    <receiver
+      android:name=".EGChatCallActionReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="com.egchat.app.CALL_ACTION" />
+      </intent-filter>
+    </receiver>
+    <activity
+      android:name=".EGChatIncomingCallActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleTop"
+      android:showWhenLocked="true"
+      android:turnScreenOn="true" />
     <uses-library android:name="org.apache.http.legacy" android:required="false"/>
   </application>
 </manifest>
