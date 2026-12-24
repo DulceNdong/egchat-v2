@@ -945,6 +945,16 @@ export class CallManager {
     const role = this._session.role;
     callAPI.get(this._session.callId).then(async (s) => {
       if (!s || s.ended) { this.endCall(); return; }
+      // El callee confirma la aceptación antes de abrir cámara/micrófono. En
+      // vídeo puede tardar varios segundos en producir el SDP answer; esperar
+      // a ese SDP mantenía el tono del Android llamante activo aunque iOS ya
+      // hubiera contestado. Parar solo el tono aquí, sin marcar el answer como
+      // aplicado: el polling continúa y aplicará el SDP real al llegar.
+      if (role === 'caller' && s.status === 'accepted' && !this._answerApplied) {
+        stopDialingTone();
+        this._stopCallTimeout();
+        if (this._commState === 'calling') this._setCommState('connecting');
+      }
       if (role === 'caller' && !this._answerApplied && s.answer) {
         const sigState = this._pc?.signalingState;
         console.log(`[CallManager] _forcePoll: sigState=${sigState}, hasAnswer=${!!s.answer}`);
@@ -1389,6 +1399,13 @@ export class CallManager {
 
         // ── Caller: Answer inicial + ICE del callee ──────────────
         if (role === 'caller') {
+          // ACK temprano: accepted puede llegar antes del answer WebRTC. No
+          // cortar el polling, únicamente detener el timbre del llamante.
+          if (!this._answerApplied && s.status === 'accepted') {
+            stopDialingTone();
+            this._stopCallTimeout();
+            if (this._commState === 'calling') this._setCommState('connecting');
+          }
           if (!this._answerApplied && s.answer) {
             // Modo señalización (web o builds sin WebRTC nativo): no existe
             // this._pc ni NativeRTC, así que aplicar el answer por esa vía es
