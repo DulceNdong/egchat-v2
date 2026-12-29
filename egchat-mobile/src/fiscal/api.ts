@@ -8,9 +8,16 @@ import type {
   AuditoriaEntry,
 } from './types';
 
+const PRODUCTION_API_URL = 'https://egchat-api-xlxj.onrender.com';
+
 const BASE = (() => {
-  const url = (process.env.EXPO_PUBLIC_API_URL || '').trim();
-  return (url || 'https://egchat-api-xlxj.onrender.com').replace(/\/$/, '');
+  const url = (process.env.EXPO_PUBLIC_API_URL || '').trim().replace(/\/$/, '');
+  // Una OTA publicada desde el Mac puede llevar localhost incrustado
+  // (.env.local). En el teléfono localhost es el propio dispositivo y
+  // las llamadas fiscales nunca alcanzan el backend (candados silentes).
+  const pointsToLocalMachine = /^https?:\/\/(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0)(?::\d+)?(?:\/|$)/i.test(url);
+  if (!url || (!__DEV__ && pointsToLocalMachine)) return PRODUCTION_API_URL;
+  return url;
 })();
 
 async function fiscalFetch<T>(path: string, opts: RequestInit = {}): Promise<T> {
