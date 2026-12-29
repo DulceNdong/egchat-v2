@@ -156,7 +156,8 @@ export default function BusinessDashboard() {
     return (
       <View style={s.loadWrap}>
         <Animated.Image
-          source={require('../../assets/icon.png')}
+          source={require('../../assets/logo-transparent.png')}
+          resizeMode="contain"
           style={[s.loadLogo, { transform: [{ rotate }] }]}
         />
         <Text style={s.loadText}>Cargando panel...</Text>
@@ -174,7 +175,8 @@ export default function BusinessDashboard() {
 
         {/* Logo giratorio */}
         <Animated.Image
-          source={require('../../assets/icon.png')}
+          source={require('../../assets/logo-transparent.png')}
+          resizeMode="contain"
           style={[s.headerLogo, { transform: [{ rotate }] }]}
         />
 

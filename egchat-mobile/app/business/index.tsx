@@ -192,7 +192,7 @@ export default function BusinessIndex() {
           <TouchableOpacity onPress={() => router.back()} style={s.backBtn}>
             <Ionicons name="chevron-back" size={20} color="white" />
           </TouchableOpacity>
-          <Animated.Image source={require('../../assets/icon.png')} style={[s.headerLogo, { transform: [{ rotate }] }]} />
+          <Animated.Image source={require('../../assets/logo-transparent.png')} resizeMode="contain" style={[s.headerLogo, { transform: [{ rotate }] }]} />
           <Text style={s.headerTitle}>EGChat Business</Text>
           <TouchableOpacity style={s.addBtn} onPress={() => router.push('/business/register' as any)}>
             <Ionicons name="add" size={22} color="white" />
@@ -233,6 +233,7 @@ export default function BusinessIndex() {
         </View>
       ) : tab === 'directory' ? (
         <FlatList
+          key="directory"
           data={filtered}
           renderItem={renderDirCard}
           keyExtractor={i => i.id}
@@ -251,6 +252,7 @@ export default function BusinessIndex() {
         />
       ) : (
         <FlatList
+          key="mine"
           data={myCompanies}
           renderItem={renderMyCard}
           keyExtractor={i => i.id}
