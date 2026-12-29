@@ -127,6 +127,10 @@ export const authAPI = {
   sendSMS: (phone: string, message: string) => post<{success:boolean; message?:string}>('/auth/send-notification', { phone, message }),
   resetPassword: (phone: string, code: string, newPassword: string) =>
     post<{success:boolean; message?:string}>('/auth/reset-password', { phone, code, newPassword }),
+  // Vinculación de una sesión nueva desde un dispositivo que ya inició sesión.
+  createQrLogin: () => post<{sessionId:string; qrData:string; expiresIn:number}>('/auth/qr-create', {}),
+  confirmQrLogin: (sessionId: string) => post<{ok:boolean; message?:string}>('/auth/qr-confirm', { sessionId }),
+  getQrLoginStatus: (sessionId: string) => get<{status:'pending'|'confirmed'|'expired'; token?:string; user?:any}>(`/auth/qr-status/${encodeURIComponent(sessionId)}`),
   getToken,
   setToken,
   clearToken,

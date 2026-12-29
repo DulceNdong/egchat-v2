@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { authAPI } from './api';
-import { MessageCircle, CreditCard, Bot, UserPlus, LogIn } from 'lucide-react';
+import { MessageCircle, CreditCard, Bot, UserPlus, LogIn, QrCode, Smartphone } from 'lucide-react';
 import { AvatarCropModal } from './AvatarCropModal';
+import { QRCodeSVG } from 'qrcode.react';
 
 // Usar la misma base URL que el authAPI
 const _apiUrl = (import.meta as any).env?.VITE_API_URL || '';
@@ -48,7 +49,7 @@ const getCountryFlag = (countryCode: string) => {
 interface Props { onAuth:(user:any)=>void }
 
 export default function AuthScreen({onAuth}:Props) {
-  const [sc, setSc] = useState<'welcome'|'login'|'reg'|'recover'>('welcome');
+  const [sc, setSc] = useState<'welcome'|'login'|'reg'|'recover'|'qr'>('welcome');
   const [countryCode, setCountryCode] = useState('+240');
   const [phone, setPhone] = useState('');
   const [pass, setPass] = useState('');
@@ -61,6 +62,9 @@ export default function AuthScreen({onAuth}:Props) {
   const [err, setErr] = useState('');
   const [step, setStep] = useState(1);
   const [serverReady, setServerReady] = useState(false);
+  const [qrLogin, setQrLogin] = useState<{sessionId:string; qrData:string; expiresIn:number} | null>(null);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrError, setQrError] = useState('');
   // Recuperación de cuenta
   const [recoverStep, setRecoverStep] = useState<1|2|3>(1);
   const [recoverCode, setRecoverCode] = useState('');
@@ -81,6 +85,48 @@ export default function AuthScreen({onAuth}:Props) {
     };
     wake();
   }, []);
+
+  // El QR pertenece a una sola sesión y solo sirve cinco minutos. El equipo que
+  // muestra esta pantalla espera la confirmación del teléfono ya vinculado.
+  React.useEffect(() => {
+    if (sc !== 'qr') return;
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+    const createSession = async () => {
+      setQrLoading(true);
+      setQrError('');
+      setQrLogin(null);
+      try {
+        const session = await authAPI.createQrLogin();
+        if (cancelled) return;
+        setQrLogin(session);
+        pollTimer = setInterval(async () => {
+          try {
+            const result = await authAPI.getQrLoginStatus(session.sessionId);
+            if (cancelled || result.status === 'pending') return;
+            if (result.status === 'confirmed' && result.token && result.user) {
+              clearInterval(pollTimer);
+              authAPI.setToken(result.token);
+              onAuth(result.user);
+              return;
+            }
+            clearInterval(pollTimer);
+            setQrError('El código QR expiró. Genera uno nuevo para continuar.');
+          } catch {
+            // El siguiente intento cubre cortes breves de red sin cerrar el flujo.
+          }
+        }, 2000);
+      } catch (e:any) {
+        if (!cancelled) setQrError(e?.message || 'No se pudo generar el código QR. Inténtalo de nuevo.');
+      } finally {
+        if (!cancelled) setQrLoading(false);
+      }
+    };
+
+    createSession();
+    return () => { cancelled = true; if (pollTimer) clearInterval(pollTimer); };
+  }, [sc, onAuth]);
 
   const selCountry = COUNTRIES.find(c=>c.phone===countryCode) || COUNTRIES[0];
   const initials = name.trim().split(' ').filter(Boolean).map((w:string)=>w[0].toUpperCase()).slice(0,2).join('');
@@ -237,10 +283,33 @@ export default function AuthScreen({onAuth}:Props) {
         </button>
         <button onClick={()=>setSc('login')} style={{...btnO,borderRadius:'14px',padding:'15px',fontSize:'16px',fontWeight:'600',border:'2px solid #E5E7EB',transition:'all 0.2s ease',display:'flex',alignItems:'center',justifyContent:'center',gap:'8px'}}>
           <LogIn size={18}/>
-          {serverReady ? 'Ya tengo cuenta' : '⏳ Cargando...'}
+          {serverReady ? 'Entrar con mi número' : '⏳ Cargando...'}
+        </button>
+        <button onClick={()=>setSc('qr')} style={{background:'transparent',border:'none',color:'#168a63',fontSize:'14px',fontWeight:'700',cursor:'pointer',padding:'8px',display:'flex',alignItems:'center',justifyContent:'center',gap:'8px'}}>
+          <QrCode size={18}/>
+          Vincular cuenta con QR
         </button>
         <p style={{fontSize:'11px',color:'#9CA3AF',textAlign:'center',margin:'8px 0 0',fontWeight:'500'}}>v2.5.1 | Guinea Ecuatorial</p>
       </div>
+    </div>
+  );
+
+  if(sc==='qr') return (
+    <div style={{minHeight:'100dvh',background:BG,display:'flex',flexDirection:'column',alignItems:'center',maxWidth:'420px',margin:'0 auto',padding:'32px 20px 28px',boxSizing:'border-box'} as any}>
+      <button onClick={()=>setSc('welcome')} style={{alignSelf:'flex-start',background:'none',border:'none',color:'#374151',cursor:'pointer',display:'flex',alignItems:'center',gap:'6px',fontSize:'14px',fontWeight:'600',padding:'8px'}}>← Volver</button>
+      <div style={{flex:1,width:'100%',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',textAlign:'center'}}>
+        <div style={{width:'68px',height:'68px',borderRadius:'20px',background:'#eafaf1',display:'flex',alignItems:'center',justifyContent:'center',color:'#16a36a',marginBottom:'18px'}}><Smartphone size={32}/></div>
+        <h2 style={{fontSize:'22px',fontWeight:'800',color:'#111827',margin:'0 0 8px'}}>Vincular con QR</h2>
+        <p style={{fontSize:'14px',lineHeight:1.5,color:'#6B7280',margin:'0 0 22px',maxWidth:'320px'}}>En tu móvil, abre EGCHAT, pulsa <strong>Escanear QR</strong> y apunta a este código.</p>
+        <div style={{background:'#fff',borderRadius:'20px',padding:'18px',boxShadow:'0 12px 30px rgba(0,0,0,0.10)',border:'1px solid #edf0ee',minHeight:'228px',minWidth:'228px',display:'flex',alignItems:'center',justifyContent:'center'}}>
+          {qrLoading && <div style={{color:'#6B7280',fontSize:'14px'}}>Generando código seguro…</div>}
+          {!qrLoading && qrLogin && <QRCodeSVG value={qrLogin.qrData} size={210} level="M" includeMargin />}
+          {!qrLoading && qrError && <div style={{color:'#dc2626',fontSize:'14px',maxWidth:'210px',lineHeight:1.45}}>{qrError}</div>}
+        </div>
+        <p style={{fontSize:'12px',color:'#9CA3AF',margin:'18px 0 0'}}>El código caduca en 5 minutos y solo puede usarse una vez.</p>
+        {qrError && <button onClick={()=>setSc('welcome')} style={{...btnO,width:'auto',marginTop:'14px',padding:'10px 16px'}}>Volver a intentarlo</button>}
+      </div>
+      <button onClick={()=>setSc('login')} style={{background:'none',border:'none',color:'#168a63',fontSize:'14px',fontWeight:'700',cursor:'pointer',padding:'10px'}}>Prefiero entrar con mi número</button>
     </div>
   );
 

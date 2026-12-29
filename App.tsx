@@ -10549,6 +10549,15 @@ const App: React.FC = () => {
             console.log('[QR] Escaneado:', trimmed);
 
             try {
+              // ── 0. VINCULACIÓN DE SESIÓN (QR mostrado en otro dispositivo) ──
+              if (trimmed.startsWith('egchat://qr-login/')) {
+                const sessionId = trimmed.replace('egchat://qr-login/', '').split(/[?#/]/)[0];
+                if (!sessionId) throw new Error('Código QR de vinculación inválido');
+                await authAPI.confirmQrLogin(sessionId);
+                showToast('✅ Cuenta vinculada. Ya puedes volver al otro dispositivo.', 'success');
+                return;
+              }
+
               // ── 1. PAGO EGCHAT (egchat://pay?to=...&amount=...) ──────────
               if (trimmed.startsWith('egchat://pay') || trimmed.includes('egchat_pay')) {
                 const url = new URL(trimmed.replace('egchat://', 'https://'));
