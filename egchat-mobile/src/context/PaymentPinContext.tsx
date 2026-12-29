@@ -9,6 +9,7 @@ import { authAPI } from '../api';
 import { PinInputModal } from '../components/ui/PinInputModal';
 import { SetupPinModal } from '../components/ui/SetupPinModal';
 import { t as tr } from '../translations';
+import { MONEY_TRANSACTIONS_ENABLED, assertMoneyOperationAllowed } from '../config/walletConfig';
 
 interface PaymentPinValue {
   /**
@@ -24,6 +25,19 @@ export const usePaymentPin = (): PaymentPinValue => {
   const ctx = useContext(PaymentPinContext);
   if (!ctx) throw new Error('usePaymentPin debe usarse dentro de PaymentPinProvider');
   return ctx;
+};
+
+export const verifyPaymentPin = async (pin: string) => {
+  const verified = await authAPI.verifyPin(pin);
+  if (!verified?.valid) {
+    const error = new Error(verified?.message || tr('chtPinIncorrect')) as Error & {
+      status?: number;
+      pinInvalid?: boolean;
+    };
+    error.status = 403;
+    error.pinInvalid = true;
+    throw error;
+  }
 };
 
 interface Pending {
@@ -84,11 +98,21 @@ export const PaymentPinProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setLoading(true);
     setPinError(undefined);
     try {
+      if (!MONEY_TRANSACTIONS_ENABLED) {
+        await verifyPaymentPin(pin);
+        assertMoneyOperationAllowed();
+      }
       const result = await pending.exec(pin);
       finish(result);
     } catch (e: any) {
       const msg = String(e?.message || '');
       const pinFailure = e?.status === 403 && /pin/i.test(msg);
+      if (e?.pinInvalid && !setupVisible) {
+        setLoading(false);
+        setPinError(msg);
+        setAttempt(a => a + 1);
+        return;
+      }
       if (pinFailure && !setupVisible && /incorrect/i.test(msg)) {
         // PIN equivocado: el modal sigue abierto, avisa y deja reescribirlo.
         setLoading(false);

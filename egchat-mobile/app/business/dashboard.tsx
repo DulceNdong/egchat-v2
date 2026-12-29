@@ -37,6 +37,7 @@ interface DashboardData {
   recentOperations: Array<{
     id: string;
     operation_type: string;
+    type?: string;
     amount: string;
     currency: string;
     created_at: string;

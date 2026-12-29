@@ -51,6 +51,9 @@ const STR: Record<LangCode, Record<string, string>> = {
     grpActionFailed: 'No se pudo completar la acción', grpLeaveConfirm: '¿Seguro que quieres salir de este grupo?',
     grpCreated: 'Creado el', grpResults: 'resultados',
     grpAudioCall: 'Llamada', grpVideoCall: 'Vídeo', grpMessages: 'Mensajes',
+    grpChatActions: 'ACCIONES DEL CHAT', grpMute: 'Silenciar notificaciones', grpUnmute: 'Reactivar notificaciones',
+    grpSearchChat: 'Buscar en el chat', grpStarred: 'Mensajes destacados', grpMedia: 'Multimedia, enlaces y docs',
+    grpExport: 'Exportar chat', grpClear: 'Vaciar chat', grpClearConfirm: '¿Vaciar todos los mensajes de este chat?', grpCancel: 'Cancelar',
   },
   fr: {
     grpInfoTitle: 'Infos du groupe', grpGroupBadge: 'GROUPE', grpDjangueBadge: 'DJANGUE',
@@ -78,6 +81,9 @@ const STR: Record<LangCode, Record<string, string>> = {
     grpActionFailed: 'Action impossible', grpLeaveConfirm: 'Quitter ce groupe ?',
     grpCreated: 'Créé le', grpResults: 'résultats',
     grpAudioCall: 'Appel', grpVideoCall: 'Vidéo', grpMessages: 'Messages',
+    grpChatActions: 'ACTIONS DE LA DISCUSSION', grpMute: 'Couper les notifications', grpUnmute: 'Réactiver les notifications',
+    grpSearchChat: 'Rechercher dans la discussion', grpStarred: 'Messages favoris', grpMedia: 'Médias, liens et docs',
+    grpExport: 'Exporter la discussion', grpClear: 'Vider la discussion', grpClearConfirm: 'Vider tous les messages de cette discussion ?', grpCancel: 'Annuler',
   },
   en: {
     grpInfoTitle: 'Group info', grpGroupBadge: 'GROUP', grpDjangueBadge: 'DJANGUE',
@@ -105,6 +111,9 @@ const STR: Record<LangCode, Record<string, string>> = {
     grpActionFailed: 'Could not complete the action', grpLeaveConfirm: 'Leave this group?',
     grpCreated: 'Created on', grpResults: 'results',
     grpAudioCall: 'Call', grpVideoCall: 'Video', grpMessages: 'Messages',
+    grpChatActions: 'CHAT ACTIONS', grpMute: 'Mute notifications', grpUnmute: 'Unmute notifications',
+    grpSearchChat: 'Search in chat', grpStarred: 'Starred messages', grpMedia: 'Media, links and docs',
+    grpExport: 'Export chat', grpClear: 'Clear chat', grpClearConfirm: 'Clear all messages in this chat?', grpCancel: 'Cancel',
   },
   pt: {
     grpInfoTitle: 'Info do grupo', grpGroupBadge: 'GRUPO', grpDjangueBadge: 'DJANGUE',
@@ -132,6 +141,9 @@ const STR: Record<LangCode, Record<string, string>> = {
     grpActionFailed: 'Não foi possível concluir a ação', grpLeaveConfirm: 'Sair deste grupo?',
     grpCreated: 'Criado em', grpResults: 'resultados',
     grpAudioCall: 'Chamada', grpVideoCall: 'Vídeo', grpMessages: 'Mensagens',
+    grpChatActions: 'AÇÕES DA CONVERSA', grpMute: 'Silenciar notificações', grpUnmute: 'Reativar notificações',
+    grpSearchChat: 'Pesquisar na conversa', grpStarred: 'Mensagens favoritas', grpMedia: 'Mídia, links e docs',
+    grpExport: 'Exportar conversa', grpClear: 'Limpar conversa', grpClearConfirm: 'Limpar todas as mensagens desta conversa?', grpCancel: 'Cancelar',
   },
 };
 
@@ -305,6 +317,46 @@ const Ico = {
       <Path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
     </Svg>
   ),
+  bell: (c: string, s = 20) => (
+    <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+      <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
+    </Svg>
+  ),
+  bellOff: (c: string, s = 20) => (
+    <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M13.73 21a2 2 0 0 1-3.46 0" />
+      <Path d="M18.63 13A17.89 17.89 0 0 1 18 8" />
+      <Path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14" />
+      <Path d="M18 8a6 6 0 0 0-9.33-5" />
+      <Line x1="1" y1="1" x2="23" y2="23" />
+    </Svg>
+  ),
+  star: (c: string, s = 20) => (
+    <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+    </Svg>
+  ),
+  image: (c: string, s = 20) => (
+    <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+      <Circle cx="8.5" cy="8.5" r="1.5" />
+      <Polyline points="21 15 16 10 5 21" />
+    </Svg>
+  ),
+  download: (c: string, s = 20) => (
+    <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <Polyline points="7 10 12 15 17 10" />
+      <Line x1="12" y1="15" x2="12" y2="3" />
+    </Svg>
+  ),
+  trash: (c: string, s = 20) => (
+    <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Polyline points="3 6 5 6 21 6" />
+      <Path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </Svg>
+  ),
 };
 
 interface Props {
@@ -316,9 +368,16 @@ interface Props {
   onAvatarUpdated?: (url: string) => void;
   onAudioCall?: () => void;
   onVideoCall?: () => void;
+  isMuted?: boolean;
+  onToggleMute?: () => void | Promise<void>;
+  onSearch?: () => void;
+  onStarred?: () => void;
+  onMedia?: () => void;
+  onExportChat?: () => void;
+  onClearChat?: () => void;
 }
 
-export function GroupInfoModal({ visible, chat, currentUserId, onClose, onLeft, onAvatarUpdated, onAudioCall, onVideoCall }: Props) {
+export function GroupInfoModal({ visible, chat, currentUserId, onClose, onLeft, onAvatarUpdated, onAudioCall, onVideoCall, isMuted, onToggleMute, onSearch, onStarred, onMedia, onExportChat, onClearChat }: Props) {
   const { t, language } = useTranslation();
   const lang: LangCode = (['es', 'fr', 'en', 'pt'].includes(language) ? language : 'es') as LangCode;
   const tt = useCallback((k: string) => STR[lang][k] || STR.es[k] || k, [lang]);
@@ -967,6 +1026,48 @@ export function GroupInfoModal({ visible, chat, currentUserId, onClose, onLeft, 
     );
   };
 
+  const renderChatActions = () => {
+    const accent = isDjangue ? DJ_GRADIENT[1] : '#00C8A0';
+    const rows: { key: string; icon: React.ReactNode; label: string; onPress: () => void; destructive?: boolean }[] = [];
+    if (onToggleMute) {
+      rows.push({
+        key: 'mute', label: isMuted ? tt('grpUnmute') : tt('grpMute'),
+        icon: isMuted ? Ico.bellOff(accent) : Ico.bell(accent),
+        onPress: () => { onToggleMute(); },
+      });
+    }
+    if (onSearch) rows.push({ key: 'search', label: tt('grpSearchChat'), icon: Ico.search(accent, 20), onPress: onSearch });
+    if (onStarred) rows.push({ key: 'starred', label: tt('grpStarred'), icon: Ico.star(accent), onPress: onStarred });
+    if (onMedia) rows.push({ key: 'media', label: tt('grpMedia'), icon: Ico.image(accent), onPress: onMedia });
+    if (onExportChat) rows.push({ key: 'export', label: tt('grpExport'), icon: Ico.download(accent), onPress: onExportChat });
+    if (onClearChat) {
+      rows.push({
+        key: 'clear', label: tt('grpClear'), icon: Ico.trash('#ef4444'), destructive: true,
+        onPress: () => Alert.alert(tt('grpClear'), tt('grpClearConfirm'), [
+          { text: tt('grpCancel'), style: 'cancel' },
+          { text: tt('grpClear'), style: 'destructive', onPress: () => onClearChat() },
+        ]),
+      });
+    }
+    if (!rows.length) return null;
+    return (
+      <View style={[s.card, { backgroundColor: C.bgSecondary }]}>
+        <Text style={[s.cardTitle, { color: C.textTertiary, marginBottom: 4 }]}>{tt('grpChatActions')}</Text>
+        {rows.map(r => (
+          <TouchableOpacity
+            key={r.key}
+            style={[s.actionRow, { borderColor: C.borderLight }]}
+            onPress={r.onPress}
+            activeOpacity={0.75}
+          >
+            {r.icon}
+            <Text style={[s.actionLabel, { color: r.destructive ? '#ef4444' : C.textPrimary }]}>{r.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  };
+
   const paymentChip = (p: InfoParticipant) => {
     if (!p.djangue) return null;
     const d = p.djangue;
@@ -1118,6 +1219,7 @@ export function GroupInfoModal({ visible, chat, currentUserId, onClose, onLeft, 
             {renderQuickActions()}
             {renderPermissions()}
             {renderParticipants()}
+            {renderChatActions()}
 
             {/* Salir (fila destructiva inferior, estilo WhatsApp) */}
             <TouchableOpacity
@@ -1369,6 +1471,13 @@ const s = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 8, marginRight: 4,
   },
   addConfirmText: { color: '#fff', fontSize: 13.5, fontWeight: '800' },
+
+  // Acciones del chat
+  actionRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    paddingVertical: 13, borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  actionLabel: { flex: 1, fontSize: 15, fontWeight: '600' },
 
   // Salir
   leaveRow: {

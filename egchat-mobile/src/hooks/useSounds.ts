@@ -1,7 +1,7 @@
 // useSounds.ts — Sistema de sonidos EGCHAT con audio real (expo-av)
 import { Audio, InterruptionModeIOS } from 'expo-av';
 import { Asset } from 'expo-asset';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

@@ -1,10 +1,14 @@
 import { t as tr } from '../translations';
+import type { StoryMusic } from '../components/StoryMusicPicker';
 export interface StorySlide {
   id: string;
   media_url: string;
   type: 'image' | 'video' | 'text';
   caption?: string;
   created_at: string;
+  music?: StoryMusic;
+  background_color?: string[];
+  font_size?: number;
 }
 
 export interface StoryGroup {
@@ -19,12 +23,21 @@ export interface StoryGroup {
   isMe?: boolean;
 }
 
+type ApiMediaItem = {
+  url?: string;
+  type?: string;
+  caption?: string;
+  music?: StoryMusic;
+  background_color?: string[];
+  font_size?: number;
+};
+
 type ApiStoryRow = {
   id: string;
   userId?: string;
   userName?: string;
   avatarUrl?: string;
-  media?: Array<{ url?: string; type?: string; caption?: string } | string>;
+  media?: Array<ApiMediaItem | string>;
   seen?: boolean;
   isMe?: boolean;
   publishedAt?: number;
@@ -56,17 +69,20 @@ export function parseStoriesResponse(rows: unknown[], meId: string): {
     const uid = raw.userId || 'unknown';
     const mediaArr = Array.isArray(raw.media) ? raw.media : [];
     const slides: StorySlide[] = mediaArr.map((m, idx) => {
-      const item = typeof m === 'string' ? { url: m, type: 'image' } : m;
+      const item: ApiMediaItem = typeof m === 'string' ? { url: m, type: 'image' } : m;
       return {
         id: `${raw.id}-${idx}`,
         media_url: item?.url || '',
-        type: (item?.type === 'video' ? 'video' : 'image') as StorySlide['type'],
+        type: (item?.type === 'video' ? 'video' : item?.type === 'text' ? 'text' : 'image') as StorySlide['type'],
         caption: item?.caption,
         created_at: raw.publishedAt
           ? new Date(raw.publishedAt).toISOString()
           : new Date().toISOString(),
+        music: item?.music,
+        background_color: item?.background_color,
+        font_size: item?.font_size,
       };
-    }).filter(s => s.media_url);
+    }).filter(s => s.media_url || (s.type === 'text' && s.caption));
 
     if (!slides.length) return;
 

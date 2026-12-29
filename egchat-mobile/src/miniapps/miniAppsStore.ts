@@ -110,6 +110,16 @@ export const MINI_APPS: MiniApp[] = [
     verified: true, developer: 'EGChat', installsCount: 870,
   },
   {
+    id: 'egmusica',
+    name: 'EG Música',
+    get description() { return tr('xtEgMusicaDesc'); },
+    icon: 'musica', accentColor: '#00B4E6',
+    url: '',
+    category: 'entertainment',
+    permissions: ['payment', 'storage'],
+    verified: true, developer: 'EGChat', installsCount: 0,
+  },
+  {
     id: 'barcos',
     name: 'Mi Barco',
     get description() { return tr('xtReservaDePasajesMaritimos'); },

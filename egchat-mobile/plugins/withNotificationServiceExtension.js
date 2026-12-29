@@ -83,8 +83,8 @@ const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key>
@@ -177,6 +177,41 @@ const withNotificationServiceExtension = (config) => {
         'Frameworks',
         target.uuid
       );
+
+      // addTarget no hereda SWIFT_VERSION ni apunta al Info.plist correcto:
+      //  - sin SWIFT_VERSION, Xcode aborta con "SWIFT_VERSION '' is unsupported".
+      //  - INFOPLIST_FILE por defecto es "<name>-Info.plist", pero el archivo
+      //    que escribimos se llama "Info.plist".
+      // Fijamos también entitlements y versiones (deben coincidir con el app
+      // para que App Store no rechace el bundle). Expo escribe la versión del
+      // app en Info.plist desde config.version / ios.buildNumber (no desde los
+      // build settings del target, que son defaults de plantilla 1.0/1), así
+      // que usamos esas mismas fuentes para la extensión.
+      const marketingVersion = mod.version || '1.0.0';
+      const buildVersion = (mod.ios && mod.ios.buildNumber) || '1';
+      const extIdQuoted = `"${extBundleId}"`;
+      const configs = project.pbxXCBuildConfigurationSection();
+      for (const key of Object.keys(configs)) {
+        const cfg = configs[key];
+        if (!cfg || typeof cfg !== 'object' || !cfg.buildSettings) continue;
+        const bid = cfg.buildSettings.PRODUCT_BUNDLE_IDENTIFIER;
+        if (bid !== extBundleId && bid !== extIdQuoted) continue;
+        const s = cfg.buildSettings;
+        s.SWIFT_VERSION = '5.0';
+        // withDevelopmentTeam corre antes de que exista este target, así que
+        // fijamos el team aquí también (mismo team que el app principal).
+        s.DEVELOPMENT_TEAM = 'XU6YD7ZJ2K';
+        s.INFOPLIST_FILE = `"${EXTENSION_NAME}/Info.plist"`;
+        s.GENERATE_INFOPLIST_FILE = 'NO';
+        s.CODE_SIGN_ENTITLEMENTS = `"${EXTENSION_NAME}/${EXTENSION_NAME}.entitlements"`;
+        s.IPHONEOS_DEPLOYMENT_TARGET = '15.1';
+        s.TARGETED_DEVICE_FAMILY = '"1,2"';
+        s.MARKETING_VERSION = marketingVersion;
+        s.CURRENT_PROJECT_VERSION = buildVersion;
+        s.SWIFT_OPTIMIZATION_LEVEL = cfg.name === 'Debug' ? '-Onone' : '-O';
+        s.ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = 'NO';
+        s.CLANG_ENABLE_MODULES = 'YES';
+      }
     }
 
     return mod;

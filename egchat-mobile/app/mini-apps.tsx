@@ -23,12 +23,13 @@ const NATIVE_MINI_APP_ROUTES: Record<string, any> = {
   mitaxi:       '/mitaxi',
   cemac:        '/cemac',
   supermercado: { pathname: '/(tabs)/servicios', params: { service: 'supermercado' } },
-  servicios_gov:'/(tabs)/servicios',
+  servicios_gov:'/fiscal',
   seguros:      '/seguros-salud',
   apuestas:     '/apuestas',
   ocio:         '/ocio',
   barcos:       '/barcos',
   business:     '/business',
+  egmusica:     '/eg-musica',
 };
 
 export default function MiniAppsScreen() {

@@ -1934,6 +1934,13 @@ function ChatScreenInner() {
         return '';
       })();
 
+  // El grupo oficial de servicios abre la mini-app Servicios Gov, no la ficha de grupo
+  const isServiciosGovGroup = isGroup && /servicios\s*(gub|gov)/i.test(chat?.name || '');
+  const openGroupInfo = () => {
+    if (isServiciosGovGroup) router.push('/(tabs)/servicios');
+    else setShowGroupInfo(true);
+  };
+
   // C3 — broadcast mode: solo admins escriben
   const broadcastMode = isGroup && chat?.settings?.broadcast_mode === true;
   const isGroupAdmin = isGroup && (chat?.participants || []).find((p: any) => String(p.user_id) === String(currentUserId))?.role === 'admin';
@@ -1950,7 +1957,7 @@ function ChatScreenInner() {
       color: IC,
       onPress: () => {
         setDrawerVisible(false);
-        if (isGroup) setShowGroupInfo(true);
+        if (isGroup) openGroupInfo();
         else setShowProfile(true);
       },
     },
@@ -2393,7 +2400,7 @@ function ChatScreenInner() {
             }
           }}
           onRetry={retryMessage}
-          onOpenMedia={openMedia}
+          onOpenImage={(uri) => openMedia(item, item.album_urls ? Math.max(0, item.album_urls.indexOf(uri)) : 0)}
           onTransferPress={(transferData) => handleTransferPress(transferData, item.text || '')}
           onTransferAccept={handleTransferAccept}
           onTransferCancel={handleTransferCancel}
@@ -2509,7 +2516,7 @@ function ChatScreenInner() {
         isOnline={isOtherOnline}
         isGroup={isGroup}
         onBack={() => router.back()}
-        onProfilePress={() => isGroup ? setShowGroupInfo(true) : setShowProfile(true)}
+        onProfilePress={() => isGroup ? openGroupInfo() : setShowProfile(true)}
         onAudioCall={() => goToCall('audio')}
         onVideoCall={() => goToCall('video')}
         onGroupCall={() => goToCall('audio')}
