@@ -1,197 +1,193 @@
-// ══════════════════════════════════════════════════════════════════
-// contactSync.ts — Sincronización automática de contactos del teléfono
-//
-// Igual que WhatsApp: detecta automáticamente qué contactos
-// de la agenda ya tienen cuenta en EGChat y los agrega.
-//
-// Flujo:
-//  1. Pide permiso de Contacts
-//  2. Lee todos los contactos del teléfono
-//  3. Envía los números (hasheados) al backend
-//  4. El backend retorna qué números tienen cuenta
-//  5. Agrega automáticamente los que no están en contactos
-//  6. Notifica si hay nuevos contactos encontrados
-// ══════════════════════════════════════════════════════════════════
 import * as Contacts from 'expo-contacts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getToken, getApiBase } from '../api';
-import { t as tr } from '../translations';
+import { Platform } from 'react-native';
+import { authAPI, contactsAPI, getToken } from '../api';
+import { t as tr, getLanguage } from '../translations';
+import { normalizeContactPhone } from '../utils/phonePlan';
 
 const LAST_SYNC_KEY = 'egchat_contacts_last_sync';
-const KNOWN_EGCHAT_KEY = 'egchat_known_phones';
-const SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 horas
+const SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const PAGE_SIZE = 500;
+const BATCH_SIZE = 200;
+const inFlight = new Map<string, { forced: boolean; promise: Promise<SyncResult> }>();
 
 export interface SyncResult {
   newContacts: number;
   totalFound: number;
+  /** Contactos leídos sólo para ofrecer una invitación; nunca se almacenan. */
+  invitableContacts: Array<{ name: string; phone: string }>;
   permissionDenied: boolean;
+  permissionLimited: boolean;
+  unsupported: boolean;
 }
 
-// ── Normalización de teléfonos ────────────────────────────────────
+const emptyResult = (): SyncResult => ({
+  newContacts: 0,
+  totalFound: 0,
+  invitableContacts: [],
+  permissionDenied: false,
+  permissionLimited: false,
+  unsupported: false,
+});
 
-function normalizePhone(raw: string): string | null {
-  if (!raw) return null;
-  const digits = raw.replace(/\D/g, '');
-  if (!digits) return null;
+const lastSyncKey = (userId: string) => `${LAST_SYNC_KEY}:${userId}`;
 
-  if (raw.trim().startsWith('+')) return `+${digits}`;
-  // Números de Guinea Ecuatorial (GQ): 9 dígitos → +240
-  if (digits.length === 9) return `+240${digits}`;
-  // Si ya tiene código de país
-  if (digits.length >= 10) return `+${digits}`;
-  return null;
+async function currentUserId(): Promise<string | null> {
+  const user = await authAPI.me();
+  return user?.id == null || String(user.id).trim() === '' ? null : String(user.id);
 }
 
-// ── API pública ───────────────────────────────────────────────────
-
-/**
- * ¿Cuándo fue la última sincronización?
- */
-export async function getLastSyncTime(): Promise<Date | null> {
+async function readLastSyncTime(userId: string): Promise<Date | null> {
   try {
-    const ts = await AsyncStorage.getItem(LAST_SYNC_KEY);
-    return ts ? new Date(parseInt(ts, 10)) : null;
+    // Nunca se lee ni se migra la clave global antigua: no tiene propietario.
+    const ts = await AsyncStorage.getItem(lastSyncKey(userId));
+    if (!ts || !/^\d+$/.test(ts)) return null;
+    const date = new Date(Number(ts));
+    return Number.isFinite(date.getTime()) ? date : null;
   } catch {
+    // Un fallo de lectura de caché permite reintentar; los errores API se lanzan.
     return null;
   }
 }
 
-/**
- * ¿Es necesario sincronizar? (han pasado más de 24h)
- */
-export async function shouldSync(): Promise<boolean> {
-  const last = await getLastSyncTime();
-  if (!last) return true;
-  return Date.now() - last.getTime() > SYNC_INTERVAL_MS;
+const isDue = (last: Date | null) => !last || Date.now() - last.getTime() >= SYNC_INTERVAL_MS;
+
+/** Última sincronización completa del usuario actual; sin sesión/caché, null. */
+export async function getLastSyncTime(): Promise<Date | null> {
+  if (Platform.OS === 'web') return null;
+  const userId = await currentUserId();
+  return userId ? readLastSyncTime(userId) : null;
 }
 
-/**
- * Sincroniza los contactos del teléfono con EGChat.
- * Detecta automáticamente qué contactos ya tienen cuenta.
- *
- * @param force Forzar sincronización aunque no hayan pasado 24h
- */
-export async function syncPhoneContacts(force = false): Promise<SyncResult> {
-  const result: SyncResult = {
-    newContacts: 0,
-    totalFound: 0,
-    permissionDenied: false,
+/** Sin sesión o en web, false. Los fallos de authAPI.me se propagan. */
+export async function shouldSync(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const userId = await currentUserId();
+  return userId ? isDue(await readLastSyncTime(userId)) : false;
+}
+
+function canReadContacts(permission: Contacts.ContactsPermissionResponse): boolean {
+  return permission.accessPrivileges !== 'none'
+    && (permission.status === 'granted' || permission.accessPrivileges === 'limited');
+}
+
+async function syncForUser(userId: string, force: boolean, token: string): Promise<SyncResult> {
+  const result = emptyResult();
+  const checkSession = async () => {
+    if (await getToken() !== token) throw new Error(tr('ctsFlowSessionRequired'));
   };
-
-  try {
-    // Verificar si es necesario
-    if (!force && !(await shouldSync())) {
-      return result;
-    }
-
-    // Pedir permisos
-    const { status } = await Contacts.requestPermissionsAsync();
-    if (status !== 'granted') {
-      result.permissionDenied = true;
-      return result;
-    }
-
-    // Leer contactos del teléfono
-    const { data } = await Contacts.getContactsAsync({
-      fields: [Contacts.Fields.PhoneNumbers, Contacts.Fields.Name],
-    });
-
-    if (!data || data.length === 0) return result;
-
-    // Extraer y normalizar números
-    const phoneMap: Record<string, string> = {};
-    for (const contact of data) {
-      const name = contact.name || tr('mznNoName');
-      for (const ph of contact.phoneNumbers || []) {
-        const normalized = normalizePhone(ph.number || '');
-        if (normalized && !phoneMap[normalized]) {
-          phoneMap[normalized] = name;
-        }
-      }
-    }
-
-    const phones = Object.keys(phoneMap);
-    if (phones.length === 0) return result;
-
-    // Consultar al backend qué números tienen cuenta
-    const BASE = getApiBase();
-    const token = await getToken();
-    if (!token) return result;
-
-    const res = await fetch(`${BASE}/api/contacts/sync`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ phones }),
-    });
-
-    if (!res.ok) return result;
-
-    const data2 = await res.json();
-    const found: Array<{ phone: string; user_id: string; full_name: string }> = data2.found || [];
-
-    result.totalFound = found.length;
-
-    if (found.length === 0) {
-      await AsyncStorage.setItem(LAST_SYNC_KEY, Date.now().toString());
-      return result;
-    }
-
-    // Obtener contactos ya guardados para no duplicar
-    const existingRes = await fetch(`${BASE}/api/contacts`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const existing: any[] = existingRes.ok ? await existingRes.json() : [];
-    const existingIds = new Set(
-      (existing || []).map((c: any) => String(c.contact_user_id))
-    );
-
-    // Agregar los nuevos contactos encontrados
-    let newCount = 0;
-    const toAdd = found.filter(f => !existingIds.has(String(f.user_id)));
-
-    for (const contact of toAdd) {
-      try {
-        await fetch(`${BASE}/api/contacts`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            contact_user_id: contact.user_id,
-            // Preferir el nombre de la agenda del teléfono
-            display_name: phoneMap[contact.phone] || contact.full_name,
-          }),
-        });
-        newCount++;
-      } catch {
-        // silencioso — continuar con el siguiente
-      }
-    }
-
-    result.newContacts = newCount;
-
-    // Guardar los teléfonos conocidos para detectar cambios futuros
-    const knownPhones = found.map(f => f.phone);
-    await AsyncStorage.setItem(KNOWN_EGCHAT_KEY, JSON.stringify(knownPhones));
-    await AsyncStorage.setItem(LAST_SYNC_KEY, Date.now().toString());
-
-    return result;
-  } catch {
+  let permission = await Contacts.getPermissionsAsync();
+  // Solo una acción explícita puede provocar un prompt nativo.
+  if (force && !canReadContacts(permission) && permission.canAskAgain !== false) {
+    permission = await Contacts.requestPermissionsAsync();
+  }
+  result.permissionLimited = permission.accessPrivileges === 'limited';
+  if (!canReadContacts(permission)) {
+    result.permissionDenied = true;
     return result;
   }
+
+  // Consultar permisos incluso con caché reciente para reflejar revocaciones.
+  if (!force && !isDue(await readLastSyncTime(userId))) return result;
+
+  const phoneMap = new Map<string, string>();
+  let pageOffset = 0;
+  while (true) {
+    const page = await Contacts.getContactsAsync({
+      fields: [Contacts.Fields.PhoneNumbers, Contacts.Fields.Name],
+      pageSize: PAGE_SIZE,
+      pageOffset,
+    });
+    if (!Array.isArray(page.data) || (page.hasNextPage && page.data.length === 0)) {
+      throw new Error(tr('ctsFlowSyncError'));
+    }
+    for (const contact of page.data) {
+      const name = contact.name?.trim()
+        || [contact.firstName, contact.lastName].filter(Boolean).join(' ').trim()
+        || tr('mznNoName');
+      for (const phone of contact.phoneNumbers || []) {
+        const normalized = normalizeContactPhone(phone.number || '');
+        if (normalized && !phoneMap.has(normalized)) phoneMap.set(normalized, name);
+      }
+    }
+    if (!page.hasNextPage) break;
+    pageOffset += PAGE_SIZE;
+  }
+
+  const phones = Array.from(phoneMap.keys());
+  const foundById = new Map<string, { phone: string; nickname: string }>();
+  for (let offset = 0; offset < phones.length; offset += BATCH_SIZE) {
+    await checkSession();
+    const response = await contactsAPI.sync(phones.slice(offset, offset + BATCH_SIZE), token);
+    if (!Array.isArray(response?.found)) throw new Error(tr('ctsFlowSyncError'));
+    for (const contact of response.found) {
+      if (!contact || typeof contact.user_id !== 'string' || !contact.user_id.trim()
+        || typeof contact.phone !== 'string') {
+        throw new Error(tr('ctsFlowSyncError'));
+      }
+      const phone = normalizeContactPhone(contact.phone);
+      // Coincidencia completa, nunca por los últimos dígitos. No agregar self.
+      if (!phone || !phoneMap.has(phone) || contact.user_id === userId) continue;
+      if (!foundById.has(contact.user_id)) {
+        foundById.set(contact.user_id, { phone, nickname: phoneMap.get(phone)! });
+      }
+    }
+  }
+  result.totalFound = foundById.size;
+  const registeredPhones = new Set(Array.from(foundById.values(), contact => contact.phone));
+  result.invitableContacts = Array.from(phoneMap.entries())
+    .filter(([phone]) => !registeredPhones.has(phone))
+    .map(([phone, name]) => ({ phone, name }));
+
+  if (foundById.size > 0) {
+    await checkSession();
+    const existing = await contactsAPI.getAll(token);
+    if (!Array.isArray(existing)) throw new Error(tr('ctsFlowSyncError'));
+    const existingIds = new Set(existing.map(contact => String(contact.contact_user_id)));
+    for (const [id, contact] of foundById) {
+      if (existingIds.has(id)) continue;
+      await checkSession();
+      const added = await contactsAPI.add(id, contact.phone, contact.nickname.slice(0, 100), token);
+      if (!added || String(added.contact_user_id) !== id) {
+        throw new Error(tr('ctsFlowSyncError'));
+      }
+      existingIds.add(id);
+      result.newContacts++;
+    }
+  }
+
+  // Un fallo parcial no debe impedir el siguiente reintento.
+  await checkSession();
+  await AsyncStorage.setItem(lastSyncKey(userId), Date.now().toString());
+  return result;
 }
 
-/**
- * Verifica si hay permisos de contactos ya concedidos.
- */
+// Solo force=true puede solicitar permisos o ignorar la caché diaria.
+export async function syncPhoneContacts(force = false): Promise<SyncResult> {
+  if (Platform.OS === 'web') return { ...emptyResult(), unsupported: true };
+  const token = await getToken();
+  const userId = await currentUserId();
+  if (!userId || !token || await getToken() !== token) throw new Error(tr('ctsFlowSessionRequired'));
+
+  const active = inFlight.get(userId);
+  if (active) {
+    if (force && !active.forced) {
+      await active.promise;
+      if (await getToken() !== token) throw new Error(tr('ctsFlowSessionRequired'));
+      return syncPhoneContacts(true);
+    }
+    return active.promise;
+  }
+  const pending = syncForUser(userId, force, token).finally(() => inFlight.delete(userId));
+  inFlight.set(userId, { forced: force, promise: pending });
+  return pending;
+}
+
+/** Verifica acceso a contactos (incluido limitado) sin solicitar permisos. */
 export async function hasContactsPermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
   try {
-    const { status } = await Contacts.getPermissionsAsync();
-    return status === 'granted';
+    return canReadContacts(await Contacts.getPermissionsAsync());
   } catch {
     return false;
   }
@@ -201,13 +197,14 @@ export async function hasContactsPermission(): Promise<boolean> {
  * Formatea el tiempo relativo de la última sincronización.
  */
 export function formatLastSync(date: Date | null): string {
-  if (!date) return 'Nunca';
+  if (!date) return tr('ctsFlowNever');
   const ms = Date.now() - date.getTime();
   const h = Math.floor(ms / 3600000);
   const m = Math.floor(ms / 60000);
 
   if (m < 1) return tr('xtHaceUnMomento');
-  if (m < 60) return `Hace ${m} min`;
-  if (h < 24) return `Hace ${h}h`;
-  return date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  if (m < 60) return tr('ctsFlowMinutesAgo').replace('{count}', String(m));
+  if (h < 24) return tr('ctsFlowHoursAgo').replace('{count}', String(h));
+  const locales = { ES: 'es-ES', FR: 'fr-FR', EN: 'en-US', PT: 'pt-PT' };
+  return date.toLocaleDateString(locales[getLanguage()], { day: 'numeric', month: 'short' });
 }

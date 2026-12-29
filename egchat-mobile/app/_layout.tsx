@@ -2,8 +2,12 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { View, ActivityIndicator, StyleSheet, Alert, Platform, Text, TextInput, TouchableOpacity, AppState, Modal, Animated } from 'react-native';
+import '../global.css';
+import { cssInterop } from 'nativewind';
+
+cssInterop(SafeAreaView, { className: 'style' });
 
 // ── Bloquear font scaling del sistema en toda la app ─────────────
 // El usuario puede ajustar el tamaño dentro de la app, pero el
@@ -1602,6 +1606,7 @@ export default function RootLayout() {
               <Stack.Screen name="group-call" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
               <Stack.Screen name="mini-apps" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="mini-app-player" options={{ presentation: 'fullScreenModal' }} />
+              <Stack.Screen name="eg-musica" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="barcos" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="djangue" options={{ presentation: 'fullScreenModal' }} />
               <Stack.Screen name="djangue-detail" options={{ presentation: 'fullScreenModal' }} />

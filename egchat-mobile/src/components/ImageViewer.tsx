@@ -37,6 +37,8 @@ const { width: W, height: H } = Dimensions.get('window');
 
 // ─── Props ────────────────────────────────────────────────────────
 export interface MediaItem {
+  id?: string;
+  messageId?: string;
   uri: string;
   type?: 'image' | 'video' | 'document' | 'audio';
   name?: string;         // nombre de archivo
@@ -51,6 +53,8 @@ interface ImageViewerProps {
   visible: boolean;
   items?: MediaItem[];
   initialIndex?: number;
+  /** Título del header cuando el item no trae senderName (p. ej. nombre del chat o "Álbum") */
+  title?: string;
   onClose: () => void;
   onReply?: (item: MediaItem) => void;
   onForward?: (item: MediaItem) => void;
@@ -611,6 +615,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   visible,
   items: itemsProp,
   initialIndex = 0,
+  title,
   onClose,
   onReply,
   onForward,
@@ -734,7 +739,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
               </TouchableOpacity>
               <View style={s.headerCenter}>
                 <Text style={s.headerName} numberOfLines={1}>
-                  {current.senderName || 'Imagen'}
+                  {current.senderName || title || 'Imagen'}
                 </Text>
                 {current.timestamp ? (
                   <Text style={s.headerDate}>{current.timestamp}</Text>

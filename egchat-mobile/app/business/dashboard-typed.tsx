@@ -507,7 +507,4 @@ const s = StyleSheet.create({
   mgmtItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12, borderTopWidth: 1, borderTopColor: C.divider },
   mgmtIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   mgmtLabel:{ flex: 1, fontSize: 14, fontWeight: '600', color: C.text },
-
-  // sub
-  sub: C.sub,
 });

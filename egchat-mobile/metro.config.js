@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const { withNativeWind } = require('nativewind/metro');
 const path = require('path');
 
 const config = getDefaultConfig(__dirname);
@@ -53,4 +54,4 @@ const blocked = ['android', 'ios', 'dist', 'egchat-v2', 'ios-backup-20260729-155
 );
 config.resolver.blockList = [...blocked, /\.git\/.*/];
 
-module.exports = config;
+module.exports = withNativeWind(config, { input: './global.css' });

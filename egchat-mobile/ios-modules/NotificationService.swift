@@ -2,6 +2,16 @@ import UserNotifications
 import Intents
 import UIKit
 
+extension Optional where Wrapped == String {
+    /// nil y "" son el mismo caso: ningún URL que descargar.
+    var nonEmpty: String? {
+        switch self {
+        case .some(let s) where !s.isEmpty: return s
+        default: return nil
+        }
+    }
+}
+
 /**
  * EGChat — Notification Service Extension (mejorada)
  *
@@ -32,21 +42,22 @@ class NotificationService: UNNotificationServiceExtension {
             return
         }
 
-        let avatarUrlString = content.userInfo["imageUrl"]    as? String
-                           ?? content.userInfo["senderAvatar"] as? String
-                           ?? ""
-        let messageImageUrl = content.userInfo["messageImageUrl"] as? String ?? ""
-        let senderName      = content.userInfo["senderName"]  as? String ?? content.title
-        let senderId        = content.userInfo["senderId"]    as? String ?? "unknown"
-        let chatId          = content.userInfo["chatId"]      as? String ?? ""
-        let messageType     = content.userInfo["messageType"] as? String ?? "text"
+        // Expo anida todo su objeto `data` bajo userInfo["data"]; leer estas claves
+        // en la raíz devolvía siempre "" y el banner salía sin foto.
+        let messageImageUrl = payloadString(content, ["imageUrl", "messageImageUrl"], url: true) ?? ""
+        // El avatar es la foto del remitente: `senderAvatar`, nunca la del mensaje.
+        let avatarUrlString = payloadString(content, ["senderAvatar", "icon"], url: true) ?? ""
+        let senderName      = payloadString(content, ["senderName"]) ?? content.title
+        let senderId        = payloadString(content, ["senderId"]) ?? "unknown"
+        let chatId          = payloadString(content, ["chatId"]) ?? ""
+        let messageType     = payloadString(content, ["messageType"]) ?? "text"
 
         // 4. Registrar categoría con acciones rápidas
         registerNotificationCategory()
 
         // Asignar categoría para las acciones. Las llamadas entrante traen la suya
         // propia (EGCHAT_CALL, con Aceptar/Rechazar) y no se debe pisar.
-        let isCall = (content.userInfo["notificationType"] as? String) == "incoming_call"
+        let isCall = payloadString(content, ["notificationType"]) == "incoming_call"
         if !isCall || content.categoryIdentifier.isEmpty {
             content.categoryIdentifier = "EGCHAT_MESSAGE"
         }
@@ -74,8 +85,8 @@ class NotificationService: UNNotificationServiceExtension {
         group.notify(queue: .global()) { [weak self] in
             guard let self = self else { return }
 
-            // 1. Avatar circular con borde verde EGCHAT
-            let styledAvatar = avatarImage.map { self.makeStyledAvatar($0) }
+            // 1. Avatar circular con borde verde EGCHAT; sin foto del remitente, iniciales
+            let styledAvatar = avatarImage.map { self.makeStyledAvatar($0) } ?? self.makeInitialsAvatar(senderName)
 
             // 2. Adjuntar miniatura del mensaje (imagen/video) o ícono del tipo
             let attachmentImage = messageImage ?? self.makeMessageTypeIcon(messageType: messageType)
@@ -84,9 +95,7 @@ class NotificationService: UNNotificationServiceExtension {
             }
 
             // Adjuntar avatar también como attachment secundario
-            if let av = styledAvatar {
-                self.attachImage(av, identifier: "avatar", to: content, append: true)
-            }
+            self.attachImage(styledAvatar, identifier: "avatar", to: content, append: true)
 
             // 3. Communication Notification (iOS 15+)
             if #available(iOS 15.0, *) {
@@ -111,6 +120,27 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     // ── 1. Avatar circular con borde verde EGCHAT ────────────────────────────
+
+    /// 10 de los 18 dispositivos registrados no tienen `avatar_url`, así que el
+    /// servidor manda `senderAvatar` vacío y el banner salía sin ninguna imagen.
+    private func makeInitialsAvatar(_ name: String) -> UIImage {
+        let initials = name.split(separator: " ").prefix(2)
+            .map { String($0.prefix(1)).uppercased() }.joined()
+        let text = (initials.isEmpty ? "E" : initials) as NSString
+        let size: CGFloat = 120
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size))
+        return renderer.image { ctx in
+            egchatGreen.setFill()
+            ctx.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: size, height: size))
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 46, weight: .semibold),
+                .foregroundColor: UIColor.white
+            ]
+            let box = text.size(withAttributes: attrs)
+            text.draw(at: CGPoint(x: (size - box.width) / 2, y: (size - box.height) / 2),
+                      withAttributes: attrs)
+        }
+    }
 
     private func makeStyledAvatar(_ image: UIImage) -> UIImage {
         let size: CGFloat = 120
@@ -274,14 +304,41 @@ class NotificationService: UNNotificationServiceExtension {
             options: []
         )
 
+        // El estilo de comunicación (avatar del remitente en el banner) se aplica
+        // porque la categoría declara el intent de mensaje por su identificador. Con
+        // `intentIdentifiers: []` el sistema trata el aviso como texto plano aunque
+        // la extensión done el INSendMessageIntent y lo aplique al contenido.
+        // No existe inicializador con `intentCategories:` en el SDK de UserNotifications.
         let category = UNNotificationCategory(
             identifier: "EGCHAT_MESSAGE",
             actions: [replyAction, readAction],
-            intentIdentifiers: [],
+            intentIdentifiers: ["INSendMessageIntent"],
             options: [.customDismissAction]
         )
 
         UNUserNotificationCenter.current().setNotificationCategories([category])
+    }
+
+    // ── Lectura del payload ──────────────────────────────────────────────────
+
+    /// Las claves del `data` del push pueden venir anidadas bajo `userInfo["data"]` o
+    /// ya subidas a la raíz de `userInfo`; se prueban las dos. Con la build 126 la
+    /// miniatura salía leyendo solo la raíz, así que la raíz es el caso normal.
+    /// Con `url` exige http(s) para descartar iconos relativos tipo `/favicon.svg`,
+    /// que URL(string) acepta pero nunca descargan.
+    private func payloadString(_ content: UNNotificationContent, _ keys: [String], url: Bool = false) -> String? {
+        let nested = (content.userInfo["data"] as? [String: Any]) ?? [:]
+        let root = content.userInfo.reduce(into: [String: Any]()) { acc, pair in
+            if let key = pair.key as? String { acc[key] = pair.value }
+        }
+        for dict in [nested, root] {
+            for key in keys {
+                guard let value = (dict[key] as? String).nonEmpty else { continue }
+                if url, !value.hasPrefix("http://"), !value.hasPrefix("https://") { continue }
+                return value
+            }
+        }
+        return nil
     }
 
     // ── Descarga de imagen ───────────────────────────────────────────────────

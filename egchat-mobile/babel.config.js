@@ -4,7 +4,9 @@ module.exports = function (api) {
     presets: [
       ['babel-preset-expo', {
         unstable_transformImportMeta: true,
+        jsxImportSource: 'nativewind',
       }],
+      'nativewind/babel',
     ],
     // Nota: react-native-worklets-core/plugin se activará cuando
     // implementemos Frame Processors en Fase 4.

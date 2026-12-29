@@ -22,3 +22,22 @@ egchat-api-temp/
 
 # Índices locales de búsqueda
 .kluster/
+
+# Basura local y temporales de sesión
+.DS_Store
+.qwen/
+nohup.out
+Podfile.save
+egchat-api/proxy.log
+egchat-mobile/android/7982 2.bundle.js
+
+# Backups y proyecto Xcode viejo (solo en local)
+/ios/
+/ios-backup-temp/
+/egchat-mobile-backup/
+
+# Clones/worktrees anidados (tienen su propio git)
+/egchat-v2/
+/egchat-v2-temp/
+/temp-deploy-clean/
+/egchat-business-web/

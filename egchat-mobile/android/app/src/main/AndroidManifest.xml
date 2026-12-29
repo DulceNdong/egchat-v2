@@ -39,6 +39,7 @@
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATE_URL" android:value="https://u.expo.dev/6ec282e1-bbe9-4f66-98ba-8ece54592e47"/>
+    <meta-data android:name="expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY" android:value="{&quot;expo-channel-name&quot;:&quot;testflight&quot;}"/>
     <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
@@ -52,33 +53,17 @@
         <data android:scheme="exp+egchat-frontend"/>
       </intent-filter>
     </activity>
-    <!--
-      Las llamadas llegan como FCM data-only de prioridad alta.  Sin declarar
-      explícitamente este servicio Android entrega el mensaje al SDK por
-      defecto, pero nunca ejecuta EGChatFirebaseMessagingService: por eso no
-      se mostraba el aviso de contestar con la aplicación en segundo plano.
-    -->
-    <service
-      android:name=".EGChatFirebaseMessagingService"
-      android:exported="false">
+    <activity android:name=".EGChatIncomingCallActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" android:showWhenLocked="true" android:turnScreenOn="true"/>
+    <service android:name=".EGChatFirebaseMessagingService" android:exported="false">
       <intent-filter>
-        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+        <action android:name="com.google.firebase.MESSAGING_EVENT"/>
       </intent-filter>
     </service>
-    <receiver
-      android:name=".EGChatCallActionReceiver"
-      android:exported="false">
+    <receiver android:name=".EGChatCallActionReceiver" android:exported="false">
       <intent-filter>
-        <action android:name="com.egchat.app.CALL_ACTION" />
+        <action android:name="com.egchat.app.CALL_ACTION"/>
       </intent-filter>
     </receiver>
-    <activity
-      android:name=".EGChatIncomingCallActivity"
-      android:exported="false"
-      android:excludeFromRecents="true"
-      android:launchMode="singleTop"
-      android:showWhenLocked="true"
-      android:turnScreenOn="true" />
     <uses-library android:name="org.apache.http.legacy" android:required="false"/>
   </application>
 </manifest>

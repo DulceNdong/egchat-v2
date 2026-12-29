@@ -24,6 +24,9 @@ export const qrSessionService = {
    * @param sessionId — ID del QR escaneado
    */
   async confirmQRLogin(sessionId: string): Promise<{ ok: boolean; message?: string }> {
+    if (typeof sessionId !== 'string' || !/^[a-zA-Z0-9_-]{1,256}$/.test(sessionId)) {
+      return { ok: false, message: tr('qrFlowInvalid') };
+    }
     try {
       const token = await getToken();
       if (!token) return { ok: false, message: tr('xtNoHaySesionActiva') };
@@ -53,16 +56,11 @@ export const qrSessionService = {
    *   https://egchat-v2.vercel.app/qr/SESSION_ID
    */
   parseQRUrl(url: string): string | null {
-    try {
-      // Formato deep link
-      const deepLink = url.match(/egchat:\/\/qr-login\/([a-zA-Z0-9_-]+)/);
-      if (deepLink) return deepLink[1];
-
-      // Formato URL web
-      const webLink = url.match(/\/qr\/([a-zA-Z0-9_-]+)/);
-      if (webLink) return webLink[1];
-
-      return null;
-    } catch { return null; }
+    if (typeof url !== 'string' || url.length > 8192) return null;
+    const text = url.trim();
+    const deepLink = text.match(/^egchat:\/\/qr-login\/([a-zA-Z0-9_-]{1,256})$/);
+    if (deepLink) return deepLink[1];
+    const webLink = text.match(/^https:\/\/egchat-v2\.vercel\.app\/qr\/([a-zA-Z0-9_-]{1,256})$/);
+    return webLink?.[1] ?? null;
   },
 };

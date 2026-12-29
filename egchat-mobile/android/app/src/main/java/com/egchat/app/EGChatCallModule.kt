@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -30,7 +32,9 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONObject
 
-private const val CALL_CHANNEL = "egchat-calls"
+// Android no permite cambiar el sonido de un canal que ya creó. Usar una
+// versión nueva evita heredar el canal silencioso de instalaciones anteriores.
+private const val CALL_CHANNEL = "egchat-calls-v3"
 private const val PENDING_CALL = "egchat_pending_call_native"
 private const val PENDING_ACTION = "egchat_pending_call_action_native"
 private const val ACTION_CALL = "com.egchat.app.CALL_ACTION"
@@ -74,6 +78,8 @@ internal object EGChatCallNotifier {
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+      .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+      .setVibrate(longArrayOf(0, 500, 200, 500))
       .setOngoing(true)
       .setAutoCancel(false)
       .setFullScreenIntent(fullScreenPendingIntent, true)
@@ -99,6 +105,11 @@ internal object EGChatCallNotifier {
       lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
       enableVibration(true)
       vibrationPattern = longArrayOf(0, 500, 200, 500)
+      val ringtoneAttributes = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), ringtoneAttributes)
     }
     context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
   }

@@ -56,6 +56,17 @@ export const RichNotifications = {
     if (!isAndroid || !EGChatRichNotification) return;
     EGChatRichNotification.dismissAllNotifications();
   },
+
+  /**
+   * Devuelve y vacía las acciones pulsadas en la notificación (Responder /
+   * Marcar leído) cuando la app estaba cerrada o dormida. JSON array.
+   */
+  async getAndClearPendingActions(): Promise<string> {
+    if (!isAndroid || !EGChatRichNotification) return '[]';
+    try {
+      return (await EGChatRichNotification.getAndClearPendingActions?.()) || '[]';
+    } catch { return '[]'; }
+  },
 };
 
 function hashCode(str: string): number {

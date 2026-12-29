@@ -310,6 +310,18 @@ export async function pickContact(): Promise<{ name: string; phone: string } | n
   return null;
 }
 
+export async function uploadAlbum(chatId: string, assets: PickedAsset[]) {
+  const urls: string[] = [];
+  for (const asset of assets) {
+    const uploaded = await chatAPI.uploadFile(chatId, asset.uri, asset.fileName, asset.mimeType);
+    if (typeof uploaded?.file_url !== 'string' || !/^https?:\/\//i.test(uploaded.file_url)) {
+      throw new Error(tr('chtCouldNotSendAlbum'));
+    }
+    urls.push(uploaded.file_url);
+  }
+  return urls;
+}
+
 export async function uploadAndSend(
   chatId: string,
   asset: PickedAsset,

@@ -22,7 +22,11 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.Promise
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * EGChat — Notificaciones ricas Android (MessagingStyle)
@@ -38,10 +42,41 @@ import java.net.URL
 class EGChatRichNotification(private val reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
 
+    init { currentReactContext = reactContext }
+
     companion object {
         const val NAME = "EGChatRichNotification"
         private const val CHANNEL_MESSAGES = "egchat-messages"
         private const val CHANNEL_MESSAGES_NAME = "Mensajes"
+        // Disponibles también al BroadcastReceiver, antes de que JS arranque.
+        const val ACTION_NOTIFICATION = "com.egchat.app.NOTIFICATION_ACTION"
+        const val EXTRA_CHAT_ID = "chatId"
+        const val EXTRA_KIND = "kind"
+        const val KIND_REPLY = "reply"
+        const val KIND_READ = "read"
+        const val KEY_TEXT_REPLY = "egchat_reply_text"
+        private const val PENDING_ACTIONS = "egchat_pending_notification_actions"
+        private const val PREFS = "egchat_notifications"
+        private var currentReactContext: ReactApplicationContext? = null
+
+        fun addPendingAction(context: Context, chatId: String, kind: String, text: String?) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val pending = try { JSONArray(prefs.getString(PENDING_ACTIONS, "[]")) } catch (_: Exception) { JSONArray() }
+            pending.put(JSONObject().apply {
+                put("chatId", chatId)
+                put("action", kind)
+                if (!text.isNullOrBlank()) put("text", text)
+            })
+            prefs.edit().putString(PENDING_ACTIONS, pending.toString()).apply()
+        }
+
+        fun notifyJs() {
+            try {
+                currentReactContext
+                    ?.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                    ?.emit("EGChatNotificationAction", null)
+            } catch (_: Exception) { }
+        }
 
         // Cache de avatares en memoria (clave: URL)
         private val avatarCache = HashMap<String, Bitmap>()
@@ -278,5 +313,14 @@ class EGChatRichNotification(private val reactContext: ReactApplicationContext) 
     @ReactMethod
     fun dismissAllNotifications() {
         NotificationManagerCompat.from(reactContext).cancelAll()
+    }
+
+    /** Entrega a JS las acciones hechas desde el aviso nativo y las consume. */
+    @ReactMethod
+    fun getAndClearPendingActions(promise: Promise) {
+        val prefs = reactContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val value = prefs.getString(PENDING_ACTIONS, "[]") ?: "[]"
+        prefs.edit().remove(PENDING_ACTIONS).apply()
+        promise.resolve(value)
     }
 }

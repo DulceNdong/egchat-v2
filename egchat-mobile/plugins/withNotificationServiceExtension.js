@@ -11,6 +11,7 @@ const path = require('path');
 const fs = require('fs');
 
 const EXTENSION_NAME = 'EGChatNotificationService';
+const DEVELOPMENT_TEAM = 'XU6YD7ZJ2K';
 
 // ── Swift de la extensión ─────────────────────────────────────────────────
 const SWIFT_SOURCE = `import UserNotifications
@@ -132,12 +133,40 @@ const withNotificationServiceExtension = (config) => {
       ?? 'com.jallzstores.egchat';
     const extBundleId = `${mainBundleId}.notificationservice`;
 
-    // Evitar duplicados
+    const configureExtensionTarget = (target) => {
+      const configListId = target?.pbxNativeTarget?.buildConfigurationList;
+      const configList = project.pbxXCConfigurationList()[configListId];
+      const buildConfigurations = project.pbxXCBuildConfigurationSection();
+
+      for (const configuration of configList?.buildConfigurations ?? []) {
+        const settings = buildConfigurations[configuration.value]?.buildSettings;
+        if (!settings) continue;
+
+        // `addTarget` does not set these values. Without them Xcode 14+ tries
+        // to sign this extension without a team and EAS rejects the archive.
+        Object.assign(settings, {
+          CODE_SIGN_STYLE: 'Automatic',
+          DEVELOPMENT_TEAM,
+          INFOPLIST_FILE: `${EXTENSION_NAME}/Info.plist`,
+          PRODUCT_BUNDLE_IDENTIFIER: extBundleId,
+          PRODUCT_NAME: '"$(TARGET_NAME)"',
+          SDKROOT: 'iphoneos',
+          SKIP_INSTALL: 'YES',
+          SWIFT_VERSION: '5.0',
+          TARGETED_DEVICE_FAMILY: '1',
+        });
+      }
+    };
+
+    // Evitar duplicados, pero reparar los ajustes si el target ya existe.
     const targets = project.pbxNativeTargetSection();
-    const exists = Object.values(targets).some(
-      (t) => t && typeof t === 'object' && t.name === EXTENSION_NAME
+    const existingTarget = Object.entries(targets).find(
+      ([, t]) => t && typeof t === 'object' && t.name === EXTENSION_NAME
     );
-    if (exists) return mod;
+    if (existingTarget) {
+      configureExtensionTarget({ uuid: existingTarget[0], pbxNativeTarget: existingTarget[1] });
+      return mod;
+    }
 
     // Añadir grupo en el árbol de archivos
     const extGroup = project.addPbxGroup(
@@ -177,6 +206,7 @@ const withNotificationServiceExtension = (config) => {
         'Frameworks',
         target.uuid
       );
+      configureExtensionTarget(target);
     }
 
     return mod;

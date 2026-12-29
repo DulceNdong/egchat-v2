@@ -59,7 +59,7 @@
         ],
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "184"
+      "buildNumber": "186"
     },
     "android": {
       "package": "com.egchat.app",
@@ -159,7 +159,20 @@
         "origin": false
       },
       "eas": {
-        "projectId": "6ec282e1-bbe9-4f66-98ba-8ece54592e47"
+        "projectId": "6ec282e1-bbe9-4f66-98ba-8ece54592e47",
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "targetName": "EGChatNotificationService",
+                  "bundleIdentifier": "com.jallzstores.egchat.notificationservice",
+                  "entitlements": {}
+                }
+              ]
+            }
+          }
+        }
       }
     },
     "runtimeVersion": "1.0.0"

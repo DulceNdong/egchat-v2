@@ -33,6 +33,30 @@ const PHONE_WINDOWS: Record<string, [number, number]> = {
   '86': [10, 11],
 };
 
+// Sin prefijo explícito se asume GQ; nunca se comparan sufijos entre países.
+export function normalizeContactPhone(raw: string): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  // Eliminar extensiones o letras podría transformar el número en el de otra persona.
+  if (!value || !/^[+\d\s().-]{7,32}$/.test(value)) return null;
+  const compact = value.replace(/[\s().-]/g, '');
+
+  let international: string;
+  if (compact.startsWith('+')) {
+    international = compact;
+  } else if (compact.startsWith('00')) {
+    international = `+${compact.slice(2)}`;
+  } else if (/^240[1-9]\d{8}$/.test(compact)) {
+    international = `+${compact}`;
+  } else if (/^0?[1-9]\d{8}$/.test(compact)) {
+    international = `+240${compact.replace(/^0/, '')}`;
+  } else {
+    return null;
+  }
+
+  return /^\+[1-9]\d{6,14}$/.test(international) ? international : null;
+}
+
 export const soloDigitos = (value?: string | null) => String(value || '').replace(/\D/g, '');
 
 // En Guinea Ecuatorial el 0 inicial es prefijo de red, no parte del numero, y el

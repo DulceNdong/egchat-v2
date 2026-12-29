@@ -2393,7 +2393,7 @@ function ChatScreenInner() {
             }
           }}
           onRetry={retryMessage}
-          onOpenMedia={openMedia}
+          onOpenImage={(uri) => openMedia(item, item.album_urls ? Math.max(0, item.album_urls.indexOf(uri)) : 0)}
           onTransferPress={(transferData) => handleTransferPress(transferData, item.text || '')}
           onTransferAccept={handleTransferAccept}
           onTransferCancel={handleTransferCancel}
