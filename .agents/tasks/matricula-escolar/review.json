@@ -1,0 +1,41 @@
+{
+  "verdict": "APPROVED",
+  "summary": "Módulo completo de matrícula escolar implementado en tres capas. (1) Pantallas: 5 archivos nuevos en app/servicios/escuela/[id]/ (cursos, alumno, documentos, resumen, confirmacion) con gradiente morado #6D28D9→#A855F7, selector de país del patrón register, ImagePicker (cámara/galería), DocumentPicker (JPG/PNG/PDF máx 5MB), modal de PIN existente (usePaymentPin.runWithPin) para el pago, barra de plazas, desglose precio+tasa 2500+total, saldo del monedero, Share del comprobante y animación de escala del ✅. (2) API: 8 rutas en egchat-api-temp/index.js — GET /api/schools/:id/courses SIN auth (orden level,name), POST /api/enrollments con enrollment_ref 'MAT-<año>-<5 dígitos>' generado en la creación y 409 NO_SEATS, POST /api/enrollments/photo (subida de foto del alumno), POST /api/enrollments/:id/upload (documentos, 5MB, JPG/PNG/PDF), POST /api/enrollments/:id/documents (JSON doc_type/file_url/required), GET /api/enrollments/user/list (con nombre/nivel de curso resuelto), POST /api/enrollments/:id/pay (PIN + asiento de 3 patas: débito monedero total, crédito SYS-SUSPENSE precio, SYS-FEES tasa — patrón CEMAC con clave de idempotencia SCHOOL-<ref>; 402 INSUFFICIENT_FUNDS; 409 NO_SEATS; decremento atómico de plaza vía RPC decrement_school_seat; UPDATE status='confirmed', journal_id, confirmed_at; responde enrollment_ref/confirmed_at/journal_id), GET /api/enrollments/:id (ficha + documentos + curso). (3) SQL: 3 archivos PEGAR (tablas con índices school_id/user_id/course_id/status + FK course_id→school_courses; RLS con school_courses SELECT anon+authenticated, enrollments SELECT/INSERT/UPDATE propios, enrollment_documents SELECT/INSERT vía enrollment; verificación solo-SELECT). Traducciones: 37 claves esc* añadidas en los 4 bloques ES/FR/EN/PT de translations.ts tras accSuspContact. Cliente: escuelaAPI añadido a src/api.ts. Nota de implementación: el asiento se hace con ledgerPost de 3 líneas (patrón exacto de /api/cemac/transfers) porque ledger_post_kind no tiene plantilla 'school_enrollment' en la base; la semántica contable es la pedida (kind de operación pago_servicio, SYS-SUSPENSE/SYS-FEES). Verificación: npx tsc --noEmit EXIT 0; node --check index.js OK; escMatriculaTitle en los 4 bloques.",
+  "files_created": [
+    "egchat-mobile/app/servicios/escuela/[id]/cursos.tsx",
+    "egchat-mobile/app/servicios/escuela/[id]/alumno.tsx",
+    "egchat-mobile/app/servicios/escuela/[id]/documentos.tsx",
+    "egchat-mobile/app/servicios/escuela/[id]/resumen.tsx",
+    "egchat-mobile/app/servicios/escuela/[id]/confirmacion.tsx"
+  ],
+  "files_modified": [
+    "egchat-mobile/src/translations.ts",
+    "egchat-mobile/src/api.ts",
+    "egchat-api-temp/index.js"
+  ],
+  "api_routes": [
+    "GET /api/schools/:id/courses (sin auth)",
+    "POST /api/enrollments",
+    "POST /api/enrollments/photo",
+    "POST /api/enrollments/:id/upload",
+    "POST /api/enrollments/:id/documents",
+    "GET /api/enrollments/user/list",
+    "POST /api/enrollments/:id/pay",
+    "GET /api/enrollments/:id"
+  ],
+  "sql_files": [
+    "egchat-mobile/PEGAR_escuelas_1_tablas.sql",
+    "egchat-mobile/PEGAR_escuelas_2_rls.sql",
+    "egchat-mobile/PEGAR_escuelas_3_verificar.sql"
+  ],
+  "commits": {
+    "mobile": "0c4c9c4e (EGCHAT_NATIVA main)",
+    "api": "963d5c4 (egchat-api-temp main)"
+  },
+  "pending_for_user": [
+    "Pegar los 3 SQL en Supabase (orden 1→2→3).",
+    "Desplegar el API (egchat-api-temp) a Render cuando toque la ventana de despliegue.",
+    "Sembrar school_courses (no existe pantalla de alta de cursos; hace falta al menos un centro con cursos para probar).",
+    "Prueba visual en iPhone: flujo completo cursos→alumno→documentos→resumen→pago→confirmación."
+  ]
+}

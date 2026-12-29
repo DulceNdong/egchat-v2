@@ -1,0 +1,36 @@
+---
+inclusion: always
+---
+
+- [Topología backend y builds](topologia-backend-y-builds.md) — `xlxj` sale de `DulceNdong/egchat-api@main`; 09-11: cloud build revive en `reddington120` (14 libres); Codemagic vetado; EGCHAT-120 en 403
+- [Arrancar el API sin upstream = producción](sandbox-arrancar-api-sin-upstream-es-produccion.md) — el `.env` lleva la key real; usar `up_api_prueba.sh`; el daño no se borra, se revierte con `ledger_reverse_journal` (incidente 06-11 abierto)
+- [Build TestFlight: credenciales resueltas](build-testflight-bloqueada-credenciales.md) — 09-11 pasa a la org `egchat` (6ec282e1) por la cuota Free; faltan cert+perfil de las 2 extensiones → una corrida interactiva
+- [Mecánica de los builds EAS en este Mac](eas-build-workspace-mechanics.md) — no borrar `ios/`; `.easignore` excluye `ios/` pero EAS lo introspecciona; `--local` bloqueado por el defecto de powerd/IOPM de la máquina
+- [Estado VoIP y APNs](push-voip-apns-estado.md) — 4 vars APNs vivas y `entregada por voip` por log; TURN aparcado (Cloudflare exige tarjeta), solo STUN es el estado normal; openrelay muerto
+- [Twilio: SMS/OTP y TURN pedían credenciales distintas](twilio-sms-y-turn-credenciales.md) — TURN cerrado con Twilio (04-11); quedan Account SID, rutas del Console y el OTP sin canal
+- [Sesiones simultáneas en el mismo worktree](sesiones-simultaneas-mismo-worktree.md) — medir para atribuir; `main` caduca offsets; clon de entrega compartido: leer a la otra sesión y `git apply` tras su push
+- [OTA: canales y verificación](ota-canales-y-verificacion-en-dispositivo.md) — 10-11: 145/132 verificadas por dentro; OTA `1433f6df` en 200 (iOS/Android); assets del CDN dan 403
+- [Agentes i18n y manifiestos](i18n-agentes-y-manifiestos.md) — todo agente que traduzca debe entregar su JSON ES/FR/EN/PT; validar antes de fusionar
+- [API de Render y secretos de Lia](render-api-env-vars.md) — srv de xlxj, PUT array plano; sin API key en el Mac: tabla clave→valor para que él pegue en el dashboard
+- [Cadena real de la foto en iOS](notif-foto-ios-cadena-real.md) — miniatura OK; avatar: los dos iPhone ya en 129, falta la prueba visual en pantalla
+- [Modelos Groq de LIA](lia-groq-modelos.md) — visión solo con qwen/qwen3.8-27b; Llama 4 no está en la cuenta
+- [Identidad de LIA](lia-identidad-nina.md) — niña de 2 años que crece: avatar 3D con logo blanco en la capucha y voz infantil
+- [Voz y pronunciación de LIA](lia-voz-y-pronunciacion.md) — 10-11 pasa a «E G chat» (letras + palabra) y «cefas»; idioma con guardia; el deletreo de iOS no se reproduce con `say`
+- [Rotación de claves expuestas](rotacion-claves-expuestas.md) — 06-11: orden de NO revocar nada (hook Render, Groq, `sbp_`, `ghp_`); solo documentar su ubicación
+- [Push de mobile dispara Vercel y otro backend](push-mobile-dispara-vercel-y-otro-backend.md) — la web sí se publica; la API NO si `server/` no cambia; sin `gh`, usar api.github.com
+- [EAS submit a TestFlight](eas-submit-testflight.md) — sin 2FA con la ASC key de EAS; el CLI cuelga, usar `submit:status`; los grupos externos son clics
+- [Distribución iOS solo por TestFlight](distribucion-ios-solo-testflight.md) — orden del usuario 03-11: nada de perfil `development` ni UDID; revisar grupo/iOS 15.1/invitación
+- [Entorno de pruebas EGPay](entorno-pruebas-egpay.md) — Postgres local + PostgREST; base compartida: variar; las torres deben espejar tipos de producción (`varchar(20)` dio verde falso)
+- [Dos libros mayores competidores](dos-libros-mayores-competidores.md) — RESUELTO 2026-11-03: gana el libro en SQL; la rama `fase1-dinero` queda fuera
+- [Cartera: lotes en producción](cartera-lotes-en-produccion.md) — B…F cerrados; 11-11: v4 de caja a cero pegado, falta el cierre que confirme caja=0; el alta ya abona contra SYS-DISCREPANCY
+- [Sin vía propia a producción](produccion-sin-via-de-ejecucion-propia.md) — SQL solo lo pega él; push al API por SSH (`git@github.com:DulceNdong/egchat-api.git`) con orden nominal; sin cazar claves
+- [Servicios: lotes S1-S3 y E1](servicios-lotes-s1-s2.md) — los seis pegados y leídos el 05-11; el S3 hubo que rehacerlo (faltaba `created_at`); queda `WALLET_MODE` y desplegar
+- [Hoja de ruta por partes](hoja-ruta-por-partes.md) — 11-11: PIN cerrado (con_pin=0); toca cartera Lote D (solo el v4 de caja a cero) y luego Espacio Dulce
+- [Estado de Djangue en producción](djangue-estado-produccion.md) — desplegado 07-11 (d7bfaa14), 19 rutas en 401; 22 tandas antiguas sin chat; falta prueba con login
+- [Mensajes lote 4](mensajes-lote-4-desplegado-sql-pendiente.md) — cerrado 07-11: DDL pegado, 9 filas verdes (FK 2 de 2) tras corregir el choque text/uuid con PEGAR_mensajes_4_fix.txt
+- [Web local: cómo levantarla y probarla](web-local-sirviendo.md) — worktree `mobile`, export estático (el dev falla por node_modules enlazado), stubs nativos y CORS abierto
+- [Huecos medidos fuera de cartera](huecos-medidos-fuera-del-cartera.md) — A1 del fondo, CEMAC ya con formulario real y candado de importe, mojibake arreglado en serie (no es bug)
+- [Ajustes Lote A2](ajustes-lote-a2-desplegado-sql-pendiente.md) — DDL pegado y leído 07-11 (7 filas verdes, cuentas_ya_borradas=1); `photo_`/`status_visibility` solo se guardan
+- [routes/\*.js huérfanos](routes-huerfanos-refactor-abandonado.md) — 06-11: no se montan ni se pueden montar; la puerta (`/api/me/role`, `users.role`) ya existe; falta la capa de negocio
+- [Normalizar el teléfono](normalizacion-telefono-y-duplicados.md) — cadena cerrada 07-11: API `a1d1ab3`, fusión (asiento `30e8a384`) e índice `uix_users_phone_key` verificado (37 filas, 0 grupos)
+- [PIN de pagos: cambio y limpieza](pin-obligatorio-transacciones.md) — 11-11: modales arreglados, OTA `1433f6df` y limpieza hecha (con_pin=0 en 38 usuarios)

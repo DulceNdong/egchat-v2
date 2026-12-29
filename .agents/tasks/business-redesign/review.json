@@ -1,0 +1,62 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": "1",
+      "title": "Web dashboard nunca carga la empresa: parsea una envoltura {company} que el API no devuelve",
+      "files": ["egchat-mobile/app/business/web-dashboard.tsx:152-154", "egchat-api/index.js:11656-11674"],
+      "evidence": "GET /api/business/my-company responde res.json(data) con el objeto empresa; el cliente hace apiFetch<{company: Company}> y setCompany(co.company), y la puerta co.company?.status === 'approved' nunca se cumple.",
+      "consequence": "Un dueño aprobado que entra al dashboard de navegador siempre ve 'No tienes empresa registrada'; KPIs/catálogo/operaciones/cobros nunca cargan.",
+      "correction": "Usar apiFetch<Company>('/api/business/my-company') y setCompany(co?.id ? co : null), igual que app/business/index.tsx:89."
+    },
+    {
+      "id": "2",
+      "title": "Invitar empleados falla siempre: roles del cliente no son los válidos del servidor",
+      "files": ["egchat-mobile/app/business/employees.tsx:15,57,191,309", "egchat-api/index.js:11776"],
+      "evidence": "El selector ofrece ['staff','manager','admin','viewer'] (default 'staff'); el API solo acepta ['admin','branch_manager','sales','cashier','warehouse','accountant','employee','auditor'] y responde 400 INVALID_ROLE.",
+      "consequence": "Ninguna invitación con el rol por defecto se completa; además las filas con rol real (sales, cashier...) pintan etiqueta vacía por ROLE_LABELS[emp.role] === undefined.",
+      "correction": "Alinear EmployeeRole, ROLE_LABELS, ROLE_COLORS y el selector con la lista del servidor, con default 'employee'."
+    },
+    {
+      "id": "3",
+      "title": "Dashboard de empresa muestra KPIs y operaciones siempre a cero por columnas/tabla equivocadas",
+      "files": ["egchat-api/index.js:12057-12080", "egchat-mobile/app/business/dashboard.tsx:23,266", "PEGAR_business_TODO.sql:139-158"],
+      "evidence": "business_operations tiene operation_type (sin 'type') y el catálogo vive en business_catalog_items/company_id; la ruta selecciona 'id, type, ...', filtra .eq('type','sale') y cuenta desde catalog_items/business_id, descartando los errores de PostgREST.",
+      "consequence": "Ingresos del mes, productos y 'Operaciones recientes' salen 0/vacíos aunque existan datos; la pantalla que el usuario pidió ver muestra un panel falso.",
+      "correction": "Seleccionar/comparar operation_type, contar productos de business_catalog_items por company_id, tratar los errores de consulta, y en dashboard.tsx tipar operation_type y etiquetar con op.operation_type ?? op.type."
+    },
+    {
+      "id": "4",
+      "title": "Identidad EGCHAT (fondo #1A1D2E, naranja #FF6B2C, logo girando) aplicada solo a una minoría de pantallas",
+      "files": ["egchat-mobile/app/business/*.tsx"],
+      "evidence": "Animated.loop solo existe en index, dashboard, admin-panel y web-dashboard; company/directory/orders no tienen logo giratorio; branches, branch-detail, catalog, employees, operations, payment, plans, qr, register, settings, status y _layout no contienen ni #1A1D2E ni #FF6B2C (employees sigue con #00B4E6 y tema claro); dashboard/orders/web-dashboard usan fondos claros #f5f7fa.",
+      "consequence": "El requisito del usuario 'todos deben tener los colores típicos de EGCHAT y su logo siempre girando' no se cumple en la mayoría de las pantallas de Business.",
+      "correction": "Extraer la paleta oscura y el header con logo giratorio (el bloque Animated.loop de index.tsx:63-72) a un componente compartido y aplicarlo a todas las pantallas de app/business/."
+    },
+    {
+      "id": "5",
+      "title": "26 claves biz* duplicadas en cada bloque de idioma, incluidas las seis del checklist",
+      "files": ["egchat-mobile/src/translations.ts (ES 8-3866, FR 3868-7705, EN 7707-11544, PT 11546+)"],
+      "evidence": "Duplicadas en los 4 bloques: bizSalesTab, bizFinanceTab, bizTotalEmployees, bizTotalBranches, bizTotalProducts, bizRecentOps, bizNoOps, bizViewAll, bizPendingApplications, bizNoApplications, bizPublicProfile, bizPublicProfileDesc, bizSaved, bizUpgrade, bizPerMonth, bizNoBranches y las 10 bizPay*; la segunda definición sobreescribe a la primera.",
+      "consequence": "Textos i18n que cambian silenciosamente (p. ej. ES bizSalesTab pasa de 'Catálogo' a 'Ventas') y bloque de compilación TS1117.",
+      "correction": "Eliminar la primera definición de cada par duplicado en los cuatro idiomas y repetir la auditoría de claves (0 duplicadas, 4 bloques del mismo tamaño)."
+    },
+    {
+      "id": "6",
+      "title": "TypeScript no compila: errores nuevos TS1117 en translations.ts y sin evidencia de verificación registrada",
+      "files": ["egchat-mobile/src/translations.ts"],
+      "evidence": "npx tsc --noEmit termina con exit=2 y 104 errores TS1117, todos por las claves biz* duplicadas del hallazgo 5; los mensajes de commit del trabajo Business no registran ninguna pasada de tsc, build o prueba funcional.",
+      "consequence": "La compilación tipada del proyecto falla por cambios de esta entrega y la verificación requerida no existe.",
+      "correction": "Corregir el hallazgo 5, reejecutar npx tsc --noEmit hasta que no queden TS1117 en translations.ts y registrar el resultado."
+    },
+    {
+      "id": "7",
+      "title": "Pedido con chat automático: el mensaje del pedido nunca se inserta y el chat se crea con type 'direct'",
+      "files": ["egchat-api/index.js:13041,13055-13060", "server/full_dependencies.sql:85-93", "egchat-api/index.js:1662-1668,1890-1918"],
+      "evidence": "El insert usa la columna content, pero messages guarda el cuerpo en text (todas las demás lecturas/escrituras usan text); el error queda tragado por el catch no fatal. El chat nuevo se inserta con type 'direct', valor que no existe en el resto del API, que crea y deduplica chats privados con type 'private'.",
+      "consequence": "Comprador y vendedor reciben un chat vacío sin los datos del pedido (sin bump de updated_at ni notificación), y al abrir después el chat normal con el vendedor se crea un segundo chat duplicado del mismo par.",
+      "correction": "Insertar el mensaje con text: orderMsg, status 'sent', actualizar chats.updated_at y notificar participantes como la ruta de envío normal; crear/reusar el chat con type 'private' y la misma consulta de deduplicación que /api/chats/private."
+    }
+  ],
+  "reviewDoc": "/Users/raymonreddintone/Desktop/EGCHAT_NATIVA/.agents/tasks/business-redesign/review.md"
+}

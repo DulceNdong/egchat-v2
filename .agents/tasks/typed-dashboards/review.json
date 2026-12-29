@@ -1,0 +1,14 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": "B1",
+      "file": "egchat-mobile/app/business/index.tsx",
+      "line": 113,
+      "description": "index.tsx redirects approved companies to '/business/dashboard' (the old generic dashboard) instead of '/business/dashboard-typed'. The new 6-archetype file is never reached from the normal approval flow.",
+      "consequence": "Users with approved companies always land on the old dashboard.tsx, making the entire dashboard-typed.tsx feature inaccessible.",
+      "correction": "Change router.replace('/business/dashboard' as any) to router.replace('/business/dashboard-typed' as any)."
+    }
+  ],
+  "reviewDoc": "/Users/raymonreddintone/Desktop/EGCHAT_NATIVA/.agents/tasks/typed-dashboards/review.md"
+}

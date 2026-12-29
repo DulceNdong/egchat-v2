@@ -1,0 +1,15 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    "Clave i18n 'education' borrada de los 4 idiomas pero aún usada en servicios.tsx:65 y business-profile.tsx:51: la tarjeta de entrada muestra 'education' en crudo. Restaurar la clave o cambiar los labelKey.",
+    "POST /api/escuelas/registro no existe en el backend (0 coincidencias de 'escuelas' en egchat-api/): el registro devolverá 404 en producción. Falta endpoint y tabla de fotos.",
+    "El alta no alimenta la lista: centros.tsx y centro/[id].tsx leen EDU_SCHOOLS estático sin ningún fetch; un centro registrado nunca aparece en el listado (requisito central del usuario). Hace falta un GET de centros y consumirlo.",
+    "Las 4 fotos del registro (fachada/aulas/patio/equipo) no se muestran en ninguna pantalla: la galería 16:9 del detalle son 3 placeholders de emoji.",
+    "Skip de welcome muerto: role 'school_admin' no existe en el backend y el registro no lo asigna; el chequeo de index.tsx nunca pasa.",
+    "La pestaña 'Noticias' navega a /resumen (resumen de matrícula), sin contenido de noticias; el usuario las pidió explícitamente.",
+    "Registro con 6 campos, no 7 (falta dirección/localización).",
+    "Los tabs del detalle navegan con router.push en vez de cambiar contenido; activeTab es cosmético.",
+    "Botón Contactar siempre cae en el alert: ningún EDU_SCHOOLS lleva chat_account_id."
+  ],
+  "reviewDoc": "/Users/raymonreddintone/Desktop/EGCHAT_NATIVA/.agents/tasks/educacion-miniapp-2026-11-12/review.md"
+}

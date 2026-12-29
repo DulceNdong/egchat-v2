@@ -1,0 +1,17 @@
+---
+inclusion: auto
+name: web-local-sirviendo
+description: Cómo levantar y probar la app web de EGCHAT en este Mac: worktree correcto, el 404 del node_modules enlazado, export estático como vía fiable, y los peligros de FORZAR-LOCALHOST.sh
+---
+
+Probar la web en local (2026-11-03, para montar una segunda cuenta que envíe mensajes al iPhone de pruebas):
+
+- **Correr desde `~/egchat-tf-build/egchat-mobile` (rama `mobile`), nunca desde `Desktop/EGCHAT_NATIVA/egchat-mobile`.** El árbol de Desktop estaba a medias por el WIP de otra sesión: `app/chat/[id].tsx` importa `ChatAttachPanel`, `ChatContactPickerModal`, `ChatEmojiPanel` y `QuickTransferModal`, y `src/components/chat/` solo tenía dos ficheros → Metro `Unable to resolve …/ChatAttachPanel` y la app no arranca. Además el worktree de `mobile` es el mismo código del build de TestFlight, así que web y iPhone comparan lo mismo.
+- **El `node_modules` enlazado rompe el servidor de desarrollo web.** En Metro dev las cargas diferidas de módulos piden rutas del directorio real (`…/egchat-mobile-work/…/node_modules/@react-native-async-storage/async-storage/lib/module/index.bundle?modulesOnly=true`) y responden **404**. Añadir la ruta a `config.resolver.watchFolders` **no** lo arregla. Lo que sí funciona y deja la consola limpia: `npx expo export --platform web` (≈1,5 min, 5,3 MB) y servir `dist/` estático, p. ej. `python3 -m http.server 8082 --directory dist`. Es además lo que corre en Vercel, así que la prueba se parece más a producción.
+- **Cualquier módulo nativo sin entrada en `WEB_STUBS` de `metro.config.js` tumba toda la web antes del login.** El caso que costó el descubrimiento: `react-native-vision-camera`, importado por `src/components/live/LiveCamera.tsx`, que monta `app/stories.tsx`; el módulo lanza en cuanto `Platform.OS === 'web'` y el router lo carga en el arranque → pantalla roja «Uncaught Error». Al romper la web, barrer los imports de módulos nativos contra la lista de stubs en vez de ir uno por uno.
+- **El API de xlxj refleja cualquier `Origin` con `access-control-allow-credentials: true`** (probado con `localhost:8081` y `:8082`). La web local habla con producción directamente: cualquier mensaje o prueba de dinero que se dispare desde el navegador afecta a datos reales.
+- **Trampa a no pisar:** `Desktop/EGCHAT_NATIVA/egchat-v2-temp/FORZAR-LOCALHOST.sh` reescribe `egchat-mobile/.env` apuntando a `http://localhost:5000` (y deja la anon key a mano) y después **mata todos los procesos node**. Ejecutarlo derriba cualquier otra pila que esté corriendo. Antes de levantar servidores, mirar puertos escuchados: `:3000` estaba ocupado por `node proxy.js` de `~/egpay-pruebas` (ver [[entorno-pruebas-egpay]]) — no matar procesos node ajenos.
+- Enderezado de `.env`: en el worktree de `mobile` el `.env` ya apunta a xlxj; en Desktop `.env` dice `chat2-0x2c` y lo gana `.env.local` (xlxj). No hace falta editar nada.
+- **Pendiente al cerrar la sesión del 2026-11-03:** el stub de vision-camera y su línea en `metro.config.js`, más el bloque `watchFolders`, quedaron **sin commitear** en `~/egchat-tf-build`. Pedir visto bueno antes de subir a `mobile`: el push dispara el workflow que redespliega Vercel y sincroniza `egchat-api` (ver [[push-mobile-dispara-vercel-y-otro-backend]]). El bloque `watchFolders` es un apaño local de este worktree y no debería viajar.
+
+Ver [[topologia-backend-y-builds]], [[eas-build-workspace-mechanics]] y [[entorno-pruebas-egpay]].

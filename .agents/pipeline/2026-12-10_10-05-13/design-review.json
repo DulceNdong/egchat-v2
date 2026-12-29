@@ -1,0 +1,45 @@
+{
+  "verdict": "CHANGES_REQUESTED",
+  "findings": [
+    {
+      "id": 1,
+      "severity": "HIGH",
+      "title": "Modal always closes on error, violating FR-5",
+      "location": "TextStatusEditorModal → handlePublish; design section 'Why onClose() is called only on success'",
+      "description": "FR-5 requires the modal to stay open on error. The design acknowledges createTextStatus swallows its error (no rethrow), so onPublish always resolves, onClose() always fires, and the modal always closes — even on failure. The design explicitly deviates from FR-5 and argues acceptability, but the requirement is clear.",
+      "fix": "Add `throw err` to createTextStatus's catch block so it rethrows after showing the Alert. Remove the duplicate Alert.alert from handlePublish's catch block; keep only the guard that leaves the modal open."
+    },
+    {
+      "id": 2,
+      "severity": "MEDIUM",
+      "title": "useSafeAreaInsets() hook call missing from TextStatusEditorModal body specification",
+      "location": "Design section 'Internal state (all local, no context, no Zustand)' inside TextStatusEditorModal",
+      "description": "The design lists 4 useState declarations and 1 useEffect as the complete hook inventory, but then references `insets.top` and `insets.bottom` in layout items 1, 2, and 4. `insets` is never declared. This produces a TypeScript compile error (violating FR-8) and a runtime ReferenceError.",
+      "fix": "Add `const insets = useSafeAreaInsets();` to the hook declarations block inside TextStatusEditorModal (after the useState calls). No new import needed — useSafeAreaInsets is already imported at line 14."
+    },
+    {
+      "id": 3,
+      "severity": "MEDIUM",
+      "title": "Fix 1 description leaves the current resizeMode value unresolved",
+      "location": "Design section 'Fix 1 — Photo resizeMode in StoryViewer (FR-1)'",
+      "description": "The design describes changing resizeMode from 'cover' to 'contain' but then says 'The implementer must verify the exact current value.' The actual file at line 322 already reads resizeMode=\"contain\". The description neither confirms Fix 1 is done nor identifies a remaining 'cover' branch, leaving the implementer with an open question that could cause them to incorrectly modify working code.",
+      "fix": "State explicitly: 'Fix 1 is already applied — line 322 already reads resizeMode=\"contain\". No code change required.' If a second photo Image branch exists with 'cover', identify its exact line number."
+    },
+    {
+      "id": 4,
+      "severity": "NIT",
+      "title": "Menu entry described as 'fourth item' but it occupies the third position",
+      "location": "Design section 'Menu entry', opening sentence",
+      "description": "The design writes 'A fourth item is inserted before xtVerMiEstado.' Inserting before the current third element makes the new entry the third item; xtVerMiEstado moves to fourth. The clarifying sentence in the same paragraph ('between xtAnadirEstado and xtVerMiEstado') is correct; the ordinal in the opening is not.",
+      "fix": "Change to: 'A new item is inserted between xtAnadirEstado and xtVerMiEstado (the third position in the resulting four-item array):'"
+    },
+    {
+      "id": 5,
+      "severity": "NIT",
+      "title": "Requirements FR-3 miscount of existing menu items; design correctly compensates",
+      "location": "Requirements FR-3 and acceptance criterion 3",
+      "description": "FR-3 says the menu 'currently shows Subir foto/video and Añadir estado' (two items), but the actual file has three items (xtSubirFotoVideo, xtAnadirEstado, xtVerMiEstado). The design correctly counts all three and adds a fourth. No implementation risk since the design is accurate, but the requirements text is factually wrong.",
+      "fix": "Update FR-3 to describe three existing items. The design itself needs no change."
+    }
+  ]
+}

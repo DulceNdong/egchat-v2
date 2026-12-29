@@ -1,0 +1,13 @@
+module loaded
+[XHR open] GET https://egchat-api-xlxj.onrender.com/admin/kyc/stats
+[XHR send] https://egchat-api-xlxj.onrender.com/admin/kyc/stats
+[XHR open] GET https://egchat-api-xlxj.onrender.com/aml/transactions/flagged?page=1&page_size=1&reviewed=false
+[XHR send] https://egchat-api-xlxj.onrender.com/aml/transactions/flagged?page=1&page_size=1&reviewed=false
+[XHR open] GET https://egchat-api-xlxj.onrender.com/aml/transactions/flagged?page=1&page_size=5&reviewed=false
+[XHR send] https://egchat-api-xlxj.onrender.com/aml/transactions/flagged?page=1&page_size=5&reviewed=false
+[XHR open] GET https://egchat-api-xlxj.onrender.com/aml/sar?page=1&page_size=5&overdue_only=true
+[XHR send] https://egchat-api-xlxj.onrender.com/aml/sar?page=1&page_size=5&overdue_only=true
+[XHR open] GET https://egchat-api-xlxj.onrender.com/admin/kyc/pending?page=1&page_size=5
+[XHR send] https://egchat-api-xlxj.onrender.com/admin/kyc/pending?page=1&page_size=5
+--- root innerHTML length: 32298
+<div class="flex h-screen bg-gray-50 dark:bg-gray-950 overflow-hidden"><aside class="w-60 flex-shrink-0 flex flex-col bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800" aria-label="Navegación principal"><div class="flex items-center gap-3 px-4 py-5 border-b border-gray-100 dark:border-gray-800"><div class="w-8 h-8 rounded-lg bg-brand-500 flex items-center justify-center flex-shrink-0"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAYAAABV7bNHAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAASKADAAQAAAABAAAASAAAAACQMUbvAAAZwUlEQVR4Ae2bx49d133Hv+++3t90cgp7ESlRpBot2ZJjWZaNxI4TxYvERpAgZZNFjMDwLvkLAgTIJpsASTbJwoBhZ+HAcewocosViaq0KPYy5PTy5vV23335/M7jSIJhcmbIoQEDc6TLe9+t53zP99fPhHo07bQ7IuDd8crOBYfADkAbEGEHoB2ANk
