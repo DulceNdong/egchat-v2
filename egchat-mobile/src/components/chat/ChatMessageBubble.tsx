@@ -5,6 +5,7 @@ import {
   PanResponder, LayoutChangeEvent, ActivityIndicator,
 } from 'react-native';
 import { Image } from 'expo-image';
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Audio } from 'expo-av';
 import Svg, { Path, Rect, Polygon, Line, Circle, Polyline, G } from 'react-native-svg';
@@ -241,7 +242,7 @@ const vd = StyleSheet.create({
   ext: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
 });
 
-// ── Tarjeta LLAMADA — compacta y profesional (sin fondos de color) ──
+// ── Tarjeta LLAMADA — glass flotante (diseño F) ──
 
 const PhoneIcon = ({ color, size = 16 }: { color: string; size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -325,25 +326,15 @@ const CallCard = ({ message, isOwn, onCallback }: {
     durStr      = m ? m[1] : '';
   }
 
-  const isCompleted = !isPerdida && !isRejected && !isFailed && !isCancelled;
-
-  // ── 2. Paleta visual por estado ──
-  // Verde = completada | Rojo = perdida/fallida | Naranja = rechazada/cancelada | Azul = vídeo
-  const iconBg: string = isPerdida || isFailed
-    ? '#ef4444'
+  // ── 2. Paleta glass por estado ──
+  // Mint = completada | Rojo = perdida/fallida | Naranja = rechazada/cancelada | Índigo = vídeo
+  const palette = isPerdida || isFailed
+    ? { blobA: '#ff4d5e', blobB: '#ff9a62', accent: '#e11d48' }
     : isRejected || isCancelled
-      ? '#f97316'
+      ? { blobA: '#f97316', blobB: '#fbbf24', accent: '#ea580c' }
       : isVideo
-        ? '#3b82f6'
-        : '#22c55e';
-
-  const statusColor: string = isPerdida || isFailed
-    ? '#ef4444'
-    : isRejected || isCancelled
-      ? '#f97316'
-      : isCompleted
-        ? '#22c55e'
-        : '#6b7280';
+        ? { blobA: '#6366f1', blobB: '#c084fc', accent: '#6366f1' }
+        : { blobA: '#00c8a0', blobB: '#00e5ff', accent: '#0d9488' };
 
   // ── 3. Etiquetas ──
   const title = isVideo ? t('chtVideoCall') : t('chtVoiceCall');
@@ -362,94 +353,176 @@ const CallCard = ({ message, isOwn, onCallback }: {
 
   const canCallback = (isPerdida || isRejected) && !!onCallback;
 
+  // ── 4. Animaciones: manchas flotantes + pulso en perdidas ──
+  const floatA = useRef(new Animated.Value(0)).current;
+  const floatB = useRef(new Animated.Value(0)).current;
+  const pulse  = useRef(new Animated.Value(0)).current;
+  const needsPulse = isPerdida || isFailed;
+
+  useEffect(() => {
+    const loopA = Animated.loop(Animated.sequence([
+      Animated.timing(floatA, { toValue: 1, duration: 2500, useNativeDriver: true }),
+      Animated.timing(floatA, { toValue: 0, duration: 2500, useNativeDriver: true }),
+    ]));
+    const loopB = Animated.loop(Animated.sequence([
+      Animated.delay(1200),
+      Animated.timing(floatB, { toValue: 1, duration: 2500, useNativeDriver: true }),
+      Animated.timing(floatB, { toValue: 0, duration: 2500, useNativeDriver: true }),
+    ]));
+    loopA.start();
+    loopB.start();
+    let loopP: Animated.CompositeAnimation | undefined;
+    if (needsPulse) {
+      loopP = Animated.loop(
+        Animated.timing(pulse, { toValue: 1, duration: 2000, useNativeDriver: true }),
+      );
+      loopP.start();
+    }
+    return () => { loopA.stop(); loopB.stop(); loopP?.stop(); };
+  }, [needsPulse]);
+
+  const blobAnim = (v: Animated.Value) => ({
+    transform: [
+      { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }) },
+      { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) },
+      { scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.15] }) },
+    ],
+  });
+
   return (
     <TouchableOpacity
       onPress={canCallback ? onCallback : undefined}
       activeOpacity={canCallback ? 0.7 : 1}
+      accessibilityLabel={canCallback ? t('chtTapToCallBack') : undefined}
       style={cl.card}
     >
-      {/* Icono circular con flecha de dirección */}
-      <View style={[cl.iconCircle, { backgroundColor: iconBg }]}>
-        {isVideo
-          ? <VideoIcon color="#fff" size={24} />
-          : <PhoneIcon color="#fff" size={24} />}
-        {/* Indicador de dirección en la esquina */}
-        <View style={[cl.dirBadge, { backgroundColor: iconBg }]}>
-          {isSaliente
-            ? <ArrowUpRight   color="#fff" size={9} />
-            : <ArrowDownLeft  color="#fff" size={9} />}
-        </View>
-      </View>
+      {/* Manchas de color flotantes bajo el cristal */}
+      <Animated.View style={[cl.blobA, { backgroundColor: palette.blobA }, blobAnim(floatA)]} />
+      <Animated.View style={[cl.blobB, { backgroundColor: palette.blobB }, blobAnim(floatB)]} />
+      <BlurView intensity={40} tint="light" style={cl.blur} />
 
-      {/* Texto */}
-      <View style={cl.info}>
-        <Text style={cl.title}>{title}</Text>
-        <Text style={[cl.status, { color: statusColor }]}>{statusLabel}</Text>
-        {durStr !== '' && (
-          <View style={cl.durRow}>
-            <ClockIcon size={11} color="#9ca3af" />
-            <Text style={cl.durText}>{durStr}</Text>
+      <View style={cl.content}>
+        {/* Icono glass con anillo de pulso si se perdió */}
+        <View>
+          {needsPulse && (
+            <Animated.View
+              style={[cl.pulseRing, {
+                borderColor: palette.blobA,
+                opacity: pulse.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0.6, 0, 0] }),
+                transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }],
+              }]}
+            />
+          )}
+          <View style={cl.iconBox}>
+            {isVideo
+              ? <VideoIcon color={palette.accent} size={20} />
+              : <PhoneIcon color={palette.accent} size={20} />}
+          </View>
+        </View>
+
+        {/* Texto */}
+        <View style={cl.info}>
+          <Text style={cl.title}>{title}</Text>
+          <View style={cl.subRow}>
+            {isSaliente
+              ? <ArrowUpRight color={palette.accent} size={10} />
+              : <ArrowDownLeft color={palette.accent} size={10} />}
+            <Text style={[cl.sub, { color: palette.accent }]} numberOfLines={1}>
+              {statusLabel}{durStr ? ` · ${durStr}` : ''}
+            </Text>
+          </View>
+        </View>
+
+        {/* Botón devolver llamada en perdidas/rechazadas */}
+        {canCallback && (
+          <View style={cl.btn}>
+            {isVideo
+              ? <VideoIcon color={palette.accent} size={17} />
+              : <PhoneIcon color={palette.accent} size={17} />}
           </View>
         )}
-        {canCallback && (
-          <Text style={cl.callbackHint}>{t('chtTapToCallBack')}</Text>
-        )}
       </View>
-
-      {/* Flecha "devolver" en perdidas/rechazadas */}
-      {canCallback && (
-        <View style={cl.arrow}>
-          <ArrowUpRight color="#9ca3af" size={16} />
-        </View>
-      )}
     </TouchableOpacity>
   );
 };
 
-const ClockIcon = ({ size = 12, color = '#9ca3af' }: { size?: number; color?: string }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-    <Path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
-    <Path d="M12 6v6l4 2"/>
-  </Svg>
-);
-
 const cl = StyleSheet.create({
   card: {
+    minWidth: 240,
+    borderRadius: 20,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.7)',
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  blur: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+  },
+  blobA: {
+    position: 'absolute',
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    top: -25,
+    left: -15,
+    opacity: 0.7,
+  },
+  blobB: {
+    position: 'absolute',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    bottom: -30,
+    right: -10,
+    opacity: 0.55,
+  },
+  content: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minWidth: 240,
-    paddingVertical: 6,
-    paddingHorizontal: 2,
+    gap: 11,
+    padding: 12,
   },
-  iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  iconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  pulseRing: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 2,
+  },
+  info: { flex: 1, gap: 2 },
+  title: { fontSize: 13.5, fontWeight: '800', color: '#0f172a' },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  sub: { fontSize: 11, fontWeight: '600' },
+  btn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-    position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  dirBadge: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: '#fff',
-  },
-  info: { flex: 1, gap: 2 },
-  title: { fontSize: 14, fontWeight: '700', color: '#111827', lineHeight: 18 },
-  status: { fontSize: 13, fontWeight: '500', lineHeight: 16 },
-  durRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 1 },
-  durText: { fontSize: 11, color: '#9ca3af', fontWeight: '400' },
-  callbackHint: { fontSize: 12, color: '#6b7280', marginTop: 2 },
-  arrow: { paddingLeft: 4, flexShrink: 0 },
 });
 
 
@@ -1951,7 +2024,9 @@ export const ChatMessageBubble = React.memo(({
         highlight && s.rowHighlight,
       ]}>
         {renderAvatar('left')}
-        {isOwn ? (
+        {isCallMsg ? (
+          <View style={s.callWrap}>{bubbleContent}</View>
+        ) : isOwn ? (
           isMoneyMsg ? (
             <View style={[s.bubble, s.ownBubble, s.cardBubble]}>
               {bubbleContent}
@@ -2041,6 +2116,7 @@ const s = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 6,
   },
+  callWrap: { maxWidth: '78%' },
   ownBubble: {
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
