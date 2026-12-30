@@ -94,6 +94,14 @@ const SERVICE_SECTIONS_BASE = [
       { id: 'ajustes',      svgIcon: 'ajustes',       labelKey: 'settings',     color: '#5A7090' },
     ],
   },
+  // ── Servicios Institucionales ─────────────────────────────────
+  {
+    id: 'govServices',
+    titleKey: 'govServicesTitle',
+    services: [
+      { id: 'fiscal',       svgIcon: 'gobierno',      labelKey: 'fiscalService', color: '#1a3a6b' },
+    ],
+  },
 ];
 
 function getServiceSections(t: (k: string) => string) {
@@ -388,13 +396,14 @@ function ServiciosScreenInner() {
   const MODAL_SERVICES = [
     'electricidad', 'agua', 'recarga', 'internet', 'tv',
     'bancos', 'seguros', 'facturas', 'inversion', 'tarjetas',
-    'salud', 'impuestos', 'correos',
+    'salud', 'educacion', 'impuestos', 'correos',
     'supermercado', 'comida', 'restaurantes', 'hotel', 'gasolineras', 'vuelos',
     'tienda', 'lavanderia', 'belleza', 'noticias',
     'id_digital', 'emergencias',
   ];
 
   const ROUTE_SERVICES: Record<string, string> = {
+    fiscal: '/fiscal',
     mitaxi: '/mitaxi',
     taxi: '/mitaxi',
     cemac: '/cemac',
@@ -405,7 +414,6 @@ function ServiciosScreenInner() {
     ajustes: '/(tabs)/ajustes',
     historial: '/historial-completo',
     actividad: '/ajustes/actividad',
-    educacion: '/educacion',
   };
 
   const openService = (id: string) => {
