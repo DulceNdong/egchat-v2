@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
 import { Colors, Spacing, BorderRadius, FontSize, FontWeight, Shadow } from '../../src/theme';
 import { useThemeContext } from '../../src/theme/ThemeContext';
 import { DarkColors } from '../../src/theme/darkMode';
@@ -201,7 +202,8 @@ export default function LoginScreen() {
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(LOGIN_DRAFT_KEY);
+        // SEC-027: SecureStore protege el número de teléfono
+        const raw = await SecureStore.getItemAsync(LOGIN_DRAFT_KEY);
         if (!raw) return;
         const d = JSON.parse(raw) as { countryCode?: string; phone?: string };
         if (d.countryCode) setCountryCode(d.countryCode);
@@ -211,7 +213,7 @@ export default function LoginScreen() {
   }, []);
 
   useEffect(() => {
-    AsyncStorage.setItem(LOGIN_DRAFT_KEY, JSON.stringify({ countryCode, phone })).catch(() => {});
+    SecureStore.setItemAsync(LOGIN_DRAFT_KEY, JSON.stringify({ countryCode, phone })).catch(() => {});
   }, [countryCode, phone]);
 
   const handleSelectCountry = (c: typeof COUNTRIES[0]) => {

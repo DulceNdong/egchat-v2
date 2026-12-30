@@ -39,12 +39,15 @@ export async function authenticateWithBiometrics(reason = tr('xtConfirmaTuIdenti
 }
 
 // ── Guardar credenciales para login biométrico ────────────────────
-export async function saveBiometricCredentials(phone: string, password: string): Promise<void> {
-  await SecureStore.setItemAsync(BIOMETRIC_CREDENTIALS_KEY, JSON.stringify({ phone, password }));
+// SEC-020: solo se guarda el teléfono — nunca la contraseña en claro.
+// El login biométrico usa el token JWT ya activo en SecureStore,
+// no vuelve a enviar credenciales al servidor.
+export async function saveBiometricCredentials(phone: string, _password?: string): Promise<void> {
+  await SecureStore.setItemAsync(BIOMETRIC_CREDENTIALS_KEY, JSON.stringify({ phone }));
   await SecureStore.setItemAsync(BIOMETRIC_ENABLED_KEY, 'true');
 }
 
-export async function getBiometricCredentials(): Promise<{ phone: string; password: string } | null> {
+export async function getBiometricCredentials(): Promise<{ phone: string } | null> {
   try {
     const data = await SecureStore.getItemAsync(BIOMETRIC_CREDENTIALS_KEY);
     return data ? JSON.parse(data) : null;
