@@ -126,6 +126,7 @@ export interface Tasa {
   unidad_id: string | null;
   unidad_calculo: string;
   importe: number | null;
+  importe_texto?: string | null;
   moneda: string;
   fundamento_normativo: string;
   pagina_referencia: string;
@@ -137,7 +138,8 @@ export interface Tasa {
 
 export interface Liquidacion {
   id: string;
-  empresa_id: string;
+  empresa_id: string | null;
+  ciudadano_id?: string | null;
   tasa_id: string;
   area_id: string;
   concepto: string;

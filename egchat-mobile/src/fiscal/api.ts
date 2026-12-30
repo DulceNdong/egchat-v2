@@ -189,6 +189,64 @@ export const crearPagoEGPay = (
     body: JSON.stringify({ pin }),
   });
 
+// ── Portal ciudadano ──────────────────────────────────────────────
+// Cualquier usuario autenticado: catálogo oficial de tasas, liquidación
+// propia y pago con PIN. Sin rol fiscal.
+export const getCiudadanoAreas = (): Promise<{ areas: Area[] }> =>
+  fiscalFetch('/api/fiscal/ciudadano/areas');
+
+export const getCiudadanoTasas = (filtros?: {
+  area_id?: string; q?: string; limit?: number; offset?: number;
+}): Promise<{ tasas: Tasa[]; total: number; limit: number; offset: number }> => {
+  const q = new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(filtros ?? {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])
+    )
+  ).toString();
+  return fiscalFetch(`/api/fiscal/ciudadano/tasas${q ? `?${q}` : ''}`);
+};
+
+export const getCiudadanoTasa = (id: string): Promise<{ tasa: Tasa }> =>
+  fiscalFetch(`/api/fiscal/ciudadano/tasas/${id}`);
+
+export const crearLiquidacionCiudadano = (tasaId: string): Promise<{ liquidacion: Liquidacion; ya_existente?: boolean }> =>
+  fiscalFetch('/api/fiscal/ciudadano/liquidaciones', {
+    method: 'POST',
+    body: JSON.stringify({ tasa_id: tasaId }),
+  });
+
+export const getLiquidacionesCiudadano = (estado?: string): Promise<{ liquidaciones: Liquidacion[] }> =>
+  fiscalFetch(`/api/fiscal/ciudadano/liquidaciones${estado ? `?estado=${encodeURIComponent(estado)}` : ''}`);
+
+export const getLiquidacionCiudadano = (id: string): Promise<{ liquidacion: Liquidacion; pago?: Pago | null }> =>
+  fiscalFetch(`/api/fiscal/ciudadano/liquidaciones/${id}`);
+
+export const pagarLiquidacionCiudadano = (
+  liquidacionId: string,
+  pin: string,
+): Promise<{ pago: Pago; balance?: number; egpay_referencia?: string; ya_pagado?: boolean }> =>
+  fiscalFetch(`/api/fiscal/ciudadano/liquidaciones/${liquidacionId}/pagar`, {
+    method: 'POST',
+    body: JSON.stringify({ pin }),
+  });
+
+export interface ReciboCiudadano {
+  numero_recibo: string;
+  pago_id: string;
+  liquidacion_id: string;
+  concepto: string | null;
+  importe: number;
+  moneda: string;
+  fecha_pago: string;
+  estado: string;
+  area_nombre?: string | null;
+  egpay_referencia: string | null;
+  conciliado: boolean;
+}
+
+export const getReciboCiudadano = (pagoId: string): Promise<{ recibo: ReciboCiudadano }> =>
+  fiscalFetch(`/api/fiscal/ciudadano/recibos/${pagoId}`);
+
 // ── Dashboard departamental ───────────────────────────────────────
 export const getDashboardDepartamental = (areaId: string): Promise<{
   area?: { id: string; numero: number; nombre: string };

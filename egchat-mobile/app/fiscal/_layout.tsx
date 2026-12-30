@@ -98,6 +98,11 @@ export default function FiscalLayout() {
       <Stack.Screen name="informes/municipio" options={{ title: 'Informe por Municipio' }} />
       {/* ── Notificaciones fiscales ─────────────────────────────── */}
       <Stack.Screen name="notificaciones/index" options={{ title: 'Notificaciones Fiscales' }} />
+      {/* ── Portal ciudadano ────────────────────────────────────── */}
+      <Stack.Screen name="ciudadano/index" options={{ title: 'Portal Ciudadano' }} />
+      <Stack.Screen name="ciudadano/tasa/[id]" options={{ title: 'Tasa' }} />
+      <Stack.Screen name="ciudadano/liquidacion/[id]" options={{ title: 'Mi Liquidación' }} />
+      <Stack.Screen name="ciudadano/recibo/[pagoId]" options={{ title: 'Recibo de Pago' }} />
     </Stack>
   );
 }
