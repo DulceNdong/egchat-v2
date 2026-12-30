@@ -2802,6 +2802,91 @@ ON CONFLICT (referencia_legal) DO UPDATE SET
   activa = true,
   updated_at = now();
 
+-- ── 6. FASE 05 · RECARGOS Y EXONERACIONES ─────────────────────────
+-- Plazo de pago voluntario, base imponible, recargo y exoneración por
+-- liquidación. El recargo se calcula al pagar si se supera fecha_limite
+-- (+ dias_gracia de la regla); la exoneración se aplica al liquidar.
+ALTER TABLE fiscal.liquidaciones ADD COLUMN IF NOT EXISTS fecha_limite date;
+ALTER TABLE fiscal.liquidaciones ADD COLUMN IF NOT EXISTS base_importe numeric(18,2);
+ALTER TABLE fiscal.liquidaciones ADD COLUMN IF NOT EXISTS recargo_importe numeric(18,2) NOT NULL DEFAULT 0;
+ALTER TABLE fiscal.liquidaciones ADD COLUMN IF NOT EXISTS recargo_id uuid;
+ALTER TABLE fiscal.liquidaciones ADD COLUMN IF NOT EXISTS exoneracion_id uuid;
+ALTER TABLE fiscal.liquidaciones ADD COLUMN IF NOT EXISTS exoneracion_pct numeric(5,2);
+
+-- Reglas de recargo configurables (mora, pago fuera de plazo…).
+-- tipo 'porcentaje': valor = % sobre el importe; 'fijo': valor en XAF.
+-- area_id/tasa_id NULL = aplica a todo el catálogo.
+CREATE TABLE IF NOT EXISTS fiscal.recargos (
+  id                   uuid          PRIMARY KEY DEFAULT gen_random_uuid(),
+  nombre               text          NOT NULL,
+  descripcion          text,
+  tipo                 text          NOT NULL DEFAULT 'porcentaje',
+  valor                numeric(18,2) NOT NULL,
+  area_id              uuid          REFERENCES fiscal.areas(id) ON DELETE CASCADE,
+  tasa_id              uuid          REFERENCES fiscal.tasas(id) ON DELETE CASCADE,
+  dias_gracia          integer       NOT NULL DEFAULT 0,
+  fundamento_normativo text,
+  vigente_desde        date          NOT NULL DEFAULT CURRENT_DATE,
+  vigente_hasta        date,
+  activo               boolean       NOT NULL DEFAULT true,
+  created_at           timestamptz   NOT NULL DEFAULT now(),
+  updated_at           timestamptz   NOT NULL DEFAULT now(),
+  created_by           uuid
+);
+CREATE INDEX IF NOT EXISTS recargos_scope_idx
+  ON fiscal.recargos (area_id, tasa_id) WHERE activo;
+
+-- Exoneraciones y bonificaciones (Art. 13 de la Ley).
+-- Las plantillas generales llevan sujeto NULL: NO se aplican solas;
+-- la administración las otorga a una empresa/ciudadano concreta
+-- (copia con sujeto) previa acreditación. Solo las 'aprobadas' y
+-- vigentes reducen el importe al liquidar.
+CREATE TABLE IF NOT EXISTS fiscal.exoneraciones (
+  id                    uuid          PRIMARY KEY DEFAULT gen_random_uuid(),
+  nombre                text          NOT NULL,
+  descripcion           text,
+  beneficiario_tipo     text          NOT NULL,
+  porcentaje            numeric(5,2)  NOT NULL DEFAULT 100,
+  empresa_id            uuid          REFERENCES fiscal.empresas(id) ON DELETE CASCADE,
+  ciudadano_id          uuid,
+  area_id               uuid          REFERENCES fiscal.areas(id) ON DELETE CASCADE,
+  tasa_id               uuid          REFERENCES fiscal.tasas(id) ON DELETE CASCADE,
+  fundamento_normativo  text          NOT NULL,
+  requiere_acreditacion boolean       NOT NULL DEFAULT false,
+  estado                text          NOT NULL DEFAULT 'pendiente',
+  aprobada_por          uuid,
+  fecha_aprobacion      timestamptz,
+  vigente_desde         date          NOT NULL DEFAULT CURRENT_DATE,
+  vigente_hasta         date,
+  created_at            timestamptz   NOT NULL DEFAULT now(),
+  updated_at            timestamptz   NOT NULL DEFAULT now(),
+  created_by            uuid
+);
+CREATE INDEX IF NOT EXISTS exoneraciones_sujeto_idx
+  ON fiscal.exoneraciones (empresa_id, ciudadano_id) WHERE estado = 'aprobada';
+
+-- RLS + privilegios de las tablas nuevas (service_role omite RLS).
+ALTER TABLE fiscal.recargos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fiscal.exoneraciones ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON fiscal.recargos, fiscal.exoneraciones TO service_role;
+
+-- Plantillas del Art. 13 (idempotentes: solo si no existe la general).
+INSERT INTO fiscal.exoneraciones
+  (nombre, beneficiario_tipo, porcentaje, fundamento_normativo, requiere_acreditacion, estado)
+SELECT v.nombre, v.tipo, v.pct, v.fund, v.acred, v.estado
+FROM (VALUES
+  ('Estado, Organismos Públicos y Entidades Locales', 'estado', 100::numeric, 'Art. 13.1.a — ejercicio de funciones públicas esenciales', false, 'aprobada'),
+  ('Representaciones diplomáticas y consulares', 'diplomatico', 100::numeric, 'Art. 13.1.b — Convenio de Viena y tratados internacionales ratificados', false, 'aprobada'),
+  ('Sanidad pública básica', 'sanidad', 100::numeric, 'Art. 13.2.a — atención primaria, vacunación, prevención y certificados médicos de interés general; alcance y porcentaje por decreto (Art. 13.3)', true, 'pendiente'),
+  ('Educación pública', 'educacion', 100::numeric, 'Art. 13.2.b — certificados académicos, títulos escolares y matrícula en centros públicos; alcance y porcentaje por decreto (Art. 13.3)', true, 'pendiente'),
+  ('Documentación civil básica', 'registro_civil', 100::numeric, 'Art. 13.2.c — registro civil, DNI y actos de estado civil indispensables; alcance y porcentaje por decreto (Art. 13.3)', true, 'pendiente'),
+  ('Peaje — residentes y servidores públicos a más de 10 km', 'peaje', 100::numeric, 'Art. 13.2.d — exención previa acreditación de la comunidad o del ministerio/departamento afectado', true, 'aprobada')
+) AS v(nombre, tipo, pct, fund, acred, estado)
+WHERE NOT EXISTS (
+  SELECT 1 FROM fiscal.exoneraciones e
+  WHERE e.nombre = v.nombre AND e.empresa_id IS NULL AND e.ciudadano_id IS NULL
+);
+
 -- ── VERIFICACIÓN (solo SELECTs) ───────────────────────────────────
 SELECT 'tasas_titulo_iv' AS medida, count(*)::text AS valor
   FROM fiscal.tasas WHERE referencia_legal LIKE 'LEY-2025-T4-%'
@@ -2824,3 +2909,8 @@ ORDER BY a.numero;
 SELECT column_name FROM information_schema.columns
 WHERE table_schema = 'fiscal' AND table_name = 'liquidaciones'
   AND column_name = 'ciudadano_id';
+
+SELECT 'recargos' AS medida, count(*)::text AS valor FROM fiscal.recargos
+UNION ALL
+SELECT 'exoneraciones_plantillas_art13', count(*)::text
+  FROM fiscal.exoneraciones WHERE empresa_id IS NULL AND ciudadano_id IS NULL;

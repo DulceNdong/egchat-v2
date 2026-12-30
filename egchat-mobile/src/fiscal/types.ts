@@ -144,12 +144,58 @@ export interface Liquidacion {
   area_id: string;
   concepto: string;
   importe: number;
+  base_importe?: number | null;
+  fecha_limite?: string | null;
+  recargo_importe?: number | null;
+  recargo_id?: string | null;
+  exoneracion_id?: string | null;
+  exoneracion_pct?: number | null;
   moneda: string;
   estado: 'pendiente' | 'iniciado' | 'pagada' | 'confirmado' | 'rechazado' | 'anulado' | 'pendiente_conciliacion' | 'conciliado';
   egpay_referencia: string | null;
   created_at: string;
   updated_at: string;
   created_by: string;
+}
+
+export interface Recargo {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  tipo: 'porcentaje' | 'fijo';
+  valor: number;
+  area_id: string | null;
+  tasa_id: string | null;
+  dias_gracia: number;
+  fundamento_normativo: string | null;
+  vigente_desde: string;
+  vigente_hasta: string | null;
+  activo: boolean;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
+}
+
+export interface Exoneracion {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  beneficiario_tipo: string;
+  porcentaje: number;
+  empresa_id: string | null;
+  ciudadano_id: string | null;
+  area_id: string | null;
+  tasa_id: string | null;
+  fundamento_normativo: string;
+  requiere_acreditacion: boolean;
+  estado: 'pendiente' | 'aprobada' | 'rechazada' | 'revocada';
+  aprobada_por: string | null;
+  fecha_aprobacion: string | null;
+  vigente_desde: string;
+  vigente_hasta: string | null;
+  created_at: string;
+  updated_at: string;
+  created_by: string | null;
 }
 
 export interface Pago {

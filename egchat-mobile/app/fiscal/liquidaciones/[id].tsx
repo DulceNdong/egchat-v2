@@ -113,12 +113,31 @@ export default function LiquidacionDetailScreen() {
                 </Text>
               </View>
             </View>
+            {liquidacion.base_importe != null && Number(liquidacion.base_importe) !== Number(liquidacion.importe) ? (
+              <Field label={t('fiscalLiqBaseImporte')} value={`${liquidacion.base_importe} ${liquidacion.moneda || 'XAF'}`} c={c} />
+            ) : null}
+            {liquidacion.exoneracion_pct != null ? (
+              <Field label={t('fiscalLiqExoneracion')} value={`−${Number(liquidacion.exoneracion_pct)}%`} c={c} />
+            ) : null}
             <Field label={t('fiscalLiquidacionesImporte')} value={`${liquidacion.importe} ${liquidacion.moneda || 'XAF'}`} c={c} />
+            {liquidacion.recargo_importe != null && Number(liquidacion.recargo_importe) > 0 ? (
+              <Field label={t('fiscalLiqRecargo')} value={`+${liquidacion.recargo_importe} ${liquidacion.moneda || 'XAF'}`} c={c} />
+            ) : null}
+            {liquidacion.fecha_limite && (liquidacion.estado === 'pendiente' || liquidacion.estado === 'iniciado') ? (
+              <Field label={t('fiscalLiqFechaLimite')} value={String(liquidacion.fecha_limite).slice(0, 10)} c={c} />
+            ) : null}
             <Field label={t('fiscalLiquidacionesFecha')} value={String(liquidacion.created_at || '').slice(0, 10)} c={c} />
             {liquidacion.egpay_referencia ? (
               <Field label={t('fiscalLiquidacionesRef')} value={liquidacion.egpay_referencia} c={c} />
             ) : null}
           </FiscalListCard>
+
+          {liquidacion.estado === 'confirmado' ? (
+            <View style={[styles.infoBox, { backgroundColor: '#e8f5e9' }]}>
+              <Ionicons name="shield-checkmark-outline" size={18} color="#2e7d32" style={{ marginRight: 6 }} />
+              <Text style={styles.infoText}>{t('fiscalLiqExonerada')}</Text>
+            </View>
+          ) : null}
 
           {/* Timeline de estados */}
           <Text style={[styles.sectionTitle, { color: c.textPrimary, marginLeft: 4, marginTop: 8 }]}>

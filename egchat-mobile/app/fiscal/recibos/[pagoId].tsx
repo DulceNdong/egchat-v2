@@ -21,6 +21,10 @@ interface ReciboData {
   fecha_pago: string;
   fecha_conciliacion: string | null;
   estado: string;
+  base_importe?: number | null;
+  recargo_importe?: number | null;
+  recargo_nombre?: string | null;
+  exoneracion_pct?: number | null;
 }
 
 export default function ReciboScreen() {
@@ -84,6 +88,19 @@ export default function ReciboScreen() {
 
             <Field label={t('fiscalReciboConcepto')} value={recibo.concepto} c={c} />
             <Field label={t('fiscalReciboEmpresa')} value={recibo.empresa} c={c} />
+            {recibo.base_importe != null && Number(recibo.base_importe) !== Number(recibo.importe) ? (
+              <Field label={t('fiscalLiqBaseImporte')} value={`${recibo.base_importe} ${recibo.moneda || 'XAF'}`} c={c} />
+            ) : null}
+            {recibo.exoneracion_pct != null ? (
+              <Field label={t('fiscalLiqExoneracion')} value={`−${Number(recibo.exoneracion_pct)}%`} c={c} />
+            ) : null}
+            {recibo.recargo_importe != null && Number(recibo.recargo_importe) > 0 ? (
+              <Field
+                label={t('fiscalLiqRecargo')}
+                value={`+${recibo.recargo_importe} ${recibo.moneda || 'XAF'}${recibo.recargo_nombre ? ` · ${recibo.recargo_nombre}` : ''}`}
+                c={c}
+              />
+            ) : null}
 
             <View style={styles.importeRow}>
               <Text style={[styles.importeLabel, { color: c.textSub }]}>{t('fiscalReciboImporte')}</Text>

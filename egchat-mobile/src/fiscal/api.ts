@@ -5,7 +5,7 @@ import type {
   Expediente, ExpedienteHistorial, Licencia, Inspeccion, Tasa,
   Liquidacion, Pago, FiscalUserRole, RelacionEmpresaArea,
   DocumentoFiscal, NotificacionFiscal, UsuarioPortal, ObligacionFiscal,
-  AuditoriaEntry,
+  AuditoriaEntry, Recargo, Exoneracion,
 } from './types';
 
 const PRODUCTION_API_URL = 'https://egchat-api-xlxj.onrender.com';
@@ -145,9 +145,13 @@ export const updateLicencia = (id: string, data: Partial<Licencia>): Promise<{ l
 
 // ── Tasas ─────────────────────────────────────────────────────────
 export const getTasas = (filtros?: {
-  area_id?: string; activa?: boolean;
-}): Promise<{ tasas: Tasa[] }> => {
-  const q = new URLSearchParams(filtros as any).toString();
+  area_id?: string; activa?: boolean; q?: string; limit?: number; offset?: number;
+}): Promise<{ tasas: Tasa[]; total?: number; limit?: number; offset?: number }> => {
+  const q = new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(filtros ?? {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])
+    )
+  ).toString();
   return fiscalFetch(`/api/fiscal/tasas${q ? `?${q}` : ''}`);
 };
 
@@ -165,6 +169,40 @@ export const getTasaVersiones = (id: string): Promise<{ versiones: Array<{
 
 export const crearTasa = (data: Partial<Tasa>): Promise<{ tasa: Tasa }> =>
   fiscalFetch('/api/fiscal/tasas', { method: 'POST', body: JSON.stringify(data) });
+
+// ── Recargos (FASE 05) ────────────────────────────────────────────
+export const getRecargos = (): Promise<{ recargos: Recargo[] }> =>
+  fiscalFetch('/api/fiscal/recargos');
+
+export const crearRecargo = (data: Partial<Recargo>): Promise<{ recargo: Recargo }> =>
+  fiscalFetch('/api/fiscal/recargos', { method: 'POST', body: JSON.stringify(data) });
+
+export const updateRecargo = (id: string, data: Partial<Recargo>): Promise<{ recargo: Recargo }> =>
+  fiscalFetch(`/api/fiscal/recargos/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+
+export const deleteRecargo = (id: string): Promise<{ ok: boolean }> =>
+  fiscalFetch(`/api/fiscal/recargos/${id}`, { method: 'DELETE' });
+
+// ── Exoneraciones (FASE 05 · Art. 13) ─────────────────────────────
+export const getExoneraciones = (filtros?: {
+  estado?: string; empresa_id?: string; ciudadano_id?: string;
+}): Promise<{ exoneraciones: Exoneracion[] }> => {
+  const q = new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(filtros ?? {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])
+    )
+  ).toString();
+  return fiscalFetch(`/api/fiscal/exoneraciones${q ? `?${q}` : ''}`);
+};
+
+export const crearExoneracion = (data: Partial<Exoneracion>): Promise<{ exoneracion: Exoneracion }> =>
+  fiscalFetch('/api/fiscal/exoneraciones', { method: 'POST', body: JSON.stringify(data) });
+
+export const updateExoneracion = (id: string, data: Partial<Exoneracion>): Promise<{ exoneracion: Exoneracion }> =>
+  fiscalFetch(`/api/fiscal/exoneraciones/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+
+export const getCiudadanoExoneraciones = (): Promise<{ exoneraciones: Exoneracion[] }> =>
+  fiscalFetch('/api/fiscal/ciudadano/exoneraciones');
 
 // ── Liquidaciones ─────────────────────────────────────────────────
 export const getLiquidaciones = (filtros?: {
@@ -218,7 +256,12 @@ export const crearLiquidacionCiudadano = (tasaId: string): Promise<{ liquidacion
 export const getLiquidacionesCiudadano = (estado?: string): Promise<{ liquidaciones: Liquidacion[] }> =>
   fiscalFetch(`/api/fiscal/ciudadano/liquidaciones${estado ? `?estado=${encodeURIComponent(estado)}` : ''}`);
 
-export const getLiquidacionCiudadano = (id: string): Promise<{ liquidacion: Liquidacion; pago?: Pago | null }> =>
+export const getLiquidacionCiudadano = (id: string): Promise<{
+  liquidacion: Liquidacion;
+  pago?: Pago | null;
+  exoneracion_nombre?: string | null;
+  recargo_estimado?: { importe: number; nombre: string } | null;
+}> =>
   fiscalFetch(`/api/fiscal/ciudadano/liquidaciones/${id}`);
 
 export const pagarLiquidacionCiudadano = (
@@ -242,6 +285,11 @@ export interface ReciboCiudadano {
   area_nombre?: string | null;
   egpay_referencia: string | null;
   conciliado: boolean;
+  base_importe?: number | null;
+  recargo_importe?: number | null;
+  recargo_nombre?: string | null;
+  exoneracion_pct?: number | null;
+  exoneracion_nombre?: string | null;
 }
 
 export const getReciboCiudadano = (pagoId: string): Promise<{ recibo: ReciboCiudadano }> =>

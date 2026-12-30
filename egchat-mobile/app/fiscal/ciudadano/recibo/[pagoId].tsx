@@ -10,6 +10,10 @@ import { getReciboCiudadano, type ReciboCiudadano } from '../../../../src/fiscal
 
 const ACCENT = '#00695c';
 
+function fmtImporte(v: number, moneda = 'XAF') {
+  return `${Number(v).toLocaleString('es-ES')} ${moneda}`;
+}
+
 export default function CiudadanoReciboScreen() {
   const { pagoId } = useLocalSearchParams<{ pagoId: string }>();
   const { isDark } = useThemeContext();
@@ -57,6 +61,23 @@ export default function CiudadanoReciboScreen() {
             <Field label="Concepto" value={recibo.concepto} c={c} />
             <Field label="Administración" value={recibo.area_nombre} c={c} />
             <Field label="Referencia EGPay" value={recibo.egpay_referencia} c={c} />
+            {recibo.base_importe != null && Number(recibo.base_importe) !== Number(recibo.importe) ? (
+              <Field label="Base imponible" value={fmtImporte(Number(recibo.base_importe), recibo.moneda)} c={c} />
+            ) : null}
+            {recibo.exoneracion_pct != null ? (
+              <Field
+                label="Exoneración (Art. 13)"
+                value={`−${Number(recibo.exoneracion_pct)}%${recibo.exoneracion_nombre ? ` · ${recibo.exoneracion_nombre}` : ''}`}
+                c={c}
+              />
+            ) : null}
+            {recibo.recargo_importe != null && Number(recibo.recargo_importe) > 0 ? (
+              <Field
+                label="Recargo por pago fuera de plazo"
+                value={`+${fmtImporte(Number(recibo.recargo_importe), recibo.moneda)}${recibo.recargo_nombre ? ` · ${recibo.recargo_nombre}` : ''}`}
+                c={c}
+              />
+            ) : null}
             <View style={styles.importeWrap}>
               <Text style={[styles.importeLabel, { color: c.textSub }]}>IMPORTE PAGADO</Text>
               <Text style={[styles.importe, { color: ACCENT }]}>

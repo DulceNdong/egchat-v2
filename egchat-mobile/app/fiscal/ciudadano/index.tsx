@@ -8,8 +8,9 @@ import {
 } from '../../../src/fiscal/components/FiscalScreenShell';
 import {
   getCiudadanoAreas, getCiudadanoTasas, getLiquidacionesCiudadano,
+  getCiudadanoExoneraciones,
 } from '../../../src/fiscal/api';
-import type { Area, Tasa, Liquidacion } from '../../../src/fiscal/types';
+import type { Area, Tasa, Liquidacion, Exoneracion } from '../../../src/fiscal/types';
 
 const PAGE = 50;
 const ACCENT = '#00695c';
@@ -17,8 +18,16 @@ const ACCENT = '#00695c';
 const ESTADO_COLORS: Record<string, string> = {
   pendiente: '#757575',
   pagada: '#2e7d32',
+  confirmado: '#2e7d32',
   conciliado: '#1b5e20',
   anulado: '#e65100',
+};
+
+const EXO_ESTADO_COLORS: Record<string, { bg: string; text: string }> = {
+  pendiente: { bg: '#fff8e1', text: '#f57f17' },
+  aprobada: { bg: '#e8f5e9', text: '#2e7d32' },
+  rechazada: { bg: '#fbe9e7', text: '#bf360c' },
+  revocada: { bg: '#eceff1', text: '#546e7a' },
 };
 
 function fmtImporte(v: number, moneda = 'XAF') {
@@ -29,7 +38,7 @@ export default function CiudadanoHome() {
   const { isDark } = useThemeContext();
   const c = fiscalCardColors(isDark);
 
-  const [tab, setTab] = useState<'catalogo' | 'mias'>('catalogo');
+  const [tab, setTab] = useState<'catalogo' | 'mias' | 'exoneraciones'>('catalogo');
   const [areas, setAreas] = useState<Area[]>([]);
   const [areaId, setAreaId] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -43,6 +52,8 @@ export default function CiudadanoHome() {
 
   const [liquidaciones, setLiquidaciones] = useState<Liquidacion[]>([]);
   const [loadingLiq, setLoadingLiq] = useState(false);
+  const [exoneraciones, setExoneraciones] = useState<Exoneracion[]>([]);
+  const [loadingExo, setLoadingExo] = useState(false);
   const reqId = useRef(0);
 
   useEffect(() => {
@@ -92,6 +103,22 @@ export default function CiudadanoHome() {
     if (tab === 'mias') cargarLiquidaciones();
   }, [tab, cargarLiquidaciones]);
 
+  const cargarExoneraciones = useCallback(async () => {
+    setLoadingExo(true);
+    try {
+      const res = await getCiudadanoExoneraciones();
+      setExoneraciones(res.exoneraciones || []);
+    } catch (err: any) {
+      setError(err?.message ?? 'No se pudieron cargar tus exoneraciones.');
+    } finally {
+      setLoadingExo(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'exoneraciones') cargarExoneraciones();
+  }, [tab, cargarExoneraciones]);
+
   const areaSeleccionada = areas.find(a => a.id === areaId) || null;
 
   return (
@@ -103,12 +130,12 @@ export default function CiudadanoHome() {
       title="Portal Ciudadano"
       subtitle="Tasas fiscales y precios públicos · Ley 2025"
       accent={ACCENT}
-      refreshing={loadingLiq}
-      onRefresh={tab === 'mias' ? cargarLiquidaciones : undefined}
+      refreshing={tab === 'exoneraciones' ? loadingExo : loadingLiq}
+      onRefresh={tab === 'mias' ? cargarLiquidaciones : tab === 'exoneraciones' ? cargarExoneraciones : undefined}
     >
       {/* Pestañas */}
       <View style={[styles.tabRow, { backgroundColor: c.chipInactive }]}>
-        {([['catalogo', 'Catálogo'], ['mias', 'Mis liquidaciones']] as const).map(([id, label]) => (
+        {([['catalogo', 'Catálogo'], ['mias', 'Liquidaciones'], ['exoneraciones', 'Exoneraciones']] as const).map(([id, label]) => (
           <TouchableOpacity
             key={id}
             style={[styles.tab, tab === id && { backgroundColor: ACCENT }]}
@@ -210,7 +237,7 @@ export default function CiudadanoHome() {
             </>
           )}
         </>
-      ) : (
+      ) : tab === 'mias' ? (
         <>
           {loadingLiq ? (
             <ActivityIndicator size="large" color={ACCENT} style={{ marginVertical: 24 }} />
@@ -221,7 +248,7 @@ export default function CiudadanoHome() {
               <Text style={[styles.tasaConcepto, { color: c.textPrimary }]} numberOfLines={2}>{l.concepto}</Text>
               <View style={styles.tasaMetaRow}>
                 <View style={[styles.estadoBadge, { backgroundColor: ESTADO_COLORS[l.estado] ?? '#757575' }]}>
-                  <Text style={styles.estadoBadgeText}>{l.estado.replace('_', ' ')}</Text>
+                  <Text style={styles.estadoBadgeText}>{l.estado === 'confirmado' ? 'exonerada' : l.estado.replace('_', ' ')}</Text>
                 </View>
                 <Text style={[styles.tasaImporte, { color: ACCENT }]}>{fmtImporte(l.importe, l.moneda)}</Text>
               </View>
@@ -230,6 +257,34 @@ export default function CiudadanoHome() {
               </Text>
             </FiscalListCard>
           ))}
+        </>
+      ) : (
+        <>
+          {loadingExo ? (
+            <ActivityIndicator size="large" color={ACCENT} style={{ marginVertical: 24 }} />
+          ) : exoneraciones.length === 0 ? (
+            <FiscalEmptyState label="No tienes exoneraciones otorgadas. Las concede la administración previa acreditación (Art. 13)." />
+          ) : exoneraciones.map(e => {
+            const col = EXO_ESTADO_COLORS[e.estado] ?? EXO_ESTADO_COLORS.pendiente;
+            return (
+              <FiscalListCard key={e.id}>
+                <Text style={[styles.tasaConcepto, { color: c.textPrimary }]} numberOfLines={2}>{e.nombre}</Text>
+                <View style={styles.tasaMetaRow}>
+                  <View style={[styles.varBadge, { backgroundColor: col.bg }]}>
+                    <Text style={[styles.varBadgeText, { color: col.text }]}>{e.estado}</Text>
+                  </View>
+                  <Text style={[styles.tasaImporte, { color: ACCENT }]}>−{Number(e.porcentaje)}%</Text>
+                </View>
+                <Text style={[styles.tasaMeta, { color: c.textSub, marginTop: 6 }]} numberOfLines={2}>
+                  {e.fundamento_normativo}
+                </Text>
+                <Text style={[styles.tasaMeta, { color: c.textSub, marginTop: 4 }]}>
+                  Vigencia: {String(e.vigente_desde || '').slice(0, 10)}
+                  {e.vigente_hasta ? ` → ${String(e.vigente_hasta).slice(0, 10)}` : ' → indefinida'}
+                </Text>
+              </FiscalListCard>
+            );
+          })}
         </>
       )}
     </FiscalScreenShell>

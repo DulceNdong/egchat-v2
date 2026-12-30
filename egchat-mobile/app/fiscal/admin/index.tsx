@@ -211,6 +211,8 @@ export default function AdminDashboard() {
         {[
           { labelKey: 'fiscalAdminAreasTitle', icon: 'map-outline' as const, route: '/fiscal/admin/areas' },
           { labelKey: 'fiscalAdminUnidadesTitle', icon: 'git-branch-outline' as const, route: '/fiscal/admin/unidades' },
+          { labelKey: 'fiscalRecargosTitle', icon: 'trending-up-outline' as const, route: '/fiscal/admin/recargos' },
+          { labelKey: 'fiscalExoneracionesTitle', icon: 'shield-checkmark-outline' as const, route: '/fiscal/admin/exoneraciones' },
         ].map(item => (
           <TouchableOpacity
             key={item.route}

@@ -17,9 +17,14 @@ const ACCENT = '#00695c';
 const ESTADO_COLORS: Record<string, string> = {
   pendiente: '#757575',
   pagada: '#2e7d32',
+  confirmado: '#2e7d32',
   conciliado: '#1b5e20',
   anulado: '#e65100',
 };
+
+function fmtImporte(v: number, moneda = 'XAF') {
+  return `${Number(v).toLocaleString('es-ES')} ${moneda}`;
+}
 
 export default function CiudadanoLiquidacionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -29,6 +34,8 @@ export default function CiudadanoLiquidacionScreen() {
 
   const [liquidacion, setLiquidacion] = useState<Liquidacion | null>(null);
   const [pago, setPago] = useState<Pago | null>(null);
+  const [exoneracionNombre, setExoneracionNombre] = useState<string | null>(null);
+  const [recargoEstimado, setRecargoEstimado] = useState<{ importe: number; nombre: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pagando, setPagando] = useState(false);
@@ -41,6 +48,8 @@ export default function CiudadanoLiquidacionScreen() {
       const res = await getLiquidacionCiudadano(id);
       setLiquidacion(res.liquidacion);
       if (res.pago) setPago(res.pago);
+      setExoneracionNombre(res.exoneracion_nombre ?? null);
+      setRecargoEstimado(res.recargo_estimado ?? null);
       setError(null);
     } catch (err: any) {
       setError(err?.message ?? 'No se pudo cargar la liquidación.');
@@ -51,12 +60,16 @@ export default function CiudadanoLiquidacionScreen() {
 
   useEffect(() => { load(); }, [load]);
 
+  const totalConRecargo = liquidacion
+    ? Number(liquidacion.importe) + (recargoEstimado?.importe ?? 0)
+    : 0;
+
   const pagar = async () => {
     if (!liquidacion) return;
     setPagando(true);
     setPagoError(null);
     try {
-      const subtitulo = `${liquidacion.concepto}: ${Number(liquidacion.importe).toLocaleString('es-ES')} ${liquidacion.moneda || 'XAF'}`;
+      const subtitulo = `${liquidacion.concepto}: ${totalConRecargo.toLocaleString('es-ES')} ${liquidacion.moneda || 'XAF'}`;
       const res = await runWithPin(pin => pagarLiquidacionCiudadano(liquidacion.id, pin), subtitulo);
       if (!res) return; // PIN cancelado
       setPago(res.pago);
@@ -70,6 +83,10 @@ export default function CiudadanoLiquidacionScreen() {
   };
 
   const pagada = liquidacion?.estado === 'pagada' || liquidacion?.estado === 'conciliado';
+  const exonerada = liquidacion?.estado === 'confirmado';
+  const moneda = liquidacion?.moneda || 'XAF';
+  const tieneDesglose = liquidacion != null && liquidacion.base_importe != null
+    && Number(liquidacion.base_importe) !== Number(liquidacion.importe);
 
   return (
     <FiscalScreenShell
@@ -86,14 +103,40 @@ export default function CiudadanoLiquidacionScreen() {
           <FiscalListCard>
             <View style={styles.badgeRow}>
               <View style={[styles.estadoBadge, { backgroundColor: ESTADO_COLORS[liquidacion.estado] ?? '#757575' }]}>
-                <Text style={styles.estadoBadgeText}>{liquidacion.estado.replace('_', ' ')}</Text>
+                <Text style={styles.estadoBadgeText}>{exonerada ? 'exonerada' : liquidacion.estado.replace('_', ' ')}</Text>
               </View>
             </View>
             <Field label="Concepto" value={liquidacion.concepto} c={c} />
-            <Field label="Importe" value={`${Number(liquidacion.importe).toLocaleString('es-ES')} ${liquidacion.moneda || 'XAF'}`} c={c} />
+            {tieneDesglose ? (
+              <Field label="Base imponible" value={fmtImporte(Number(liquidacion.base_importe), moneda)} c={c} />
+            ) : null}
+            {liquidacion.exoneracion_pct != null ? (
+              <Field
+                label="Exoneración (Art. 13)"
+                value={`${Number(liquidacion.exoneracion_pct)}%${exoneracionNombre ? ` · ${exoneracionNombre}` : ''}`}
+                c={c}
+              />
+            ) : null}
+            <Field label="Importe" value={fmtImporte(Number(liquidacion.importe), moneda)} c={c} />
+            {liquidacion.fecha_limite && !pagada && !exonerada ? (
+              <Field label="Fecha límite de pago" value={String(liquidacion.fecha_limite).slice(0, 10)} c={c} />
+            ) : null}
             <Field label="Fecha" value={String(liquidacion.created_at || '').slice(0, 10)} c={c} />
             <Field label="Referencia EGPay" value={liquidacion.egpay_referencia} c={c} />
           </FiscalListCard>
+
+          {recargoEstimado && !pagada && !exonerada ? (
+            <View style={[styles.infoBox, { backgroundColor: '#fff8e1' }]}>
+              <Ionicons name="alert-circle" size={20} color="#f57f17" style={{ marginRight: 8 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.infoTitle, { color: '#f57f17' }]}>Recargo por pago fuera de plazo</Text>
+                <Text style={styles.infoSub}>
+                  {recargoEstimado.nombre}: +{fmtImporte(recargoEstimado.importe, moneda)}.
+                  Total a pagar hoy: {fmtImporte(totalConRecargo, moneda)}.
+                </Text>
+              </View>
+            </View>
+          ) : null}
 
           {pagada ? (
             <View style={[styles.infoBox, { backgroundColor: '#e8f5e9' }]}>
@@ -103,6 +146,17 @@ export default function CiudadanoLiquidacionScreen() {
                 {balance != null ? (
                   <Text style={styles.infoSub}>Saldo restante: {balance.toLocaleString('es-ES')} XAF</Text>
                 ) : null}
+              </View>
+            </View>
+          ) : exonerada ? (
+            <View style={[styles.infoBox, { backgroundColor: '#e8f5e9' }]}>
+              <Ionicons name="shield-checkmark" size={20} color="#2e7d32" style={{ marginRight: 8 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.infoTitle}>Liquidación exonerada</Text>
+                <Text style={styles.infoSub}>
+                  Exoneración al {Number(liquidacion.exoneracion_pct ?? 100)}%
+                  {exoneracionNombre ? ` · ${exoneracionNombre}` : ''}. No requiere pago.
+                </Text>
               </View>
             </View>
           ) : (
@@ -118,7 +172,7 @@ export default function CiudadanoLiquidacionScreen() {
                   ? <ActivityIndicator size="small" color="#fff" />
                   : <Ionicons name="card-outline" size={18} color="#fff" style={{ marginRight: 8 }} />}
                 <Text style={styles.payBtnText}>
-                  {pagando ? 'Pagando…' : `Pagar ${Number(liquidacion.importe).toLocaleString('es-ES')} ${liquidacion.moneda || 'XAF'}`}
+                  {pagando ? 'Pagando…' : `Pagar ${fmtImporte(totalConRecargo, moneda)}`}
                 </Text>
               </TouchableOpacity>
               <Text style={[styles.nota, { color: c.textSub }]}>
@@ -128,7 +182,7 @@ export default function CiudadanoLiquidacionScreen() {
             </View>
           )}
 
-          {pagada && pago ? (
+          {(pagada || exonerada) && pago ? (
             <TouchableOpacity
               style={[styles.secondaryBtn, { borderColor: ACCENT }]}
               onPress={() => router.push(`/fiscal/ciudadano/recibo/${pago.id}` as any)}
