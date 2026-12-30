@@ -1,0 +1,37 @@
+══ TASAS (Título IV) ══
+  dept  1: OK 6 tasas (serie 1-6)
+  dept  2: OK 416 tasas (serie 7-422)
+  dept  3: OK 26 tasas (serie 423-448)
+  dept  4: OK 31 tasas (serie 449-479)
+  dept  5: OK 65 tasas (serie 480-544)
+  dept  6: OK 28 tasas (serie 545-572)
+  dept  7: OK 214 tasas (serie 573-786)
+  dept  8: OK 196 tasas (serie 787-982)
+  dept  9: OK 22 tasas (serie 983-1004)
+  dept 10: OK 39 tasas (serie 1005-1043)
+  dept 11: OK 15 tasas (serie 1044-1058)
+  dept 12: OK 13 tasas (serie 1059-1071)
+  dept 13: OK 272 tasas (serie 1072-1343)
+  dept 14: OK 301 tasas (serie 1344-1644)
+  dept 15: OK 48 tasas (serie 1645-1692)
+  dept 16: OK 34 tasas (serie 1693-1726)
+  dept 17: OK 42 tasas (serie 1727-1768)
+  dept 18: OK 23 tasas (serie 1769-1791)
+  dept 19: OK 33 tasas (serie 1792-1824)
+  dept 20: OK 72 tasas (serie 1825-1896)
+  dept 21: OK 56 tasas (serie 1897-1952)
+  dept 22: OK 30 tasas (serie 1953-1982)
+  TOTAL tasas: 1982 (esperado 1982)
+══ PRECIOS PÚBLICOS (anexo) ══
+  OK 612 precios (serie 1-613 sin la 34, que no existe en el original)
+  anexo dept 1 → área  1: 6 precios
+  anexo dept 2 → área  2: 25 precios
+  anexo dept 3 → área  3: 2 precios
+  anexo dept 4 → área 15: 35 precios
+  anexo dept 5 → área 19: 51 precios
+  anexo dept 6 → área 20: 43 precios
+  anexo dept 7 → área 21: 450 precios
+══ Filas sin importe: 0 · variables: 129 ══
+══ Anomalías ══
+  p93: salto oficial de numeración 34→35 (fila inexistente)
+RESULTADO: OK

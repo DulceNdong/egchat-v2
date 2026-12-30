@@ -63,6 +63,14 @@ export default function FiscalHome() {
 
   const spaces: SpaceCard[] = [
     {
+      titleKey: 'fiscalPortalCiudadanoTitle',
+      descKey: 'fiscalPortalCiudadanoDesc',
+      icon: 'people',
+      color: '#00695c',
+      route: '/fiscal/ciudadano',
+      accessible: true,
+    },
+    {
       titleKey: 'fiscalAdminCentralTitle',
       descKey: 'fiscalAdminCentralDesc',
       icon: 'business',
